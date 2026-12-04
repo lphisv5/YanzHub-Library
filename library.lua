@@ -4818,6 +4818,12 @@ function YanzHubLibrary:CreateWindow(options)
 
     window.Tabs = {}
     apiWindow = window
+
+    -- Restore a built-in tab immediately; custom tabs are restored when recreated.
+    if type(loadedSettings.ActiveTab) == "string" and RegisteredTabs[loadedSettings.ActiveTab] then
+        ShowPage(loadedSettings.ActiveTab)
+    end
+
     return window
 end
 
