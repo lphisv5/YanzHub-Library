@@ -57,6 +57,8 @@ YanzHubUI.IgnoreGuiInset = true
 -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
 -- -------------------------------------------------------------
 local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
+local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
+local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
 
 local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
 local makefolder = makefolder or make_folder
@@ -224,6 +226,225 @@ local function LoadGameIconToLabel(imageLabel, fallbackIcon, placeId, iconUrl)
             end
         end
     end)
+end
+
+-- -------------------------------------------------------------
+-- [ CUSTOM HUB LOGO ENGINE (GIST URL + RBXASSETID FALLBACK) ]
+-- -------------------------------------------------------------
+-- Supports: rbxassetid://, rbxthumb://, numeric ID, direct image URL,
+-- Base64 / data:image URI, or raw PNG/JPG bytes inside the Gist.
+-- Immediately displays HUB_LOGO_FALLBACK_ASSET so the UI never flickers.
+local hubLogoCache = {}
+local hubLogoTargets = {}
+
+local function DecodeBase64(data)
+    if type(data) ~= "string" or data == "" then
+        return nil
+    end
+
+    -- Fast path: use native executor Base64 decoder when available
+    local okNative, nativeDecoded = pcall(function()
+        if crypt and type(crypt.base64decode) == "function" then
+            return crypt.base64decode(data)
+        elseif syn and syn.crypt and syn.crypt.base64 and type(syn.crypt.base64.decode) == "function" then
+            return syn.crypt.base64.decode(data)
+        elseif type(base64_decode) == "function" then
+            return base64_decode(data)
+        elseif type(base64decode) == "function" then
+            return base64decode(data)
+        end
+        return nil
+    end)
+    if okNative and type(nativeDecoded) == "string" and #nativeDecoded > 0 then
+        return nativeDecoded
+    end
+
+    -- Pure-Lua fallback Base64 decoder
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local lookup = {}
+    for i = 1, #alphabet do
+        lookup[string.byte(alphabet, i)] = i - 1
+    end
+
+    local cleaned = string.gsub(data, "[^%w%+/=]", "")
+    local out = {}
+    local outIdx = 1
+    local len = #cleaned
+    local i = 1
+
+    while i <= len do
+        local b1 = lookup[string.byte(cleaned, i)] or 0
+        local b2 = lookup[string.byte(cleaned, i + 1)] or 0
+        local c3 = string.byte(cleaned, i + 2)
+        local c4 = string.byte(cleaned, i + 3)
+        local b3 = lookup[c3] or 0
+        local b4 = lookup[c4] or 0
+
+        local n = b1 * 262144 + b2 * 4096 + b3 * 64 + b4
+        local byte1 = math.floor(n / 65536) % 256
+        local byte2 = math.floor(n / 256) % 256
+        local byte3 = n % 256
+
+        if c3 == 61 then -- '='
+            out[outIdx] = string.char(byte1)
+            outIdx = outIdx + 1
+        elseif c4 == 61 then -- '='
+            out[outIdx] = string.char(byte1, byte2)
+            outIdx = outIdx + 1
+        else
+            out[outIdx] = string.char(byte1, byte2, byte3)
+            outIdx = outIdx + 1
+        end
+
+        i = i + 4
+    end
+
+    return table.concat(out)
+end
+
+local function DetectImageExtension(bytes)
+    if type(bytes) ~= "string" or #bytes < 4 then
+        return nil
+    end
+    local b1, b2, b3, b4 = string.byte(bytes, 1, 4)
+    if b1 == 137 and b2 == 80 and b3 == 78 and b4 == 71 then
+        return "png"
+    elseif b1 == 255 and b2 == 216 and b3 == 255 then
+        return "jpg"
+    elseif b1 == 71 and b2 == 73 and b3 == 70 and b4 == 56 then
+        return "gif"
+    elseif b1 == 82 and b2 == 73 and b3 == 70 and b4 == 70 then
+        return "webp"
+    end
+    return nil
+end
+
+local function SaveBytesToCustomAsset(bytes, cacheName)
+    if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+        return nil
+    end
+    local ext = DetectImageExtension(bytes) or "png"
+    local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
+    local writeOk = pcall(writefile, filePath, bytes)
+    if not writeOk then
+        return nil
+    end
+    local assetOk, asset = pcall(getcustomasset, filePath)
+    if assetOk and type(asset) == "string" and asset ~= "" then
+        return asset
+    end
+    return nil
+end
+
+local function ResolveLogoSource(source)
+    if type(source) ~= "string" or source == "" then
+        return HUB_LOGO_FALLBACK_ASSET
+    end
+
+    local trimmed = string.gsub(source, "^%s*(.-)%s*$", "%1")
+    if hubLogoCache[trimmed] then
+        return hubLogoCache[trimmed]
+    end
+
+    -- Direct Roblox Asset / Thumbnail URI
+    if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
+        hubLogoCache[trimmed] = trimmed
+        return trimmed
+    end
+
+    -- Pure numeric Asset ID
+    if string.match(trimmed, "^%d+$") then
+        local asset = "rbxassetid://" .. trimmed
+        hubLogoCache[trimmed] = asset
+        return asset
+    end
+
+    -- Remote URL (Gist text, direct image URL, etc.)
+    if string.match(trimmed, "^https?://") then
+        local raw = FetchAsync(trimmed)
+        if type(raw) == "string" and #raw > 0 then
+            -- Case 1: Raw binary image returned directly
+            if DetectImageExtension(raw) then
+                local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
+                if asset then
+                    hubLogoCache[trimmed] = asset
+                    return asset
+                end
+            end
+
+            local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
+
+            -- Case 2: Text containing rbxassetid:// or rbxthumb://
+            local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
+            if rbxAsset then
+                hubLogoCache[trimmed] = rbxAsset
+                return rbxAsset
+            end
+
+            -- Case 3: Pure numeric ID inside text
+            if string.match(body, "^%d+$") then
+                local asset = "rbxassetid://" .. body
+                hubLogoCache[trimmed] = asset
+                return asset
+            end
+
+            -- Case 4: Text containing another http(s) image URL
+            local nestedUrl = string.match(body, "^(https?://%S+)$")
+            if nestedUrl and nestedUrl ~= trimmed then
+                local imgBytes = FetchAsync(nestedUrl)
+                if type(imgBytes) == "string" and #imgBytes > 64 then
+                    local asset = SaveBytesToCustomAsset(imgBytes, "hub_logo_custom")
+                    if asset then
+                        hubLogoCache[trimmed] = asset
+                        return asset
+                    end
+                end
+            end
+
+            -- Case 5: Data URI or raw Base64-encoded image inside the Gist
+            local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
+            b64Payload = string.gsub(b64Payload, "%s+", "")
+            if #b64Payload > 64 then
+                local decoded = DecodeBase64(b64Payload)
+                if type(decoded) == "string" and DetectImageExtension(decoded) then
+                    local asset = SaveBytesToCustomAsset(decoded, "hub_logo_custom")
+                    if asset then
+                        hubLogoCache[trimmed] = asset
+                        return asset
+                    end
+                end
+            end
+        end
+    end
+
+    return HUB_LOGO_FALLBACK_ASSET
+end
+
+local function ApplyHubLogo(imageLabel, sourceUrlOrAsset)
+    if not imageLabel then return end
+    imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
+    imageLabel.ImageTransparency = 0
+
+    local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
+    if hubLogoCache[src] then
+        imageLabel.Image = hubLogoCache[src]
+        return
+    end
+
+    task.spawn(function()
+        local resolved = ResolveLogoSource(src)
+        if imageLabel and imageLabel.Parent and type(resolved) == "string" and resolved ~= "" then
+            imageLabel.Image = resolved
+        end
+    end)
+end
+
+local function SetAllHubLogos(sourceUrlOrAsset)
+    for _, imgLabel in ipairs(hubLogoTargets) do
+        if imgLabel and imgLabel.Parent then
+            ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+        end
+    end
 end
 
 -- -------------------------------------------------------------
@@ -1494,9 +1715,24 @@ PillStroke.Parent = FloatingPill
 PillStroke.Color = THEME.BorderBright
 PillStroke.Thickness = 1
 
-local PillIcon = IconEngine.Create("hub_logo", FloatingPill, 16, THEME.Accent, 101)
+local PillIcon = Instance.new("ImageLabel")
+PillIcon.Name = "PillLogo"
+PillIcon.Parent = FloatingPill
+PillIcon.BackgroundTransparency = 1
+PillIcon.BorderSizePixel = 0
 PillIcon.AnchorPoint = Vector2.new(0, 0.5)
-PillIcon.Position = UDim2.new(0, 12, 0.5, 0)
+PillIcon.Position = UDim2.new(0, 8, 0.5, 0)
+PillIcon.Size = UDim2.new(0, 22, 0, 22)
+PillIcon.ScaleType = Enum.ScaleType.Fit
+PillIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+PillIcon.ZIndex = 101
+
+local PillIconCorner = Instance.new("UICorner")
+PillIconCorner.CornerRadius = UDim.new(1, 0)
+PillIconCorner.Parent = PillIcon
+
+table.insert(hubLogoTargets, PillIcon)
+ApplyHubLogo(PillIcon, HUB_LOGO_GIST_URL)
 
 local PillText = Instance.new("TextLabel")
 PillText.Parent = FloatingPill
@@ -1640,9 +1876,24 @@ LogoBoxStroke.Color = THEME.BorderBright
 LogoBoxStroke.Thickness = 1
 LogoBoxStroke.Parent = LogoBox
 
-local BrandIcon = IconEngine.Create("hub_logo", LogoBox, 18, THEME.Accent, 7)
+local BrandIcon = Instance.new("ImageLabel")
+BrandIcon.Name = "BrandLogo"
+BrandIcon.Parent = LogoBox
+BrandIcon.BackgroundTransparency = 1
+BrandIcon.BorderSizePixel = 0
 BrandIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 BrandIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+BrandIcon.Size = UDim2.new(1, -4, 1, -4)
+BrandIcon.ScaleType = Enum.ScaleType.Fit
+BrandIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+BrandIcon.ZIndex = 7
+
+local BrandIconCorner = Instance.new("UICorner")
+BrandIconCorner.CornerRadius = UDim.new(0, 6)
+BrandIconCorner.Parent = BrandIcon
+
+table.insert(hubLogoTargets, BrandIcon)
+ApplyHubLogo(BrandIcon, HUB_LOGO_GIST_URL)
 
 local BrandTitle = Instance.new("TextLabel")
 BrandTitle.Parent = BrandHeader
@@ -2408,7 +2659,7 @@ local function CreateFeatureRow(definition, order)
     rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     rowStroke.Parent = row
 
-    local rightReserve = (isSegmented or isKeybind) and 194 or 108
+    local rightReserve = (isSegmented or isKeybind or isDropdown) and 194 or 108
 
     local title = Instance.new("TextLabel")
     title.Parent = row
@@ -4272,7 +4523,6 @@ local function SyncWindowSurfaces(animated)
     applyProp(PillStroke, {Color = THEME.BorderBright})
     applyProp(PillText, {TextColor3 = THEME.TextPrimary})
     applyProp(PillDot, {BackgroundColor3 = THEME.Success})
-    IconEngine.SetColor(PillIcon, THEME.Accent, animated)
 
     -- Sidebar & Brand Header
     applyProp(SidebarDivider, {BackgroundColor3 = THEME.Border})
@@ -4281,7 +4531,6 @@ local function SyncWindowSurfaces(animated)
         BackgroundTransparency = cardAlpha
     })
     applyProp(LogoBoxStroke, {Color = THEME.BorderBright})
-    IconEngine.SetColor(BrandIcon, THEME.Accent, animated)
     applyProp(BrandTitle, {TextColor3 = THEME.TextPrimary})
     applyProp(BrandAuthor, {TextColor3 = THEME.TextMuted})
     applyProp(BrandBottomLine, {BackgroundColor3 = THEME.Border})
@@ -4502,6 +4751,11 @@ function YanzHubLibrary:CreateWindow(options)
 
     if type(options.Name) == "string" and options.Name ~= "" then
         BrandTitle.Text = options.Name
+        PillText.Text = options.Name
+    end
+
+    if type(options.Logo) == "string" and options.Logo ~= "" then
+        SetAllHubLogos(options.Logo)
     end
 
     if type(options.Author) == "string" then
@@ -4536,7 +4790,13 @@ function YanzHubLibrary:CreateWindow(options)
         assert(type(title) == "string" and title ~= "", "SetTitle expects a non-empty string")
         self.Name = title
         BrandTitle.Text = title
+        PillText.Text = title
         ActiveTabHeaderLabel.Text = activePage and activePage or title
+    end
+
+    function window:SetLogo(assetOrUrl)
+        assert(type(assetOrUrl) == "string" and assetOrUrl ~= "", "SetLogo expects a non-empty asset ID or URL")
+        SetAllHubLogos(assetOrUrl)
     end
 
     function window:SetSubtitle(subtitle)
