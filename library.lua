@@ -1,6 +1,4 @@
--- =============================================================
--- Yanz Hub - (v7.1)
--- =============================================================
+-- Yanz Hub - (v7.2 - Delta & PC)
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -569,12 +567,23 @@ local transparentBgEnabled = false
 local THEME = {}
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
--- [ ACTIVE TOGGLE STATE — TOGGLE-ONLY PERSISTENCE ]
-local loadedSettings = {Toggles = {}}
+-- [ FULL SETTINGS PERSISTENCE — TOGGLES, DROPDOWNS & UI PREFERENCES ]
+local loadedSettings = {Version = 3, Toggles = {}, Dropdowns = {}, UI = {}}
 local hasSavedToggleProfile = false
 
 do
-    local function DecodeToggleSettings(raw)
+    local function ResolveKeyCodeByName(keyName)
+        if type(keyName) ~= "string" or keyName == "" then return nil end
+        local ok, keyEnum = pcall(function()
+            return Enum.KeyCode[keyName]
+        end)
+        if ok and typeof(keyEnum) == "EnumItem" and keyEnum.EnumType == Enum.KeyCode and keyEnum ~= Enum.KeyCode.Unknown then
+            return keyEnum
+        end
+        return nil
+    end
+
+    local function DecodeSettings(raw)
         if type(raw) ~= "string" or raw == "" then return nil end
 
         local decodeOk, decoded = pcall(function()
@@ -594,7 +603,47 @@ do
             hasSavedToggleProfile = true
         end
 
-        return {Version = 2, Toggles = activeToggles}
+        local savedDropdowns = {}
+        if type(decoded.Dropdowns) == "table" then
+            for stateKey, val in pairs(decoded.Dropdowns) do
+                local vt = type(val)
+                if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean") then
+                    savedDropdowns[stateKey] = val
+                end
+            end
+        end
+
+        local savedUI = {}
+        if type(decoded.UI) == "table" then
+            if type(decoded.UI.Theme) == "string" and THEMES[decoded.UI.Theme] then
+                savedUI.Theme = decoded.UI.Theme
+            end
+            if type(decoded.UI.TransparentBackground) == "boolean" then
+                savedUI.TransparentBackground = decoded.UI.TransparentBackground
+            end
+            if type(decoded.UI.DisableNotifications) == "boolean" then
+                savedUI.DisableNotifications = decoded.UI.DisableNotifications
+            end
+            if ResolveKeyCodeByName(decoded.UI.ToggleKey) then
+                savedUI.ToggleKey = decoded.UI.ToggleKey
+            end
+            if type(decoded.UI.SnowBank) == "boolean" then
+                savedUI.SnowBank = decoded.UI.SnowBank
+            end
+            if type(decoded.UI.FallingSnow) == "boolean" then
+                savedUI.FallingSnow = decoded.UI.FallingSnow
+            end
+            if type(decoded.UI.Snowman) == "boolean" then
+                savedUI.Snowman = decoded.UI.Snowman
+            end
+        end
+
+        return {
+            Version = 3,
+            Toggles = activeToggles,
+            Dropdowns = savedDropdowns,
+            UI = savedUI,
+        }
     end
 
     local cachedSettingsRaw
@@ -602,7 +651,7 @@ do
         cachedSettingsRaw = executionEnv[Assets.SETTINGS_CACHE_KEY]
     end)
 
-    local cachedSettings = DecodeToggleSettings(cachedSettingsRaw)
+    local cachedSettings = DecodeSettings(cachedSettingsRaw)
     if cachedSettings then
         loadedSettings = cachedSettings
     end
@@ -611,7 +660,7 @@ do
     if type(Assets.readfile) == "function" then
         local readOk, raw = pcall(Assets.readfile, Assets.SETTINGS_FILE)
         if readOk and type(raw) == "string" and raw ~= "" then
-            local fileSettings = DecodeToggleSettings(raw)
+            local fileSettings = DecodeSettings(raw)
             if fileSettings then
                 loadedSettings = fileSettings
                 settingsLoadedFromFile = true
@@ -625,11 +674,11 @@ do
     end
 
     if settingsLoadedFromFile then
-        print("[YanzHub] Active toggles loaded from file:", Assets.SETTINGS_FILE)
+        print("[YanzHub] Settings loaded from file:", Assets.SETTINGS_FILE)
     elseif cachedSettings then
-        print("[YanzHub] Active toggles restored from executor session cache.")
+        print("[YanzHub] Settings restored from executor session cache.")
     else
-        print("[YanzHub] No active-toggle profile found; using toggle defaults.")
+        print("[YanzHub] No saved settings found; using defaults.")
     end
 end
 
@@ -1266,14 +1315,19 @@ do
         end)
     end
 
-    SetNotificationsDisabled = function(disabled)
+    SetNotificationsDisabled = function(disabled, silent)
         notificationsDisabled = (disabled == true)
         if notificationsDisabled then
             ToastContainer.Visible = false
             ClearAllToasts()
         else
             ToastContainer.Visible = true
-            ShowNotification("GUI notifications enabled.", "Settings", THEME.Success)
+            if not silent then
+                ShowNotification("GUI notifications enabled.", "Settings", THEME.Success)
+            end
+        end
+        if not silent and SaveSettings then
+            SaveSettings()
         end
     end
 end
@@ -1508,7 +1562,6 @@ function TabModules.Visuals(ctx)
                 description = "Show player indicators",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Player ESP ตรงนี้
                     ctx.Notify("Player ESP " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1517,7 +1570,6 @@ function TabModules.Visuals(ctx)
                 description = "Highlight nearby items",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Item ESP ตรงนี้
                     ctx.Notify("Item ESP " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1526,7 +1578,6 @@ function TabModules.Visuals(ctx)
                 description = "Display distance on visual markers",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Show Distance ตรงนี้
                     ctx.Notify("Show distance " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1904,6 +1955,9 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
                 keybindValueLabel.Text = windowToggleKey.Name
             end
             isCapturingWindowToggleKey = false
+            if SaveSettings then
+                SaveSettings()
+            end
             ShowNotification("GUI toggle key changed to " .. windowToggleKey.Name .. ".", "Settings", THEME.Success)
         end
         return
@@ -2518,13 +2572,29 @@ local isGamesPanelOpen = false
 local toggleStates = {}
 local apiToggleKeys = {}
 local pendingSavedToggleStates = {}
+local dropdownStore = {
+    values = {},
+    pending = {},
+}
+
 for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
     if type(stateKey) == "string" and enabled == true then
         toggleStates[stateKey] = true
         pendingSavedToggleStates[stateKey] = true
     end
 end
+for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
+    local vt = type(val)
+    if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean") then
+        dropdownStore.pending[stateKey] = val
+    end
+end
+
 local ToggleGamesPanel
+local ShowPage
+local ApplyTheme
+local SetTransparentBackground
+local Winter3D
 
 local saveWarningShown = false
 local saveSuccessReported = false
@@ -2539,23 +2609,52 @@ SaveSettings = function()
         end
     end
 
-    -- Only API-created system toggles are written to disk.
+    -- Save API-created toggles that are ON.
     for stateKey in pairs(apiToggleKeys) do
         if toggleStates[stateKey] == true then
             activeToggles[stateKey] = true
         end
     end
 
+    -- Save Dropdown selections (prior unregistered + active API dropdowns).
+    local savedDropdowns = {}
+    for stateKey, val in pairs(dropdownStore.pending) do
+        local vt = type(val)
+        if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean") then
+            savedDropdowns[stateKey] = val
+        end
+    end
+    for stateKey, val in pairs(dropdownStore.values) do
+        local vt = type(val)
+        if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean") then
+            savedDropdowns[stateKey] = val
+        end
+    end
+
+    -- Save UI preferences: Theme, Transparent Background, Notifications, Toggle Key & 3D Winter layers.
+    local winterState = (Winter3D and type(Winter3D.GetState) == "function") and Winter3D.GetState() or {}
+    local uiSettings = {
+        Theme = currentThemeName,
+        TransparentBackground = transparentBgEnabled == true,
+        DisableNotifications = notificationsDisabled == true,
+        ToggleKey = (typeof(windowToggleKey) == "EnumItem") and windowToggleKey.Name or "RightShift",
+        SnowBank = winterState.SnowBank == true,
+        FallingSnow = winterState.FallingSnow == true,
+        Snowman = winterState.Snowman == true,
+    }
+
     local data = {
-        Version = 2,
+        Version = 3,
         Toggles = activeToggles,
+        Dropdowns = savedDropdowns,
+        UI = uiSettings,
     }
 
     local encodeOk, encoded = pcall(function()
         return HttpService:JSONEncode(data)
     end)
     if not encodeOk or type(encoded) ~= "string" then
-        warn("[YanzHub] Failed to encode active toggles: " .. tostring(encoded))
+        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
         return false
     end
 
@@ -2566,7 +2665,7 @@ SaveSettings = function()
     if type(Assets.writefile) ~= "function" then
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Disk save unavailable: Assets.writefile/write_file was not found. Active toggles are kept in session cache only.")
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Settings are kept in session cache only.")
         end
         return false
     end
@@ -2575,7 +2674,7 @@ SaveSettings = function()
     if not writeOk or writeResult == false then
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Failed to write active toggles: " .. tostring(writeResult))
+            warn("[YanzHub] Failed to write settings: " .. tostring(writeResult))
         end
         return false
     end
@@ -2585,35 +2684,30 @@ SaveSettings = function()
         local readOk, savedContent = pcall(Assets.readfile, Assets.SETTINGS_FILE)
         if readOk and type(savedContent) == "string" then
             if savedContent ~= encoded then
-                warn("[YanzHub] Active-toggle write verification failed: file content does not match.")
+                warn("[YanzHub] Settings write verification failed: file content does not match.")
                 return false
             end
             verified = true
         else
-            warn("[YanzHub] Active toggles were written, but readback failed: " .. tostring(savedContent))
+            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
         end
     else
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Assets.writefile is available but Assets.readfile is missing; active-toggle write cannot be verified.")
+            warn("[YanzHub] writefile is available but readfile is missing; settings write cannot be verified.")
         end
     end
 
     if not saveSuccessReported then
         saveSuccessReported = true
         if verified then
-            print("[YanzHub] Active toggles saved and verified:", Assets.SETTINGS_FILE)
+            print("[YanzHub] Settings saved and verified:", Assets.SETTINGS_FILE)
         else
-            print("[YanzHub] Active toggles written:", Assets.SETTINGS_FILE)
+            print("[YanzHub] Settings written:", Assets.SETTINGS_FILE)
         end
     end
     return true
 end
-
-local ShowPage
-local ApplyTheme
-local SetTransparentBackground
-local Winter3D
 
 local tabContext = {
     Notify = ShowNotification,
@@ -2928,6 +3022,14 @@ local function CreateFeatureRow(definition, order)
                 definition.selectedValue = selectedValue
                 definition.selectedLabel = selectedLabel
                 valueLabel.Text = selectedLabel
+                if type(definition.stateKey) == "string" then
+                    local vt = type(selectedValue)
+                    dropdownStore.values[definition.stateKey] = (vt == "string" or vt == "number" or vt == "boolean") and selectedValue or selectedLabel
+                    dropdownStore.pending[definition.stateKey] = nil
+                    if SaveSettings then
+                        SaveSettings()
+                    end
+                end
                 isOpen = false
                 local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {
                     Size = UDim2.new(1, -24, 0, 0)
@@ -4541,41 +4643,56 @@ Winter3D = (function()
         end
     end
 
-    local function setSnowBankEnabled(enabled)
+    local function setSnowBankEnabled(enabled, silent)
         snowBankEnabled = (enabled == true)
         snowBankViewport.Visible = snowBankEnabled
         if snowBankEnabled then
             lastBankAspect = -1
             updateTheme(currentThemeName)
-            ShowNotification("3D Snow Bank enabled behind GUI.", "Settings", THEME.Success)
-        else
+            if not silent then
+                ShowNotification("3D Snow Bank enabled behind GUI.", "Settings", THEME.Success)
+            end
+        elseif not silent then
             ShowNotification("3D Snow Bank disabled.", "Settings", THEME.TextSecondary)
         end
         syncRenderLoop()
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
     end
 
-    local function setSnowfallEnabled(enabled)
+    local function setSnowfallEnabled(enabled, silent)
         snowfallEnabled = (enabled == true)
         snowflakesViewport.Visible = snowfallEnabled
         if snowfallEnabled then
             updateTheme(currentThemeName)
-            ShowNotification("3D Falling Snow enabled.", "Settings", THEME.Success)
-        else
+            if not silent then
+                ShowNotification("3D Falling Snow enabled.", "Settings", THEME.Success)
+            end
+        elseif not silent then
             ShowNotification("3D Falling Snow disabled.", "Settings", THEME.TextSecondary)
         end
         syncRenderLoop()
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
     end
 
-    local function setSnowmanEnabled(enabled)
+    local function setSnowmanEnabled(enabled, silent)
         snowmanEnabled = (enabled == true)
         snowmanViewport.Visible = snowmanEnabled
         if snowmanEnabled then
             updateTheme(currentThemeName)
-            ShowNotification("3D Snowman enabled.", "Settings", THEME.Success)
-        else
+            if not silent then
+                ShowNotification("3D Snowman enabled.", "Settings", THEME.Success)
+            end
+        elseif not silent then
             ShowNotification("3D Snowman disabled.", "Settings", THEME.TextSecondary)
         end
         syncRenderLoop()
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
     end
 
     updateTheme(currentThemeName)
@@ -4588,6 +4705,13 @@ Winter3D = (function()
         SetSnowfallEnabled = setSnowfallEnabled,
         SetSnowmanEnabled = setSnowmanEnabled,
         UpdateTheme = updateTheme,
+        GetState = function()
+            return {
+                SnowBank = snowBankEnabled == true,
+                FallingSnow = snowfallEnabled == true,
+                Snowman = snowmanEnabled == true,
+            }
+        end,
     }
 end)()
 
@@ -4727,17 +4851,22 @@ local function SyncWindowSurfaces(animated)
     SetSidebarSelection(currentSidebarTarget)
 end
 
-SetTransparentBackground = function(enabled)
+SetTransparentBackground = function(enabled, silent)
     transparentBgEnabled = (enabled == true)
-    SyncWindowSurfaces(true)
-    ShowNotification(
-        transparentBgEnabled and "Transparent glass background enabled." or "Solid background restored.",
-        "Settings",
-        transparentBgEnabled and THEME.Success or THEME.TextSecondary
-    )
+    SyncWindowSurfaces(not silent)
+    if not silent then
+        ShowNotification(
+            transparentBgEnabled and "Transparent glass background enabled." or "Solid background restored.",
+            "Settings",
+            transparentBgEnabled and THEME.Success or THEME.TextSecondary
+        )
+        if SaveSettings then
+            SaveSettings()
+        end
+    end
 end
 
-ApplyTheme = function(themeName, notifyUser)
+ApplyTheme = function(themeName, notifyUser, skipSave)
     local palette = THEMES[themeName]
     if not palette then return end
 
@@ -4746,7 +4875,7 @@ ApplyTheme = function(themeName, notifyUser)
         THEME[k] = v
     end
 
-    SyncWindowSurfaces(true)
+    SyncWindowSurfaces(not skipSave)
 
     if Winter3D then
         Winter3D.UpdateTheme(themeName)
@@ -4757,24 +4886,69 @@ ApplyTheme = function(themeName, notifyUser)
         RenderGameCards(UI.SearchInput.Text)
     end
 
+    if not skipSave and SaveSettings then
+        SaveSettings()
+    end
+
     if notifyUser then
         ShowNotification("Switched to " .. themeName .. " theme.", "Settings", THEME.Accent)
     end
 end
 
 -- -------------------------------------------------------------
--- [ INITIALIZE DEFAULT VIEW — SUPPORTED GAMES LOADS ON DEMAND ]
+-- [ RESTORE SAVED UI PREFERENCES & INITIALIZE DEFAULT VIEW ]
 -- -------------------------------------------------------------
+do
+    local ui = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
+
+    if type(ui.ToggleKey) == "string" then
+        local okKey, savedKey = pcall(function()
+            return Enum.KeyCode[ui.ToggleKey]
+        end)
+        if okKey and typeof(savedKey) == "EnumItem" and savedKey.EnumType == Enum.KeyCode and savedKey ~= Enum.KeyCode.Unknown then
+            windowToggleKey = savedKey
+            if UI.KeybindHintLabel then
+                UI.KeybindHintLabel.Text = savedKey.Name
+            end
+        end
+    end
+
+    if type(ui.Theme) == "string" and THEMES[ui.Theme] then
+        ApplyTheme(ui.Theme, false, true)
+    end
+
+    if ui.TransparentBackground == true then
+        toggleStates["Settings:Transparent Background"] = true
+        SetTransparentBackground(true, true)
+    end
+
+    if Winter3D then
+        if ui.SnowBank == true then
+            toggleStates["Settings:3D Snow Bank"] = true
+            Winter3D.SetSnowBankEnabled(true, true)
+        end
+        if ui.FallingSnow == true then
+            toggleStates["Settings:3D Falling Snow"] = true
+            Winter3D.SetSnowfallEnabled(true, true)
+        end
+        if ui.Snowman == true then
+            toggleStates["Settings:3D Snowman"] = true
+            Winter3D.SetSnowmanEnabled(true, true)
+        end
+    end
+
+    if ui.DisableNotifications == true then
+        toggleStates["Settings:Disable Notifications"] = true
+        SetNotificationsDisabled(true, true)
+    end
+end
+
 ShowPage("Races")
--- Supported Games API is intentionally not prefetched here.
--- It loads only when the user opens Supported Games or presses Refresh.
-ShowNotification("YanzHub loaded. Press RightShift to toggle.", "YanzHub", THEME.Accent)
+ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)
 
 
 -- =============================================================
 -- [ PUBLIC UI LIBRARY API ]
--- Backward-compatible: without CreateWindow(), the original
--- YanzHub interface starts exactly as before.
 -- =============================================================
 local YanzHubLibrary = {
     Version = "1.0.0",
@@ -4787,10 +4961,13 @@ end
 
 function YanzHubLibrary:GetSettingsStatus()
     return {
+        Version = 3,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
         CanWrite = type(Assets.writefile) == "function",
         SessionCacheAvailable = type(executionEnv) == "table",
+        Theme = currentThemeName,
+        ToggleKey = windowToggleKey.Name,
     }
 end
 
@@ -4880,13 +5057,15 @@ function YanzHubLibrary:CreateWindow(options)
         UI.MainFrame.Size = options.Size
     end
 
-    if typeof(options.Keybind) == "EnumItem" and options.Keybind.EnumType == Enum.KeyCode then
+    local savedUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
+
+    if savedUIPrefs.ToggleKey == nil and typeof(options.Keybind) == "EnumItem" and options.Keybind.EnumType == Enum.KeyCode then
         windowToggleKey = options.Keybind
         UI.KeybindHintLabel.Text = options.Keybind.Name
     end
 
-    if type(options.Theme) == "string" and THEMES[options.Theme] then
-        ApplyTheme(options.Theme, false)
+    if savedUIPrefs.Theme == nil and type(options.Theme) == "string" and THEMES[options.Theme] then
+        ApplyTheme(options.Theme, false, true)
     end
 
     if options.HidePlayerProfile == true then
@@ -5012,9 +5191,16 @@ function YanzHubLibrary:CreateWindow(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
+            local stateKey = tabName .. ":" .. title
+            local savedDropdownVal = dropdownStore.pending[stateKey]
+            if savedDropdownVal == nil then
+                savedDropdownVal = dropdownStore.values[stateKey]
+            end
+
             local options = {}
             local selectedValue = controlOptions.Default
             local selectedLabel = nil
+            local restoredFromSave = false
 
             for index, option in ipairs(sourceOptions) do
                 local entry
@@ -5028,11 +5214,26 @@ function YanzHubLibrary:CreateWindow(options)
                 end
                 assert(entry.value ~= nil, "Dropdown option values cannot be nil")
                 options[index] = entry
-                if selectedValue == nil and index == 1 then
-                    selectedValue = entry.value
+            end
+
+            -- Restore saved value first (matches either exact value or label fallback)
+            if savedDropdownVal ~= nil then
+                for _, entry in ipairs(options) do
+                    if entry.value == savedDropdownVal or entry.label == savedDropdownVal then
+                        selectedValue = entry.value
+                        selectedLabel = entry.label
+                        restoredFromSave = true
+                        break
+                    end
                 end
-                if entry.value == selectedValue then
-                    selectedLabel = entry.label
+            end
+
+            if selectedLabel == nil then
+                for _, entry in ipairs(options) do
+                    if selectedValue ~= nil and entry.value == selectedValue then
+                        selectedLabel = entry.label
+                        break
+                    end
                 end
             end
 
@@ -5041,17 +5242,30 @@ function YanzHubLibrary:CreateWindow(options)
                 selectedLabel = options[1].label
             end
 
+            local function recordDropdownState(val, lbl)
+                local vt = type(val)
+                dropdownStore.values[stateKey] = (vt == "string" or vt == "number" or vt == "boolean") and val or lbl
+                dropdownStore.pending[stateKey] = nil
+            end
+
+            recordDropdownState(selectedValue, selectedLabel)
+
             local item = {
                 title = title,
                 description = controlOptions.Description or "",
                 dropdown = options,
                 selectedValue = selectedValue,
                 selectedLabel = selectedLabel,
+                stateKey = stateKey,
                 onSelect = callback,
             }
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
+            if restoredFromSave and callback then
+                task.defer(callback, selectedValue)
+            end
+
             local control = {Name = title}
 
             function control:GetValue()
@@ -5063,6 +5277,8 @@ function YanzHubLibrary:CreateWindow(options)
                     if option.value == value then
                         item.selectedValue = option.value
                         item.selectedLabel = option.label
+                        recordDropdownState(option.value, option.label)
+                        if SaveSettings then SaveSettings() end
                         refreshApiTab(tabName)
                         if not silent and callback then
                             task.spawn(callback, option.value)
@@ -5105,6 +5321,8 @@ function YanzHubLibrary:CreateWindow(options)
                 if not keep then
                     item.selectedValue = rebuilt[1].value
                     item.selectedLabel = rebuilt[1].label
+                    recordDropdownState(item.selectedValue, item.selectedLabel)
+                    if SaveSettings then SaveSettings() end
                 end
                 refreshApiTab(tabName)
             end
