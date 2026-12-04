@@ -794,7 +794,7 @@ ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 ToastLayout.Padding = UDim.new(0, 8)
 
 local toastOrderCounter = 0
-local notificationsDisabled = false
+local notificationsDisabled = loadedSettings.NotificationsDisabled == true
 
 local function ClearAllToasts()
     for _, child in ipairs(ToastContainer:GetChildren()) do
@@ -4572,6 +4572,9 @@ function YanzHubLibrary:CreateWindow(options)
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
+            if toggleStates[stateKey] == true and callback then
+                task.defer(callback, true)
+            end
 
             local control = {
                 Name = title,
@@ -4599,7 +4602,7 @@ function YanzHubLibrary:CreateWindow(options)
             return toggleStates[tabName .. ":" .. toggleName] == true
         end
 
-        if not activePage or not RegisteredTabs[activePage] or tabOptions.Select == true then
+        if not activePage or not RegisteredTabs[activePage] or tabOptions.Select == true or loadedSettings.ActiveTab == tabName then
             ShowPage(tabName)
         end
 
