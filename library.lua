@@ -2112,6 +2112,10 @@ SaveSettings = function()
     end
 
     local dropdownSnapshot = {}
+    -- Keep values for tabs that have not been recreated yet this session.
+    for key, value in pairs(dropdownStates or {}) do
+        dropdownSnapshot[key] = value
+    end
     for tabName, tabConfig in pairs(RegisteredTabs or {}) do
         for _, item in ipairs(tabConfig.Items or {}) do
             if type(item.dropdown) == "table" then
@@ -2864,6 +2868,7 @@ ShowPage = function(pageName)
     TweenService:Create(PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
+    if SaveSettings then SaveSettings() end
 end
 
 for _, item in ipairs(navItems) do
@@ -4601,6 +4606,7 @@ function YanzHubLibrary:CreateWindow(options)
                     item.selectedValue = rebuilt[1].value
                     item.selectedLabel = rebuilt[1].label
                 end
+                if SaveSettings then SaveSettings() end
                 refreshApiTab(tabName)
             end
 
