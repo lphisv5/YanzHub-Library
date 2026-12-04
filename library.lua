@@ -62,9 +62,35 @@ local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAs
 local makefolder = makefolder or make_folder
 local isfolder = isfolder or is_folder
 local isfile = isfile or is_file
-local writefile = writefile or write_file
-local readfile = readfile or read_file
+
+local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
+    if type(primary) == "function" then
+        return primary
+    end
+    if type(legacy) == "function" then
+        return legacy
+    end
+
+    local environments = {executionEnv, _G}
+    for _, environment in ipairs(environments) do
+        if type(environment) == "table" then
+            local candidate = environment[primaryName]
+            if type(candidate) == "function" then
+                return candidate
+            end
+            candidate = environment[legacyName]
+            if type(candidate) == "function" then
+                return candidate
+            end
+        end
+    end
+    return nil
+end
+
+local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
 local SETTINGS_FILE = "YanzHub_Settings.json"
+local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
 local SaveSettings
 local RegisteredTabs
 
@@ -264,6 +290,22 @@ for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
 -- [ AUTO SAVE / RESTORE ]
 local loadedSettings = {}
+local cachedSettingsRaw
+
+pcall(function()
+    cachedSettingsRaw = executionEnv[SETTINGS_CACHE_KEY]
+end)
+
+if type(cachedSettingsRaw) == "string" and cachedSettingsRaw ~= "" then
+    local cacheOk, cachedSettings = pcall(function()
+        return HttpService:JSONDecode(cachedSettingsRaw)
+    end)
+    if cacheOk and type(cachedSettings) == "table" then
+        loadedSettings = cachedSettings
+    end
+end
+
+local settingsLoadedFromFile = false
 if type(readfile) == "function" then
     local ok, raw = pcall(readfile, SETTINGS_FILE)
     if ok and type(raw) == "string" and raw ~= "" then
@@ -272,10 +314,22 @@ if type(readfile) == "function" then
         end)
         if decodedOk and type(decoded) == "table" then
             loadedSettings = decoded
+            settingsLoadedFromFile = true
+            pcall(function()
+                executionEnv[SETTINGS_CACHE_KEY] = raw
+            end)
         else
-            warn("[YanzHub] Settings file is invalid JSON; defaults will be used.")
+            warn("[YanzHub] Settings file is invalid JSON; cached settings will be used.")
         end
     end
+end
+
+if settingsLoadedFromFile then
+    print("[YanzHub] Settings loaded from file:", SETTINGS_FILE)
+elseif type(cachedSettingsRaw) == "string" and cachedSettingsRaw ~= "" then
+    print("[YanzHub] Settings restored from executor session cache.")
+else
+    print("[YanzHub] No saved settings found; using defaults.")
 end
 if type(loadedSettings.Theme) == "string" and THEMES[loadedSettings.Theme] then
     currentThemeName = loadedSettings.Theme
@@ -2102,15 +2156,9 @@ local dropdownStates = type(loadedSettings.Dropdowns) == "table" and loadedSetti
 local ToggleGamesPanel
 
 local saveWarningShown = false
-SaveSettings = function()
-    if type(writefile) ~= "function" then
-        if not saveWarningShown then
-            saveWarningShown = true
-            warn("[YanzHub] Auto-save unavailable: Executor does not expose writefile().")
-        end
-        return false
-    end
+local saveSuccessReported = false
 
+SaveSettings = function()
     local dropdownSnapshot = {}
     -- Keep values for tabs that have not been recreated yet this session.
     for key, value in pairs(dropdownStates or {}) do
@@ -2135,12 +2183,62 @@ SaveSettings = function()
         ActiveTab = activePage,
     }
 
-    local ok, err = pcall(function()
-        writefile(SETTINGS_FILE, HttpService:JSONEncode(data))
+    local encodeOk, encoded = pcall(function()
+        return HttpService:JSONEncode(data)
     end)
-    if not ok then
-        warn("[YanzHub] Failed to save settings: " .. tostring(err))
+    if not encodeOk or type(encoded) ~= "string" then
+        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
         return false
+    end
+
+    -- Keep a session copy so settings can still restore when disk APIs are unavailable.
+    pcall(function()
+        executionEnv[SETTINGS_CACHE_KEY] = encoded
+    end)
+
+    if type(writefile) ~= "function" then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Session cache only; settings will not survive an executor restart.")
+        end
+        return false
+    end
+
+    local writeOk, writeResult = pcall(writefile, SETTINGS_FILE, encoded)
+    if not writeOk or writeResult == false then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Failed to write settings file: " .. tostring(writeResult))
+        end
+        return false
+    end
+
+    local verified = false
+    if type(readfile) == "function" then
+        local readOk, savedContent = pcall(readfile, SETTINGS_FILE)
+        if readOk and type(savedContent) == "string" then
+            if savedContent ~= encoded then
+                warn("[YanzHub] Settings write verification failed: file content does not match.")
+                return false
+            end
+            verified = true
+        else
+            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
+        end
+    else
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] writefile is available but readfile is missing; disk write cannot be verified and restore may rely on session cache.")
+        end
+    end
+
+    if not saveSuccessReported then
+        saveSuccessReported = true
+        if verified then
+            print("[YanzHub] Settings saved and verified:", SETTINGS_FILE)
+        else
+            print("[YanzHub] Settings written:", SETTINGS_FILE)
+        end
     end
     return true
 end
@@ -4303,6 +4401,19 @@ local YanzHubLibrary = {
     Name = "YanzHub UI Library",
 }
 
+function YanzHubLibrary:SaveSettings()
+    return SaveSettings and SaveSettings() == true or false
+end
+
+function YanzHubLibrary:GetSettingsStatus()
+    return {
+        File = SETTINGS_FILE,
+        CanRead = type(readfile) == "function",
+        CanWrite = type(writefile) == "function",
+        SessionCacheAvailable = type(executionEnv) == "table",
+    }
+end
+
 local apiWindow = nil
 
 local function refreshApiTab(tabName)
@@ -4318,7 +4429,8 @@ function YanzHubLibrary:CreateWindow(options)
         return apiWindow
     end
 
-    local clearDefaultTabs = options.ClearDefaultTabs ~= false
+    -- Keep the original YanzHub modules visible unless the caller explicitly opts out.
+    local clearDefaultTabs = options.ClearDefaultTabs == true
 
     if clearDefaultTabs then
         -- Keep the built-in Settings page so users can configure the library
@@ -4550,6 +4662,7 @@ function YanzHubLibrary:CreateWindow(options)
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
+            if SaveSettings then SaveSettings() end
 
             local control = {Name = title}
 
@@ -4640,6 +4753,7 @@ function YanzHubLibrary:CreateWindow(options)
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
+            if SaveSettings then SaveSettings() end
             if toggleStates[stateKey] == true and callback then
                 task.defer(callback, true)
             end
