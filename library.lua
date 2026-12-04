@@ -65,6 +65,7 @@ local isfile = isfile or is_file
 local writefile = writefile or write_file
 local readfile = readfile or read_file
 local SETTINGS_FILE = "YanzHub_Settings.json"
+local SaveSettings
 
 if makefolder and isfolder then
     pcall(function()
@@ -2093,7 +2094,6 @@ local isGamesPanelOpen = false
 local toggleStates = type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}
 local dropdownStates = type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}
 local ToggleGamesPanel
-local SaveSettings
 
 SaveSettings = function()
     if type(writefile) ~= "function" then return false end
