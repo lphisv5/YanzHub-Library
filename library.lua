@@ -288,54 +288,68 @@ local transparentBgEnabled = false
 local THEME = {}
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
--- [ AUTO SAVE / RESTORE ]
-local loadedSettings = {}
+-- [ ACTIVE TOGGLE STATE — TOGGLE-ONLY PERSISTENCE ]
+local loadedSettings = {Toggles = {}}
 local cachedSettingsRaw
+local hasSavedToggleProfile = false
+
+local function DecodeToggleSettings(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+
+    local decodeOk, decoded = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    if not decodeOk or type(decoded) ~= "table" then return nil end
+
+    local activeToggles = {}
+    if type(decoded.Toggles) == "table" then
+        hasSavedToggleProfile = true
+        for stateKey, enabled in pairs(decoded.Toggles) do
+            if type(stateKey) == "string" and enabled == true then
+                activeToggles[stateKey] = true
+            end
+        end
+    elseif decoded.Version ~= nil then
+        -- Older saved profiles count as initialized: absent toggles restore OFF.
+        hasSavedToggleProfile = true
+    end
+
+    return {Version = 2, Toggles = activeToggles}
+end
 
 pcall(function()
     cachedSettingsRaw = executionEnv[SETTINGS_CACHE_KEY]
 end)
 
-if type(cachedSettingsRaw) == "string" and cachedSettingsRaw ~= "" then
-    local cacheOk, cachedSettings = pcall(function()
-        return HttpService:JSONDecode(cachedSettingsRaw)
-    end)
-    if cacheOk and type(cachedSettings) == "table" then
-        loadedSettings = cachedSettings
-    end
+local cachedSettings = DecodeToggleSettings(cachedSettingsRaw)
+if cachedSettings then
+    loadedSettings = cachedSettings
 end
 
 local settingsLoadedFromFile = false
 if type(readfile) == "function" then
-    local ok, raw = pcall(readfile, SETTINGS_FILE)
-    if ok and type(raw) == "string" and raw ~= "" then
-        local decodedOk, decoded = pcall(function()
-            return HttpService:JSONDecode(raw)
-        end)
-        if decodedOk and type(decoded) == "table" then
-            loadedSettings = decoded
+    local readOk, raw = pcall(readfile, SETTINGS_FILE)
+    if readOk and type(raw) == "string" and raw ~= "" then
+        local fileSettings = DecodeToggleSettings(raw)
+        if fileSettings then
+            loadedSettings = fileSettings
             settingsLoadedFromFile = true
             pcall(function()
                 executionEnv[SETTINGS_CACHE_KEY] = raw
             end)
         else
-            warn("[YanzHub] Settings file is invalid JSON; cached settings will be used.")
+            warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
         end
     end
 end
 
 if settingsLoadedFromFile then
-    print("[YanzHub] Settings loaded from file:", SETTINGS_FILE)
-elseif type(cachedSettingsRaw) == "string" and cachedSettingsRaw ~= "" then
-    print("[YanzHub] Settings restored from executor session cache.")
+    print("[YanzHub] Active toggles loaded from file:", SETTINGS_FILE)
+elseif cachedSettings then
+    print("[YanzHub] Active toggles restored from executor session cache.")
 else
-    print("[YanzHub] No saved settings found; using defaults.")
+    print("[YanzHub] No active-toggle profile found; using toggle defaults.")
 end
-if type(loadedSettings.Theme) == "string" and THEMES[loadedSettings.Theme] then
-    currentThemeName = loadedSettings.Theme
-    for k, v in pairs(THEMES[currentThemeName]) do THEME[k] = v end
-end
-transparentBgEnabled = loadedSettings.TransparentBackground == true
 
 local function GetCardTransparency(isHovered)
     if not transparentBgEnabled then
@@ -855,7 +869,7 @@ ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 ToastLayout.Padding = UDim.new(0, 8)
 
 local toastOrderCounter = 0
-local notificationsDisabled = loadedSettings.NotificationsDisabled == true
+local notificationsDisabled = false
 
 local function ClearAllToasts()
     for _, child in ipairs(ToastContainer:GetChildren()) do
@@ -969,7 +983,6 @@ end
 
 local function SetNotificationsDisabled(disabled)
     notificationsDisabled = (disabled == true)
-    if SaveSettings then SaveSettings() end
     if notificationsDisabled then
         ToastContainer.Visible = false
         ClearAllToasts()
@@ -1526,16 +1539,12 @@ end)
 
 local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
-if type(loadedSettings.ToggleKey) == "string" and Enum.KeyCode[loadedSettings.ToggleKey] then
-    windowToggleKey = Enum.KeyCode[loadedSettings.ToggleKey]
-end
 local isCapturingWindowToggleKey = false
 local keybindValueLabel = nil
 local KeybindHintLabel = nil
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
-    if SaveSettings then SaveSettings() end
     if isGuiVisible then
         FloatingPill.Visible = false
         MainFrame.Visible = true
@@ -1568,7 +1577,6 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
                 keybindValueLabel.Text = windowToggleKey.Name
             end
             isCapturingWindowToggleKey = false
-            if SaveSettings then SaveSettings() end
             ShowNotification("GUI toggle key changed to " .. windowToggleKey.Name .. ".", "Settings", THEME.Success)
         end
         return
@@ -2151,47 +2159,50 @@ PagePadding.PaddingRight = UDim.new(0, 10)
 local activePage = "Races"
 local currentSidebarTarget = "Races"
 local isGamesPanelOpen = false
-local toggleStates = type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}
-local dropdownStates = type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}
+local toggleStates = {}
+local apiToggleKeys = {}
+local pendingSavedToggleStates = {}
+for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
+    if type(stateKey) == "string" and enabled == true then
+        toggleStates[stateKey] = true
+        pendingSavedToggleStates[stateKey] = true
+    end
+end
 local ToggleGamesPanel
 
 local saveWarningShown = false
 local saveSuccessReported = false
 
 SaveSettings = function()
-    local dropdownSnapshot = {}
-    -- Keep values for tabs that have not been recreated yet this session.
-    for key, value in pairs(dropdownStates or {}) do
-        dropdownSnapshot[key] = value
+    local activeToggles = {}
+
+    -- Keep prior custom toggle states until their controls register in this session.
+    for stateKey, enabled in pairs(pendingSavedToggleStates) do
+        if type(stateKey) == "string" and enabled == true then
+            activeToggles[stateKey] = true
+        end
     end
-    for tabName, tabConfig in pairs(RegisteredTabs or {}) do
-        for _, item in ipairs(tabConfig.Items or {}) do
-            if type(item.dropdown) == "table" then
-                dropdownSnapshot[tabName .. ":" .. tostring(item.title)] = item.selectedValue
-            end
+
+    -- Only API-created system toggles are written to disk.
+    for stateKey in pairs(apiToggleKeys) do
+        if toggleStates[stateKey] == true then
+            activeToggles[stateKey] = true
         end
     end
 
     local data = {
-        Version = 1,
-        Theme = currentThemeName,
-        TransparentBackground = transparentBgEnabled == true,
-        NotificationsDisabled = notificationsDisabled == true,
-        ToggleKey = windowToggleKey.Name,
-        Toggles = toggleStates,
-        Dropdowns = dropdownSnapshot,
-        ActiveTab = activePage,
+        Version = 2,
+        Toggles = activeToggles,
     }
 
     local encodeOk, encoded = pcall(function()
         return HttpService:JSONEncode(data)
     end)
     if not encodeOk or type(encoded) ~= "string" then
-        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
+        warn("[YanzHub] Failed to encode active toggles: " .. tostring(encoded))
         return false
     end
 
-    -- Keep a session copy so settings can still restore when disk APIs are unavailable.
     pcall(function()
         executionEnv[SETTINGS_CACHE_KEY] = encoded
     end)
@@ -2199,7 +2210,7 @@ SaveSettings = function()
     if type(writefile) ~= "function" then
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Session cache only; settings will not survive an executor restart.")
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Active toggles are kept in session cache only.")
         end
         return false
     end
@@ -2208,7 +2219,7 @@ SaveSettings = function()
     if not writeOk or writeResult == false then
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Failed to write settings file: " .. tostring(writeResult))
+            warn("[YanzHub] Failed to write active toggles: " .. tostring(writeResult))
         end
         return false
     end
@@ -2218,30 +2229,31 @@ SaveSettings = function()
         local readOk, savedContent = pcall(readfile, SETTINGS_FILE)
         if readOk and type(savedContent) == "string" then
             if savedContent ~= encoded then
-                warn("[YanzHub] Settings write verification failed: file content does not match.")
+                warn("[YanzHub] Active-toggle write verification failed: file content does not match.")
                 return false
             end
             verified = true
         else
-            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
+            warn("[YanzHub] Active toggles were written, but readback failed: " .. tostring(savedContent))
         end
     else
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] writefile is available but readfile is missing; disk write cannot be verified and restore may rely on session cache.")
+            warn("[YanzHub] writefile is available but readfile is missing; active-toggle write cannot be verified.")
         end
     end
 
     if not saveSuccessReported then
         saveSuccessReported = true
         if verified then
-            print("[YanzHub] Settings saved and verified:", SETTINGS_FILE)
+            print("[YanzHub] Active toggles saved and verified:", SETTINGS_FILE)
         else
-            print("[YanzHub] Settings written:", SETTINGS_FILE)
+            print("[YanzHub] Active toggles written:", SETTINGS_FILE)
         end
     end
     return true
 end
+
 local ShowPage
 local ApplyTheme
 local SetTransparentBackground
@@ -2311,6 +2323,17 @@ for _, tabKey in ipairs(TAB_ORDER) do
         RegisteredTabs[tabConfig.Name] = tabConfig
         local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
+    end
+end
+
+-- Remove legacy states belonging to built-in UI/settings toggles.
+for tabName, tabConfig in pairs(RegisteredTabs) do
+    for _, item in ipairs(tabConfig.Items or {}) do
+        if item.toggle == true and type(item.title) == "string" then
+            local stateKey = tabName .. ":" .. item.title
+            toggleStates[stateKey] = nil
+            pendingSavedToggleStates[stateKey] = nil
+        end
     end
 end
 
@@ -2549,7 +2572,6 @@ local function CreateFeatureRow(definition, order)
                 definition.selectedValue = selectedValue
                 definition.selectedLabel = selectedLabel
                 valueLabel.Text = selectedLabel
-                if SaveSettings then SaveSettings() end
                 isOpen = false
                 local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {
                     Size = UDim2.new(1, -24, 0, 0)
@@ -2784,7 +2806,9 @@ local function CreateFeatureRow(definition, order)
 
         local function applyState(enabled, animated)
             toggleStates[stateKey] = enabled
-            if SaveSettings then SaveSettings() end
+            if animated and apiToggleKeys[stateKey] and SaveSettings then
+                SaveSettings()
+            end
             local info = animated and TWEEN_TOGGLE or TweenInfo.new(0)
             TweenService:Create(track, info, {
                 BackgroundColor3 = enabled and THEME.Accent or THEME.Elevated
@@ -2966,7 +2990,6 @@ ShowPage = function(pageName)
     TweenService:Create(PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
-    if SaveSettings then SaveSettings() end
 end
 
 for _, item in ipairs(navItems) do
@@ -4346,7 +4369,6 @@ end
 
 SetTransparentBackground = function(enabled)
     transparentBgEnabled = (enabled == true)
-    if SaveSettings then SaveSettings() end
     SyncWindowSurfaces(true)
     ShowNotification(
         transparentBgEnabled and "Transparent glass background enabled." or "Solid background restored.",
@@ -4360,7 +4382,6 @@ ApplyTheme = function(themeName, notifyUser)
     if not palette then return end
 
     currentThemeName = themeName
-    if SaveSettings then SaveSettings() end
     for k, v in pairs(palette) do
         THEME[k] = v
     end
@@ -4499,7 +4520,7 @@ function YanzHubLibrary:CreateWindow(options)
         KeybindHintLabel.Text = options.Keybind.Name
     end
 
-    if type(options.Theme) == "string" and THEMES[options.Theme] and loadedSettings.Theme == nil then
+    if type(options.Theme) == "string" and THEMES[options.Theme] then
         ApplyTheme(options.Theme, false)
     end
 
@@ -4621,10 +4642,7 @@ function YanzHubLibrary:CreateWindow(options)
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
             local options = {}
-            local dropdownStateKey = tabName .. ":" .. title
-            local selectedValue = dropdownStates[dropdownStateKey]
-            local hadSavedSelection = selectedValue ~= nil
-            if selectedValue == nil then selectedValue = controlOptions.Default end
+            local selectedValue = controlOptions.Default
             local selectedLabel = nil
 
             for index, option in ipairs(sourceOptions) do
@@ -4663,11 +4681,6 @@ function YanzHubLibrary:CreateWindow(options)
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
-            if SaveSettings then SaveSettings() end
-            if hadSavedSelection and callback then
-                task.defer(callback, item.selectedValue)
-            end
-
             local control = {Name = title}
 
             function control:GetValue()
@@ -4679,7 +4692,6 @@ function YanzHubLibrary:CreateWindow(options)
                     if option.value == value then
                         item.selectedValue = option.value
                         item.selectedLabel = option.label
-                        if SaveSettings then SaveSettings() end
                         refreshApiTab(tabName)
                         if not silent and callback then
                             task.spawn(callback, option.value)
@@ -4723,7 +4735,6 @@ function YanzHubLibrary:CreateWindow(options)
                     item.selectedValue = rebuilt[1].value
                     item.selectedLabel = rebuilt[1].label
                 end
-                if SaveSettings then SaveSettings() end
                 refreshApiTab(tabName)
             end
 
@@ -4740,9 +4751,14 @@ function YanzHubLibrary:CreateWindow(options)
             assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
 
             local stateKey = tabName .. ":" .. title
-            if toggleStates[stateKey] == nil then
+            if hasSavedToggleProfile then
+                toggleStates[stateKey] = toggleStates[stateKey] == true
+            elseif toggleStates[stateKey] == nil then
                 toggleStates[stateKey] = controlOptions.Default == true
             end
+
+            apiToggleKeys[stateKey] = true
+            pendingSavedToggleStates[stateKey] = nil
 
             local item = {
                 title = title,
@@ -4790,8 +4806,7 @@ function YanzHubLibrary:CreateWindow(options)
 
         local isFirstApiTab = next(self.Tabs or {}) == nil
         local shouldSelectTab = tabOptions.Select == true
-            or loadedSettings.ActiveTab == tabName
-            or (loadedSettings.ActiveTab == nil and isFirstApiTab)
+            or isFirstApiTab
             or not RegisteredTabs[activePage]
 
         if shouldSelectTab then
@@ -4800,7 +4815,6 @@ function YanzHubLibrary:CreateWindow(options)
 
         self.Tabs = self.Tabs or {}
         self.Tabs[tabName] = tab
-        if SaveSettings then SaveSettings() end
         return tab
     end
 
@@ -4817,11 +4831,6 @@ function YanzHubLibrary:CreateWindow(options)
 
     window.Tabs = {}
     apiWindow = window
-
-    -- Restore a built-in tab immediately; custom tabs are restored when recreated.
-    if type(loadedSettings.ActiveTab) == "string" and RegisteredTabs[loadedSettings.ActiveTab] then
-        ShowPage(loadedSettings.ActiveTab)
-    end
 
     return window
 end
