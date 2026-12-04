@@ -4622,7 +4622,9 @@ function YanzHubLibrary:CreateWindow(options)
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
             local options = {}
-            local selectedValue = dropdownStates[tabName .. ":" .. title]
+            local dropdownStateKey = tabName .. ":" .. title
+            local selectedValue = dropdownStates[dropdownStateKey]
+            local hadSavedSelection = selectedValue ~= nil
             if selectedValue == nil then selectedValue = controlOptions.Default end
             local selectedLabel = nil
 
@@ -4663,6 +4665,9 @@ function YanzHubLibrary:CreateWindow(options)
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
             if SaveSettings then SaveSettings() end
+            if hadSavedSelection and callback then
+                task.defer(callback, item.selectedValue)
+            end
 
             local control = {Name = title}
 
@@ -4784,7 +4789,13 @@ function YanzHubLibrary:CreateWindow(options)
             return toggleStates[tabName .. ":" .. toggleName] == true
         end
 
-        if not activePage or not RegisteredTabs[activePage] or tabOptions.Select == true or loadedSettings.ActiveTab == tabName then
+        local isFirstApiTab = next(self.Tabs or {}) == nil
+        local shouldSelectTab = tabOptions.Select == true
+            or loadedSettings.ActiveTab == tabName
+            or (loadedSettings.ActiveTab == nil and isFirstApiTab)
+            or not RegisteredTabs[activePage]
+
+        if shouldSelectTab then
             ShowPage(tabName)
         end
 
