@@ -1,5 +1,5 @@
 -- =============================================================
--- Yanz Hub - (v7)
+-- Yanz Hub - (v7.1)
 -- =============================================================
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
@@ -8,13 +8,19 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
-local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
+
+local function GetViewportSize()
+    local cam = workspace.CurrentCamera
+    if cam then
+        return cam.ViewportSize
+    end
+    return Vector2.new(1280, 720)
+end
 
 -- -------------------------------------------------------------
 -- [ PERSISTENT CONNECTION CLEANUP ]
 -- -------------------------------------------------------------
-local CONNECTION_KEY = "__YanzHubUIConnections"
 local executionEnv = _G
 pcall(function()
     if typeof(getgenv) == "function" then
@@ -22,430 +28,484 @@ pcall(function()
     end
 end)
 
-local previousConnections = executionEnv[CONNECTION_KEY]
-if type(previousConnections) == "table" then
-    for _, connection in ipairs(previousConnections) do
-        pcall(function()
-            connection:Disconnect()
-        end)
-    end
-end
-
 local persistentConnections = {}
-executionEnv[CONNECTION_KEY] = persistentConnections
+do
+    local CONNECTION_KEY = "__YanzHubUIConnections"
+    local previousConnections = executionEnv[CONNECTION_KEY]
+    if type(previousConnections) == "table" then
+        for _, connection in ipairs(previousConnections) do
+            pcall(function()
+                connection:Disconnect()
+            end)
+        end
+    end
+    executionEnv[CONNECTION_KEY] = persistentConnections
+end
 
 local function TrackConnection(connection)
     table.insert(persistentConnections, connection)
     return connection
 end
 
-if CoreGui:FindFirstChild("YanzHubUI") then
-    CoreGui.YanzHubUI:Destroy()
-end
-
 -- -------------------------------------------------------------
--- [ MAIN SCREEN GUI ]
+-- [ MAIN SCREEN GUI (DELTA / MOBILE SAFE MOUNT) ]
 -- -------------------------------------------------------------
 local YanzHubUI = Instance.new("ScreenGui")
 YanzHubUI.Name = "YanzHubUI"
-YanzHubUI.Parent = CoreGui
 YanzHubUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 YanzHubUI.ResetOnSpawn = false
 YanzHubUI.IgnoreGuiInset = true
 
--- -------------------------------------------------------------
--- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
--- -------------------------------------------------------------
-local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
-local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
-local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
-
-local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
-local makefolder = makefolder or make_folder
-local isfolder = isfolder or is_folder
-local isfile = isfile or is_file
-
-local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
-    if type(primary) == "function" then
-        return primary
-    end
-    if type(legacy) == "function" then
-        return legacy
+do
+    local function destroyOldIn(container)
+        if not container then return end
+        pcall(function()
+            local old = container:FindFirstChild("YanzHubUI")
+            if old then old:Destroy() end
+        end)
     end
 
-    local environments = {executionEnv, _G}
-    for _, environment in ipairs(environments) do
-        if type(environment) == "table" then
-            local candidate = environment[primaryName]
-            if type(candidate) == "function" then
-                return candidate
-            end
-            candidate = environment[legacyName]
-            if type(candidate) == "function" then
-                return candidate
-            end
+    local hui = nil
+    pcall(function()
+        if type(gethui) == "function" then
+            hui = gethui()
         end
+    end)
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+
+    destroyOldIn(CoreGui)
+    destroyOldIn(hui)
+    destroyOldIn(playerGui)
+
+    local mounted = pcall(function()
+        YanzHubUI.Parent = CoreGui
+    end)
+    if not mounted and hui then
+        mounted = pcall(function()
+            YanzHubUI.Parent = hui
+        end)
     end
-    return nil
+    if not mounted then
+        pcall(function()
+            YanzHubUI.Parent = playerGui or (LocalPlayer and LocalPlayer:WaitForChild("PlayerGui", 5))
+        end)
+    end
 end
 
-local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
-local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
-local SETTINGS_FILE = "YanzHub_Settings.json"
-local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
 local SaveSettings
 local RegisteredTabs
 
-if makefolder and isfolder then
-    pcall(function()
-        if not isfolder("yanzhub_icons") then
-            makefolder("yanzhub_icons")
+local Assets = (function()
+    -- -------------------------------------------------------------
+    -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
+    -- -------------------------------------------------------------
+    local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
+    local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
+    local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
+
+    local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
+    local makefolder = makefolder or make_folder
+    local isfolder = isfolder or is_folder
+    local isfile = isfile or is_file
+
+    local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
+        if type(primary) == "function" then
+            return primary
         end
-    end)
-end
-
-local function FetchAsync(url)
-    local success, response = pcall(function()
-        if game and typeof(game.HttpGet) == "function" then
-            return game:HttpGet(url)
-        elseif typeof(request) == "function" then
-            local req = request({Url = url, Method = "GET"})
-            return req.Body
-        elseif typeof(http_request) == "function" then
-            local req = http_request({Url = url, Method = "GET"})
-            return req.Body
-        elseif syn and typeof(syn.request) == "function" then
-            local req = syn.request({Url = url, Method = "GET"})
-            return req.Body
-        end
-        error("No HTTP request function available.")
-    end)
-
-    if success and response then
-        return response
-    end
-    return nil
-end
-
-local productInfoCache = {}
-local universeIdCache = {}
-
-local function LoadGameIconToLabel(imageLabel, fallbackIcon, placeId, iconUrl)
-    imageLabel.Image = ""
-    imageLabel.ImageTransparency = 1
-    if fallbackIcon then
-        fallbackIcon.Visible = true
-    end
-
-    if not placeId or placeId == 0 then
-        return
-    end
-
-    local function applyLoadedImage(assetId)
-        if not imageLabel or not imageLabel.Parent then
-            return
-        end
-        imageLabel.Image = assetId
-        imageLabel.ImageTransparency = 0
-        if fallbackIcon then
-            fallbackIcon.Visible = false
-        end
-    end
-
-    task.spawn(function()
-        -- Tier 1: Native MarketplaceService Product Info
-        if not productInfoCache[placeId] then
-            local ok, info = pcall(function()
-                return MarketplaceService:GetProductInfo(placeId)
-            end)
-            if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then
-                productInfoCache[placeId] = "rbxassetid://" .. tostring(info.IconImageAssetId)
-            end
+        if type(legacy) == "function" then
+            return legacy
         end
 
-        if productInfoCache[placeId] then
-            applyLoadedImage(productInfoCache[placeId])
-            return
-        end
-
-        -- Tier 2: Executor Local File Cache
-        local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
-        if isfile and isfile(filename) and getcustomasset then
-            local ok, asset = pcall(function()
-                return getcustomasset(filename)
-            end)
-            if ok and asset then
-                applyLoadedImage(asset)
-                return
-            end
-        end
-
-        -- Tier 3: Universe ID -> rbxthumb://type=GameIcon
-        if not universeIdCache[placeId] then
-            local raw = FetchAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(placeId))
-            if raw then
-                local ok, parsed = pcall(function()
-                    return HttpService:JSONDecode(raw)
-                end)
-                if ok and parsed and parsed[1] and parsed[1].universeId then
-                    universeIdCache[placeId] = parsed[1].universeId
+        local environments = {executionEnv, _G}
+        for _, environment in ipairs(environments) do
+            if type(environment) == "table" then
+                local candidate = environment[primaryName]
+                if type(candidate) == "function" then
+                    return candidate
+                end
+                candidate = environment[legacyName]
+                if type(candidate) == "function" then
+                    return candidate
                 end
             end
         end
+        return nil
+    end
 
-        if universeIdCache[placeId] then
-            applyLoadedImage("rbxthumb://type=GameIcon&id=" .. tostring(universeIdCache[placeId]) .. "&w=150&h=150")
+    local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+    local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local SETTINGS_FILE = "YanzHub_Settings.json"
+    local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+
+    if makefolder and isfolder then
+        pcall(function()
+            if not isfolder("yanzhub_icons") then
+                makefolder("yanzhub_icons")
+            end
+        end)
+    end
+
+    local function FetchAsync(url)
+        local success, response = pcall(function()
+            if game and typeof(game.HttpGet) == "function" then
+                return game:HttpGet(url)
+            elseif typeof(request) == "function" then
+                local req = request({Url = url, Method = "GET"})
+                return req.Body
+            elseif typeof(http_request) == "function" then
+                local req = http_request({Url = url, Method = "GET"})
+                return req.Body
+            elseif syn and typeof(syn.request) == "function" then
+                local req = syn.request({Url = url, Method = "GET"})
+                return req.Body
+            end
+            error("No HTTP request function available.")
+        end)
+
+        if success and response then
+            return response
+        end
+        return nil
+    end
+
+    local productInfoCache = {}
+    local universeIdCache = {}
+
+    local function LoadGameIconToLabel(imageLabel, fallbackIcon, placeId, iconUrl)
+        imageLabel.Image = ""
+        imageLabel.ImageTransparency = 1
+        if fallbackIcon then
+            fallbackIcon.Visible = true
+        end
+
+        if not placeId or placeId == 0 then
             return
         end
 
-        -- Tier 4: Direct CDN Download & Local Cache
-        if writefile and getcustomasset then
-            local cdnUrl = nil
-            if iconUrl and iconUrl:find("http") then
-                local rawThumb = FetchAsync(iconUrl)
-                if rawThumb then
+        local function applyLoadedImage(assetId)
+            if not imageLabel or not imageLabel.Parent then
+                return
+            end
+            imageLabel.Image = assetId
+            imageLabel.ImageTransparency = 0
+            if fallbackIcon then
+                fallbackIcon.Visible = false
+            end
+        end
+
+        task.spawn(function()
+            -- Tier 1: Native MarketplaceService Product Info
+            if not productInfoCache[placeId] then
+                local ok, info = pcall(function()
+                    return MarketplaceService:GetProductInfo(placeId)
+                end)
+                if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then
+                    productInfoCache[placeId] = "rbxassetid://" .. tostring(info.IconImageAssetId)
+                end
+            end
+
+            if productInfoCache[placeId] then
+                applyLoadedImage(productInfoCache[placeId])
+                return
+            end
+
+            -- Tier 2: Executor Local File Cache
+            local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
+            if isfile and isfile(filename) and getcustomasset then
+                local ok, asset = pcall(function()
+                    return getcustomasset(filename)
+                end)
+                if ok and asset then
+                    applyLoadedImage(asset)
+                    return
+                end
+            end
+
+            -- Tier 3: Universe ID -> rbxthumb://type=GameIcon
+            if not universeIdCache[placeId] then
+                local raw = FetchAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(placeId))
+                if raw then
                     local ok, parsed = pcall(function()
-                        return HttpService:JSONDecode(rawThumb)
+                        return HttpService:JSONDecode(raw)
                     end)
-                    if ok and parsed and parsed.data and parsed.data[1] and parsed.data[1].imageUrl then
-                        cdnUrl = parsed.data[1].imageUrl
+                    if ok and parsed and parsed[1] and parsed[1].universeId then
+                        universeIdCache[placeId] = parsed[1].universeId
                     end
                 end
             end
 
-            if not cdnUrl then
-                cdnUrl = "https://assetgame.roblox.com/Game/Tools/ThumbnailAsset.ashx?aid=" .. tostring(placeId) .. "&fmt=png&wd=150&ht=150"
+            if universeIdCache[placeId] then
+                applyLoadedImage("rbxthumb://type=GameIcon&id=" .. tostring(universeIdCache[placeId]) .. "&w=150&h=150")
+                return
             end
 
-            local imgData = FetchAsync(cdnUrl)
-            if imgData and #imgData > 100 then
-                pcall(function()
-                    writefile(filename, imgData)
-                    applyLoadedImage(getcustomasset(filename))
-                end)
+            -- Tier 4: Direct CDN Download & Local Cache
+            if writefile and getcustomasset then
+                local cdnUrl = nil
+                if iconUrl and iconUrl:find("http") then
+                    local rawThumb = FetchAsync(iconUrl)
+                    if rawThumb then
+                        local ok, parsed = pcall(function()
+                            return HttpService:JSONDecode(rawThumb)
+                        end)
+                        if ok and parsed and parsed.data and parsed.data[1] and parsed.data[1].imageUrl then
+                            cdnUrl = parsed.data[1].imageUrl
+                        end
+                    end
+                end
+
+                if not cdnUrl then
+                    cdnUrl = "https://assetgame.roblox.com/Game/Tools/ThumbnailAsset.ashx?aid=" .. tostring(placeId) .. "&fmt=png&wd=150&ht=150"
+                end
+
+                local imgData = FetchAsync(cdnUrl)
+                if imgData and #imgData > 100 then
+                    pcall(function()
+                        writefile(filename, imgData)
+                        applyLoadedImage(getcustomasset(filename))
+                    end)
+                end
             end
-        end
-    end)
-end
-
--- -------------------------------------------------------------
--- [ CUSTOM HUB LOGO ENGINE (GIST URL + RBXASSETID FALLBACK) ]
--- -------------------------------------------------------------
--- Supports: rbxassetid://, rbxthumb://, numeric ID, direct image URL,
--- Base64 / data:image URI, or raw PNG/JPG bytes inside the Gist.
--- Immediately displays HUB_LOGO_FALLBACK_ASSET so the UI never flickers.
-local hubLogoCache = {}
-local hubLogoTargets = {}
-
-local function DecodeBase64(data)
-    if type(data) ~= "string" or data == "" then
-        return nil
+        end)
     end
 
-    -- Fast path: use native executor Base64 decoder when available
-    local okNative, nativeDecoded = pcall(function()
-        if crypt and type(crypt.base64decode) == "function" then
-            return crypt.base64decode(data)
-        elseif syn and syn.crypt and syn.crypt.base64 and type(syn.crypt.base64.decode) == "function" then
-            return syn.crypt.base64.decode(data)
-        elseif type(base64_decode) == "function" then
-            return base64_decode(data)
-        elseif type(base64decode) == "function" then
-            return base64decode(data)
-        end
-        return nil
-    end)
-    if okNative and type(nativeDecoded) == "string" and #nativeDecoded > 0 then
-        return nativeDecoded
-    end
+    -- -------------------------------------------------------------
+    -- [ CUSTOM HUB LOGO ENGINE (GIST URL + RBXASSETID FALLBACK) ]
+    -- -------------------------------------------------------------
+    -- Supports: rbxassetid://, rbxthumb://, numeric ID, direct image URL,
+    -- Base64 / data:image URI, or raw PNG/JPG bytes inside the Gist.
+    -- Immediately displays HUB_LOGO_FALLBACK_ASSET so the UI never flickers.
+    local hubLogoCache = {}
+    local hubLogoTargets = {}
 
-    -- Pure-Lua fallback Base64 decoder
-    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    local lookup = {}
-    for i = 1, #alphabet do
-        lookup[string.byte(alphabet, i)] = i - 1
-    end
-
-    local cleaned = string.gsub(data, "[^%w%+/=]", "")
-    local out = {}
-    local outIdx = 1
-    local len = #cleaned
-    local i = 1
-
-    while i <= len do
-        local b1 = lookup[string.byte(cleaned, i)] or 0
-        local b2 = lookup[string.byte(cleaned, i + 1)] or 0
-        local c3 = string.byte(cleaned, i + 2)
-        local c4 = string.byte(cleaned, i + 3)
-        local b3 = lookup[c3] or 0
-        local b4 = lookup[c4] or 0
-
-        local n = b1 * 262144 + b2 * 4096 + b3 * 64 + b4
-        local byte1 = math.floor(n / 65536) % 256
-        local byte2 = math.floor(n / 256) % 256
-        local byte3 = n % 256
-
-        if c3 == 61 then -- '='
-            out[outIdx] = string.char(byte1)
-            outIdx = outIdx + 1
-        elseif c4 == 61 then -- '='
-            out[outIdx] = string.char(byte1, byte2)
-            outIdx = outIdx + 1
-        else
-            out[outIdx] = string.char(byte1, byte2, byte3)
-            outIdx = outIdx + 1
+    local function DecodeBase64(data)
+        if type(data) ~= "string" or data == "" then
+            return nil
         end
 
-        i = i + 4
+        -- Fast path: use native executor Base64 decoder when available
+        local okNative, nativeDecoded = pcall(function()
+            if crypt and type(crypt.base64decode) == "function" then
+                return crypt.base64decode(data)
+            elseif syn and syn.crypt and syn.crypt.base64 and type(syn.crypt.base64.decode) == "function" then
+                return syn.crypt.base64.decode(data)
+            elseif type(base64_decode) == "function" then
+                return base64_decode(data)
+            elseif type(base64decode) == "function" then
+                return base64decode(data)
+            end
+            return nil
+        end)
+        if okNative and type(nativeDecoded) == "string" and #nativeDecoded > 0 then
+            return nativeDecoded
+        end
+
+        -- Pure-Lua fallback Base64 decoder
+        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local lookup = {}
+        for i = 1, #alphabet do
+            lookup[string.byte(alphabet, i)] = i - 1
+        end
+
+        local cleaned = string.gsub(data, "[^%w%+/=]", "")
+        local out = {}
+        local outIdx = 1
+        local len = #cleaned
+        local i = 1
+
+        while i <= len do
+            local b1 = lookup[string.byte(cleaned, i)] or 0
+            local b2 = lookup[string.byte(cleaned, i + 1)] or 0
+            local c3 = string.byte(cleaned, i + 2)
+            local c4 = string.byte(cleaned, i + 3)
+            local b3 = lookup[c3] or 0
+            local b4 = lookup[c4] or 0
+
+            local n = b1 * 262144 + b2 * 4096 + b3 * 64 + b4
+            local byte1 = math.floor(n / 65536) % 256
+            local byte2 = math.floor(n / 256) % 256
+            local byte3 = n % 256
+
+            if c3 == 61 then -- '='
+                out[outIdx] = string.char(byte1)
+                outIdx = outIdx + 1
+            elseif c4 == 61 then -- '='
+                out[outIdx] = string.char(byte1, byte2)
+                outIdx = outIdx + 1
+            else
+                out[outIdx] = string.char(byte1, byte2, byte3)
+                outIdx = outIdx + 1
+            end
+
+            i = i + 4
+        end
+
+        return table.concat(out)
     end
 
-    return table.concat(out)
-end
-
-local function DetectImageExtension(bytes)
-    if type(bytes) ~= "string" or #bytes < 4 then
+    local function DetectImageExtension(bytes)
+        if type(bytes) ~= "string" or #bytes < 4 then
+            return nil
+        end
+        local b1, b2, b3, b4 = string.byte(bytes, 1, 4)
+        if b1 == 137 and b2 == 80 and b3 == 78 and b4 == 71 then
+            return "png"
+        elseif b1 == 255 and b2 == 216 and b3 == 255 then
+            return "jpg"
+        elseif b1 == 71 and b2 == 73 and b3 == 70 and b4 == 56 then
+            return "gif"
+        elseif b1 == 82 and b2 == 73 and b3 == 70 and b4 == 70 then
+            return "webp"
+        end
         return nil
     end
-    local b1, b2, b3, b4 = string.byte(bytes, 1, 4)
-    if b1 == 137 and b2 == 80 and b3 == 78 and b4 == 71 then
-        return "png"
-    elseif b1 == 255 and b2 == 216 and b3 == 255 then
-        return "jpg"
-    elseif b1 == 71 and b2 == 73 and b3 == 70 and b4 == 56 then
-        return "gif"
-    elseif b1 == 82 and b2 == 73 and b3 == 70 and b4 == 70 then
-        return "webp"
-    end
-    return nil
-end
 
-local function SaveBytesToCustomAsset(bytes, cacheName)
-    if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+    local function SaveBytesToCustomAsset(bytes, cacheName)
+        if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+            return nil
+        end
+        local ext = DetectImageExtension(bytes) or "png"
+        local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
+        local writeOk = pcall(writefile, filePath, bytes)
+        if not writeOk then
+            return nil
+        end
+        local assetOk, asset = pcall(getcustomasset, filePath)
+        if assetOk and type(asset) == "string" and asset ~= "" then
+            return asset
+        end
         return nil
     end
-    local ext = DetectImageExtension(bytes) or "png"
-    local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
-    local writeOk = pcall(writefile, filePath, bytes)
-    if not writeOk then
-        return nil
-    end
-    local assetOk, asset = pcall(getcustomasset, filePath)
-    if assetOk and type(asset) == "string" and asset ~= "" then
-        return asset
-    end
-    return nil
-end
 
-local function ResolveLogoSource(source)
-    if type(source) ~= "string" or source == "" then
-        return HUB_LOGO_FALLBACK_ASSET
-    end
+    local function ResolveLogoSource(source)
+        if type(source) ~= "string" or source == "" then
+            return HUB_LOGO_FALLBACK_ASSET
+        end
 
-    local trimmed = string.gsub(source, "^%s*(.-)%s*$", "%1")
-    if hubLogoCache[trimmed] then
-        return hubLogoCache[trimmed]
-    end
+        local trimmed = string.gsub(source, "^%s*(.-)%s*$", "%1")
+        if hubLogoCache[trimmed] then
+            return hubLogoCache[trimmed]
+        end
 
-    -- Direct Roblox Asset / Thumbnail URI
-    if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
-        hubLogoCache[trimmed] = trimmed
-        return trimmed
-    end
+        -- Direct Roblox Asset / Thumbnail URI
+        if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
+            hubLogoCache[trimmed] = trimmed
+            return trimmed
+        end
 
-    -- Pure numeric Asset ID
-    if string.match(trimmed, "^%d+$") then
-        local asset = "rbxassetid://" .. trimmed
-        hubLogoCache[trimmed] = asset
-        return asset
-    end
+        -- Pure numeric Asset ID
+        if string.match(trimmed, "^%d+$") then
+            local asset = "rbxassetid://" .. trimmed
+            hubLogoCache[trimmed] = asset
+            return asset
+        end
 
-    -- Remote URL (Gist text, direct image URL, etc.)
-    if string.match(trimmed, "^https?://") then
-        local raw = FetchAsync(trimmed)
-        if type(raw) == "string" and #raw > 0 then
-            -- Case 1: Raw binary image returned directly
-            if DetectImageExtension(raw) then
-                local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
-                if asset then
+        -- Remote URL (Gist text, direct image URL, etc.)
+        if string.match(trimmed, "^https?://") then
+            local raw = FetchAsync(trimmed)
+            if type(raw) == "string" and #raw > 0 then
+                -- Case 1: Raw binary image returned directly
+                if DetectImageExtension(raw) then
+                    local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
+                    if asset then
+                        hubLogoCache[trimmed] = asset
+                        return asset
+                    end
+                end
+
+                local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
+
+                -- Case 2: Text containing rbxassetid:// or rbxthumb://
+                local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
+                if rbxAsset then
+                    hubLogoCache[trimmed] = rbxAsset
+                    return rbxAsset
+                end
+
+                -- Case 3: Pure numeric ID inside text
+                if string.match(body, "^%d+$") then
+                    local asset = "rbxassetid://" .. body
                     hubLogoCache[trimmed] = asset
                     return asset
                 end
-            end
 
-            local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
-
-            -- Case 2: Text containing rbxassetid:// or rbxthumb://
-            local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
-            if rbxAsset then
-                hubLogoCache[trimmed] = rbxAsset
-                return rbxAsset
-            end
-
-            -- Case 3: Pure numeric ID inside text
-            if string.match(body, "^%d+$") then
-                local asset = "rbxassetid://" .. body
-                hubLogoCache[trimmed] = asset
-                return asset
-            end
-
-            -- Case 4: Text containing another http(s) image URL
-            local nestedUrl = string.match(body, "^(https?://%S+)$")
-            if nestedUrl and nestedUrl ~= trimmed then
-                local imgBytes = FetchAsync(nestedUrl)
-                if type(imgBytes) == "string" and #imgBytes > 64 then
-                    local asset = SaveBytesToCustomAsset(imgBytes, "hub_logo_custom")
-                    if asset then
-                        hubLogoCache[trimmed] = asset
-                        return asset
+                -- Case 4: Text containing another http(s) image URL
+                local nestedUrl = string.match(body, "^(https?://%S+)$")
+                if nestedUrl and nestedUrl ~= trimmed then
+                    local imgBytes = FetchAsync(nestedUrl)
+                    if type(imgBytes) == "string" and #imgBytes > 64 then
+                        local asset = SaveBytesToCustomAsset(imgBytes, "hub_logo_custom")
+                        if asset then
+                            hubLogoCache[trimmed] = asset
+                            return asset
+                        end
                     end
                 end
-            end
 
-            -- Case 5: Data URI or raw Base64-encoded image inside the Gist
-            local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
-            b64Payload = string.gsub(b64Payload, "%s+", "")
-            if #b64Payload > 64 then
-                local decoded = DecodeBase64(b64Payload)
-                if type(decoded) == "string" and DetectImageExtension(decoded) then
-                    local asset = SaveBytesToCustomAsset(decoded, "hub_logo_custom")
-                    if asset then
-                        hubLogoCache[trimmed] = asset
-                        return asset
+                -- Case 5: Data URI or raw Base64-encoded image inside the Gist
+                local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
+                b64Payload = string.gsub(b64Payload, "%s+", "")
+                if #b64Payload > 64 then
+                    local decoded = DecodeBase64(b64Payload)
+                    if type(decoded) == "string" and DetectImageExtension(decoded) then
+                        local asset = SaveBytesToCustomAsset(decoded, "hub_logo_custom")
+                        if asset then
+                            hubLogoCache[trimmed] = asset
+                            return asset
+                        end
                     end
                 end
             end
         end
+
+        return HUB_LOGO_FALLBACK_ASSET
     end
 
-    return HUB_LOGO_FALLBACK_ASSET
-end
+    local function ApplyHubLogo(imageLabel, sourceUrlOrAsset)
+        if not imageLabel then return end
+        imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
+        imageLabel.ImageTransparency = 0
 
-local function ApplyHubLogo(imageLabel, sourceUrlOrAsset)
-    if not imageLabel then return end
-    imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
-    imageLabel.ImageTransparency = 0
-
-    local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
-    if hubLogoCache[src] then
-        imageLabel.Image = hubLogoCache[src]
-        return
-    end
-
-    task.spawn(function()
-        local resolved = ResolveLogoSource(src)
-        if imageLabel and imageLabel.Parent and type(resolved) == "string" and resolved ~= "" then
-            imageLabel.Image = resolved
+        local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
+        if hubLogoCache[src] then
+            imageLabel.Image = hubLogoCache[src]
+            return
         end
-    end)
-end
 
-local function SetAllHubLogos(sourceUrlOrAsset)
-    for _, imgLabel in ipairs(hubLogoTargets) do
-        if imgLabel and imgLabel.Parent then
-            ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+        task.spawn(function()
+            local resolved = ResolveLogoSource(src)
+            if imageLabel and imageLabel.Parent and type(resolved) == "string" and resolved ~= "" then
+                imageLabel.Image = resolved
+            end
+        end)
+    end
+
+    local function SetAllHubLogos(sourceUrlOrAsset)
+        for _, imgLabel in ipairs(hubLogoTargets) do
+            if imgLabel and imgLabel.Parent then
+                ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+            end
         end
     end
-end
+
+    return {
+        API_GAMES_URL = API_GAMES_URL,
+        HUB_LOGO_GIST_URL = HUB_LOGO_GIST_URL,
+        HUB_LOGO_FALLBACK_ASSET = HUB_LOGO_FALLBACK_ASSET,
+        SETTINGS_FILE = SETTINGS_FILE,
+        SETTINGS_CACHE_KEY = SETTINGS_CACHE_KEY,
+        writefile = writefile,
+        readfile = readfile,
+        FetchAsync = FetchAsync,
+        LoadGameIconToLabel = LoadGameIconToLabel,
+        ApplyHubLogo = ApplyHubLogo,
+        SetAllHubLogos = SetAllHubLogos,
+        RegisterHubLogo = function(imgLabel)
+            table.insert(hubLogoTargets, imgLabel)
+            ApplyHubLogo(imgLabel, HUB_LOGO_GIST_URL)
+        end,
+    }
+end)()
 
 -- -------------------------------------------------------------
 -- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
@@ -511,65 +571,66 @@ for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
 -- [ ACTIVE TOGGLE STATE — TOGGLE-ONLY PERSISTENCE ]
 local loadedSettings = {Toggles = {}}
-local cachedSettingsRaw
 local hasSavedToggleProfile = false
 
-local function DecodeToggleSettings(raw)
-    if type(raw) ~= "string" or raw == "" then return nil end
+do
+    local function DecodeToggleSettings(raw)
+        if type(raw) ~= "string" or raw == "" then return nil end
 
-    local decodeOk, decoded = pcall(function()
-        return HttpService:JSONDecode(raw)
+        local decodeOk, decoded = pcall(function()
+            return HttpService:JSONDecode(raw)
+        end)
+        if not decodeOk or type(decoded) ~= "table" then return nil end
+
+        local activeToggles = {}
+        if type(decoded.Toggles) == "table" then
+            hasSavedToggleProfile = true
+            for stateKey, enabled in pairs(decoded.Toggles) do
+                if type(stateKey) == "string" and enabled == true then
+                    activeToggles[stateKey] = true
+                end
+            end
+        elseif decoded.Version ~= nil then
+            hasSavedToggleProfile = true
+        end
+
+        return {Version = 2, Toggles = activeToggles}
+    end
+
+    local cachedSettingsRaw
+    pcall(function()
+        cachedSettingsRaw = executionEnv[Assets.SETTINGS_CACHE_KEY]
     end)
-    if not decodeOk or type(decoded) ~= "table" then return nil end
 
-    local activeToggles = {}
-    if type(decoded.Toggles) == "table" then
-        hasSavedToggleProfile = true
-        for stateKey, enabled in pairs(decoded.Toggles) do
-            if type(stateKey) == "string" and enabled == true then
-                activeToggles[stateKey] = true
+    local cachedSettings = DecodeToggleSettings(cachedSettingsRaw)
+    if cachedSettings then
+        loadedSettings = cachedSettings
+    end
+
+    local settingsLoadedFromFile = false
+    if type(Assets.readfile) == "function" then
+        local readOk, raw = pcall(Assets.readfile, Assets.SETTINGS_FILE)
+        if readOk and type(raw) == "string" and raw ~= "" then
+            local fileSettings = DecodeToggleSettings(raw)
+            if fileSettings then
+                loadedSettings = fileSettings
+                settingsLoadedFromFile = true
+                pcall(function()
+                    executionEnv[Assets.SETTINGS_CACHE_KEY] = raw
+                end)
+            else
+                warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
             end
         end
-    elseif decoded.Version ~= nil then
-        -- Older saved profiles count as initialized: absent toggles restore OFF.
-        hasSavedToggleProfile = true
     end
 
-    return {Version = 2, Toggles = activeToggles}
-end
-
-pcall(function()
-    cachedSettingsRaw = executionEnv[SETTINGS_CACHE_KEY]
-end)
-
-local cachedSettings = DecodeToggleSettings(cachedSettingsRaw)
-if cachedSettings then
-    loadedSettings = cachedSettings
-end
-
-local settingsLoadedFromFile = false
-if type(readfile) == "function" then
-    local readOk, raw = pcall(readfile, SETTINGS_FILE)
-    if readOk and type(raw) == "string" and raw ~= "" then
-        local fileSettings = DecodeToggleSettings(raw)
-        if fileSettings then
-            loadedSettings = fileSettings
-            settingsLoadedFromFile = true
-            pcall(function()
-                executionEnv[SETTINGS_CACHE_KEY] = raw
-            end)
-        else
-            warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
-        end
+    if settingsLoadedFromFile then
+        print("[YanzHub] Active toggles loaded from file:", Assets.SETTINGS_FILE)
+    elseif cachedSettings then
+        print("[YanzHub] Active toggles restored from executor session cache.")
+    else
+        print("[YanzHub] No active-toggle profile found; using toggle defaults.")
     end
-end
-
-if settingsLoadedFromFile then
-    print("[YanzHub] Active toggles loaded from file:", SETTINGS_FILE)
-elseif cachedSettings then
-    print("[YanzHub] Active toggles restored from executor session cache.")
-else
-    print("[YanzHub] No active-toggle profile found; using toggle defaults.")
 end
 
 local function GetCardTransparency(isHovered)
@@ -1073,143 +1134,147 @@ end
 -- -------------------------------------------------------------
 -- [ STACKED TOAST NOTIFICATION SYSTEM ]
 -- -------------------------------------------------------------
-local ToastContainer = Instance.new("Frame")
-ToastContainer.Name = "ToastContainer"
-ToastContainer.Parent = YanzHubUI
-ToastContainer.BackgroundTransparency = 1
-ToastContainer.AnchorPoint = Vector2.new(1, 1)
-ToastContainer.Position = UDim2.new(1, -20, 1, -20)
-ToastContainer.Size = UDim2.new(0, 310, 0, 260)
-ToastContainer.ZIndex = 120
-
-local ToastLayout = Instance.new("UIListLayout")
-ToastLayout.Parent = ToastContainer
-ToastLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-ToastLayout.Padding = UDim.new(0, 8)
-
-local toastOrderCounter = 0
 local notificationsDisabled = false
+local ShowNotification
+local SetNotificationsDisabled
+do
+    local ToastContainer = Instance.new("Frame")
+    ToastContainer.Name = "ToastContainer"
+    ToastContainer.Parent = YanzHubUI
+    ToastContainer.BackgroundTransparency = 1
+    ToastContainer.AnchorPoint = Vector2.new(1, 1)
+    ToastContainer.Position = UDim2.new(1, -20, 1, -20)
+    ToastContainer.Size = UDim2.new(0, 310, 0, 260)
+    ToastContainer.ZIndex = 120
 
-local function ClearAllToasts()
-    for _, child in ipairs(ToastContainer:GetChildren()) do
-        if child:IsA("Frame") then
-            child:Destroy()
+    local ToastLayout = Instance.new("UIListLayout")
+    ToastLayout.Parent = ToastContainer
+    ToastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+    ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    ToastLayout.Padding = UDim.new(0, 8)
+
+    local toastOrderCounter = 0
+
+    local function ClearAllToasts()
+        for _, child in ipairs(ToastContainer:GetChildren()) do
+            if child:IsA("Frame") then
+                child:Destroy()
+            end
         end
     end
-end
 
-local function ShowNotification(message, titleText, accentColor)
-    if notificationsDisabled then
-        return
-    end
-    toastOrderCounter = toastOrderCounter + 1
+    ShowNotification = function(message, titleText, accentColor)
+        if notificationsDisabled then
+            return
+        end
+        toastOrderCounter = toastOrderCounter + 1
 
-    local toast = Instance.new("Frame")
-    toast.Name = "Toast_" .. toastOrderCounter
-    toast.LayoutOrder = toastOrderCounter
-    toast.Parent = ToastContainer
-    toast.BackgroundColor3 = THEME.Sidebar
-    toast.BackgroundTransparency = 1
-    toast.Size = UDim2.new(1, 0, 0, 56)
-    toast.ClipsDescendants = true
-    toast.ZIndex = 121
+        local toast = Instance.new("Frame")
+        toast.Name = "Toast_" .. toastOrderCounter
+        toast.LayoutOrder = toastOrderCounter
+        toast.Parent = ToastContainer
+        toast.BackgroundColor3 = THEME.Sidebar
+        toast.BackgroundTransparency = 1
+        toast.Size = UDim2.new(1, 0, 0, 56)
+        toast.ClipsDescendants = true
+        toast.ZIndex = 121
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 10)
-    corner.Parent = toast
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 10)
+        corner.Parent = toast
 
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = THEME.BorderBright
-    stroke.Thickness = 1
-    stroke.Transparency = 1
-    stroke.Parent = toast
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = THEME.BorderBright
+        stroke.Thickness = 1
+        stroke.Transparency = 1
+        stroke.Parent = toast
 
-    local accentBar = Instance.new("Frame")
-    accentBar.Parent = toast
-    accentBar.BackgroundColor3 = accentColor or THEME.Accent
-    accentBar.BorderSizePixel = 0
-    accentBar.Position = UDim2.new(0, 0, 0, 10)
-    accentBar.Size = UDim2.new(0, 3, 1, -20)
-    accentBar.ZIndex = 122
+        local accentBar = Instance.new("Frame")
+        accentBar.Parent = toast
+        accentBar.BackgroundColor3 = accentColor or THEME.Accent
+        accentBar.BorderSizePixel = 0
+        accentBar.Position = UDim2.new(0, 0, 0, 10)
+        accentBar.Size = UDim2.new(0, 3, 1, -20)
+        accentBar.ZIndex = 122
 
-    local accentCorner = Instance.new("UICorner")
-    accentCorner.CornerRadius = UDim.new(1, 0)
-    accentCorner.Parent = accentBar
+        local accentCorner = Instance.new("UICorner")
+        accentCorner.CornerRadius = UDim.new(1, 0)
+        accentCorner.Parent = accentBar
 
-    local icon = IconEngine.Create("spark", toast, 14, accentColor or THEME.Accent, 122)
-    icon.AnchorPoint = Vector2.new(0, 0.5)
-    icon.Position = UDim2.new(0, 16, 0.5, 0)
+        local icon = IconEngine.Create("spark", toast, 14, accentColor or THEME.Accent, 122)
+        icon.AnchorPoint = Vector2.new(0, 0.5)
+        icon.Position = UDim2.new(0, 16, 0.5, 0)
 
-    local heading = Instance.new("TextLabel")
-    heading.Parent = toast
-    heading.BackgroundTransparency = 1
-    heading.Position = UDim2.new(0, 40, 0, 9)
-    heading.Size = UDim2.new(1, -52, 0, 16)
-    heading.Font = Enum.Font.GothamBold
-    heading.Text = titleText or "YanzHub"
-    heading.TextColor3 = THEME.TextPrimary
-    heading.TextSize = 12
-    heading.TextXAlignment = Enum.TextXAlignment.Left
-    heading.TextTransparency = 1
-    heading.ZIndex = 122
+        local heading = Instance.new("TextLabel")
+        heading.Parent = toast
+        heading.BackgroundTransparency = 1
+        heading.Position = UDim2.new(0, 40, 0, 9)
+        heading.Size = UDim2.new(1, -52, 0, 16)
+        heading.Font = Enum.Font.GothamBold
+        heading.Text = titleText or "YanzHub"
+        heading.TextColor3 = THEME.TextPrimary
+        heading.TextSize = 12
+        heading.TextXAlignment = Enum.TextXAlignment.Left
+        heading.TextTransparency = 1
+        heading.ZIndex = 122
 
-    local body = Instance.new("TextLabel")
-    body.Parent = toast
-    body.BackgroundTransparency = 1
-    body.Position = UDim2.new(0, 40, 0, 27)
-    body.Size = UDim2.new(1, -52, 0, 18)
-    body.Font = Enum.Font.Gotham
-    body.Text = message or "Action unavailable."
-    body.TextColor3 = THEME.TextSecondary
-    body.TextSize = 11
-    body.TextXAlignment = Enum.TextXAlignment.Left
-    body.TextTruncate = Enum.TextTruncate.AtEnd
-    body.TextTransparency = 1
-    body.ZIndex = 122
+        local body = Instance.new("TextLabel")
+        body.Parent = toast
+        body.BackgroundTransparency = 1
+        body.Position = UDim2.new(0, 40, 0, 27)
+        body.Size = UDim2.new(1, -52, 0, 18)
+        body.Font = Enum.Font.Gotham
+        body.Text = message or "Action unavailable."
+        body.TextColor3 = THEME.TextSecondary
+        body.TextSize = 11
+        body.TextXAlignment = Enum.TextXAlignment.Left
+        body.TextTruncate = Enum.TextTruncate.AtEnd
+        body.TextTransparency = 1
+        body.ZIndex = 122
 
-    local progress = Instance.new("Frame")
-    progress.Parent = toast
-    progress.BackgroundColor3 = accentColor or THEME.Accent
-    progress.BackgroundTransparency = 0.72
-    progress.BorderSizePixel = 0
-    progress.Position = UDim2.new(0, 0, 1, -2)
-    progress.Size = UDim2.new(1, 0, 0, 2)
-    progress.ZIndex = 122
+        local progress = Instance.new("Frame")
+        progress.Parent = toast
+        progress.BackgroundColor3 = accentColor or THEME.Accent
+        progress.BackgroundTransparency = 0.72
+        progress.BorderSizePixel = 0
+        progress.Position = UDim2.new(0, 0, 1, -2)
+        progress.Size = UDim2.new(1, 0, 0, 2)
+        progress.ZIndex = 122
 
-    TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = transparentBgEnabled and 0.20 or 0.04}):Play()
-    TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0.2}):Play()
-    TweenService:Create(heading, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
-    TweenService:Create(body, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
-    TweenService:Create(progress, TweenInfo.new(3.0, Enum.EasingStyle.Linear), {
-        Size = UDim2.new(0, 0, 0, 2)
-    }):Play()
+        TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = transparentBgEnabled and 0.20 or 0.04}):Play()
+        TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0.2}):Play()
+        TweenService:Create(heading, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
+        TweenService:Create(body, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
+        TweenService:Create(progress, TweenInfo.new(3.0, Enum.EasingStyle.Linear), {
+            Size = UDim2.new(0, 0, 0, 2)
+        }):Play()
 
-    task.delay(3.0, function()
-        if not toast or not toast.Parent then return end
-        local fadeOut = TweenService:Create(toast, TWEEN_SMOOTH, {
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0)
-        })
-        TweenService:Create(stroke, TWEEN_FAST, {Transparency = 1}):Play()
-        TweenService:Create(heading, TWEEN_FAST, {TextTransparency = 1}):Play()
-        TweenService:Create(body, TWEEN_FAST, {TextTransparency = 1}):Play()
-        fadeOut:Play()
-        fadeOut.Completed:Connect(function()
-            if toast then toast:Destroy() end
+        task.delay(3.0, function()
+            if not toast or not toast.Parent then return end
+            local fadeOut = TweenService:Create(toast, TWEEN_SMOOTH, {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 0)
+            })
+            TweenService:Create(stroke, TWEEN_FAST, {Transparency = 1}):Play()
+            TweenService:Create(heading, TWEEN_FAST, {TextTransparency = 1}):Play()
+            TweenService:Create(body, TWEEN_FAST, {TextTransparency = 1}):Play()
+            fadeOut:Play()
+            fadeOut.Completed:Connect(function()
+                if toast then toast:Destroy() end
+            end)
         end)
-    end)
-end
+    end
 
-local function SetNotificationsDisabled(disabled)
-    notificationsDisabled = (disabled == true)
-    if notificationsDisabled then
-        ToastContainer.Visible = false
-        ClearAllToasts()
-    else
-        ToastContainer.Visible = true
-        ShowNotification("GUI notifications enabled.", "Settings", THEME.Success)
+    SetNotificationsDisabled = function(disabled)
+        notificationsDisabled = (disabled == true)
+        if notificationsDisabled then
+            ToastContainer.Visible = false
+            ClearAllToasts()
+        else
+            ToastContainer.Visible = true
+            ShowNotification("GUI notifications enabled.", "Settings", THEME.Success)
+        end
     end
 end
 
@@ -1609,6 +1674,8 @@ local TAB_ORDER = {
     "Settings",
 }
 
+local UI = {}
+
 -- -------------------------------------------------------------
 -- [ MAIN WINDOW CONTAINER ]
 -- -------------------------------------------------------------
@@ -1616,198 +1683,222 @@ local savedWindowSize = DEFAULT_SIZE
 local savedWindowPos = UDim2.new(0.5, 0, 0.5, 0)
 local UpdateResponsiveTopBar
 
-local MainFrame = Instance.new("Frame")
-MainFrame.Name = "MainFrame"
-MainFrame.Parent = YanzHubUI
-MainFrame.BackgroundColor3 = THEME.Sidebar
-MainFrame.BackgroundTransparency = 0
-MainFrame.BorderSizePixel = 0
-MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-MainFrame.Size = DEFAULT_SIZE
-MainFrame.ClipsDescendants = true
-MainFrame.ZIndex = 1
+UI.MainFrame = Instance.new("Frame")
+UI.MainFrame.Name = "MainFrame"
+UI.MainFrame.Parent = YanzHubUI
+UI.MainFrame.BackgroundColor3 = THEME.Sidebar
+UI.MainFrame.BackgroundTransparency = 0
+UI.MainFrame.BorderSizePixel = 0
+UI.MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+UI.MainFrame.Size = DEFAULT_SIZE
+UI.MainFrame.ClipsDescendants = true
+UI.MainFrame.ZIndex = 1
 
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, WINDOW_RADIUS)
-MainCorner.Parent = MainFrame
+do
+    local MainCorner = Instance.new("UICorner")
+    MainCorner.CornerRadius = UDim.new(0, WINDOW_RADIUS)
+    MainCorner.Parent = UI.MainFrame
+end
 
-local MainStroke = Instance.new("UIStroke")
-MainStroke.Parent = MainFrame
-MainStroke.Color = THEME.Border
-MainStroke.Thickness = 1
-MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+UI.MainStroke = Instance.new("UIStroke")
+UI.MainStroke.Parent = UI.MainFrame
+UI.MainStroke.Color = THEME.Border
+UI.MainStroke.Thickness = 1
+UI.MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 -- Machined Top Edge Highlight Line (Inset safely inside rounded corners)
-local TopSpecular = Instance.new("Frame")
-TopSpecular.Name = "TopSpecular"
-TopSpecular.Parent = MainFrame
-TopSpecular.BackgroundColor3 = THEME.Accent
-TopSpecular.BackgroundTransparency = THEME.SpecularAlpha
-TopSpecular.BorderSizePixel = 0
-TopSpecular.Position = UDim2.new(0, WINDOW_RADIUS + 18, 0, 0)
-TopSpecular.Size = UDim2.new(1, -(WINDOW_RADIUS + 18) * 2, 0, 1)
-TopSpecular.ZIndex = 25
+UI.TopSpecular = Instance.new("Frame")
+UI.TopSpecular.Name = "TopSpecular"
+UI.TopSpecular.Parent = UI.MainFrame
+UI.TopSpecular.BackgroundColor3 = THEME.Accent
+UI.TopSpecular.BackgroundTransparency = THEME.SpecularAlpha
+UI.TopSpecular.BorderSizePixel = 0
+UI.TopSpecular.Position = UDim2.new(0, WINDOW_RADIUS + 18, 0, 0)
+UI.TopSpecular.Size = UDim2.new(1, -(WINDOW_RADIUS + 18) * 2, 0, 1)
+UI.TopSpecular.ZIndex = 25
 
-local TopSpecularGrad = Instance.new("UIGradient")
-TopSpecularGrad.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 1),
-    NumberSequenceKeypoint.new(0.5, 0),
-    NumberSequenceKeypoint.new(1, 1),
-})
-TopSpecularGrad.Parent = TopSpecular
+do
+    local TopSpecularGrad = Instance.new("UIGradient")
+    TopSpecularGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    TopSpecularGrad.Parent = UI.TopSpecular
+end
 
 -- Responsive Auto-Scaler
-local UIScale = Instance.new("UIScale")
-UIScale.Parent = MainFrame
+UI.UIScale = Instance.new("UIScale")
+UI.UIScale.Parent = UI.MainFrame
 
 local isWindowMaximized = false
 local targetScaleValue = 1.0
 
 local function UpdateAutoScaler()
     if isWindowMaximized then
-        UIScale.Scale = 1
+        UI.UIScale.Scale = 1
         if UpdateResponsiveTopBar then
             UpdateResponsiveTopBar()
         end
         return
     end
-    local viewport = Camera.ViewportSize
+    local viewport = GetViewportSize()
     local availableW = math.max(viewport.X - 28, 1)
     local availableH = math.max(viewport.Y - 36, 1)
     local refW = math.max(savedWindowSize.X.Offset, MIN_WINDOW_WIDTH)
     local refH = math.max(savedWindowSize.Y.Offset, MIN_WINDOW_HEIGHT)
     targetScaleValue = math.clamp(math.min(availableW / refW, availableH / refH), 0.38, 1)
-    UIScale.Scale = targetScaleValue
+    UI.UIScale.Scale = targetScaleValue
     if UpdateResponsiveTopBar then
         UpdateResponsiveTopBar()
     end
 end
 
-TrackConnection(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(UpdateAutoScaler))
+do
+    local camConn = nil
+    local function bindCameraViewport(cam)
+        if camConn then
+            pcall(function() camConn:Disconnect() end)
+            camConn = nil
+        end
+        if cam then
+            camConn = TrackConnection(cam:GetPropertyChangedSignal("ViewportSize"):Connect(UpdateAutoScaler))
+        end
+        UpdateAutoScaler()
+    end
+    bindCameraViewport(workspace.CurrentCamera)
+    TrackConnection(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+        bindCameraViewport(workspace.CurrentCamera)
+    end))
+end
 UpdateAutoScaler()
 
 -- Entrance Animation
-UIScale.Scale = 0.01
-TweenService:Create(UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
+UI.UIScale.Scale = 0.01
+TweenService:Create(UI.UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
 
 -- -------------------------------------------------------------
 -- [ FLOATING MINIMIZED PILL BUTTON (TOP CENTER) ]
 -- -------------------------------------------------------------
-local FloatingPill = Instance.new("TextButton")
-FloatingPill.Name = "FloatingPill"
-FloatingPill.Parent = YanzHubUI
-FloatingPill.BackgroundColor3 = THEME.Void
-FloatingPill.AnchorPoint = Vector2.new(0.5, 0)
-FloatingPill.Position = UDim2.new(0.5, 0, 0, 16)
-FloatingPill.Size = UDim2.new(0, 134, 0, 36)
-FloatingPill.Text = ""
-FloatingPill.AutoButtonColor = false
-FloatingPill.Visible = false
-FloatingPill.ZIndex = 100
+UI.FloatingPill = Instance.new("TextButton")
+UI.FloatingPill.Name = "FloatingPill"
+UI.FloatingPill.Parent = YanzHubUI
+UI.FloatingPill.BackgroundColor3 = THEME.Void
+UI.FloatingPill.AnchorPoint = Vector2.new(0.5, 0)
+UI.FloatingPill.Position = UDim2.new(0.5, 0, 0, 16)
+UI.FloatingPill.Size = UDim2.new(0, 134, 0, 36)
+UI.FloatingPill.Text = ""
+UI.FloatingPill.AutoButtonColor = false
+UI.FloatingPill.Visible = false
+UI.FloatingPill.ZIndex = 100
 
-local PillCorner = Instance.new("UICorner")
-PillCorner.CornerRadius = UDim.new(1, 0)
-PillCorner.Parent = FloatingPill
+do
+    local PillCorner = Instance.new("UICorner")
+    PillCorner.CornerRadius = UDim.new(1, 0)
+    PillCorner.Parent = UI.FloatingPill
+end
 
-local PillStroke = Instance.new("UIStroke")
-PillStroke.Parent = FloatingPill
-PillStroke.Color = THEME.BorderBright
-PillStroke.Thickness = 1
+UI.PillStroke = Instance.new("UIStroke")
+UI.PillStroke.Parent = UI.FloatingPill
+UI.PillStroke.Color = THEME.BorderBright
+UI.PillStroke.Thickness = 1
 
-local PillIcon = Instance.new("ImageLabel")
-PillIcon.Name = "PillLogo"
-PillIcon.Parent = FloatingPill
-PillIcon.BackgroundTransparency = 1
-PillIcon.BorderSizePixel = 0
-PillIcon.AnchorPoint = Vector2.new(0, 0.5)
-PillIcon.Position = UDim2.new(0, 8, 0.5, 0)
-PillIcon.Size = UDim2.new(0, 22, 0, 22)
-PillIcon.ScaleType = Enum.ScaleType.Fit
-PillIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-PillIcon.ZIndex = 101
+UI.PillIcon = Instance.new("ImageLabel")
+UI.PillIcon.Name = "PillLogo"
+UI.PillIcon.Parent = UI.FloatingPill
+UI.PillIcon.BackgroundTransparency = 1
+UI.PillIcon.BorderSizePixel = 0
+UI.PillIcon.AnchorPoint = Vector2.new(0, 0.5)
+UI.PillIcon.Position = UDim2.new(0, 8, 0.5, 0)
+UI.PillIcon.Size = UDim2.new(0, 22, 0, 22)
+UI.PillIcon.ScaleType = Enum.ScaleType.Fit
+UI.PillIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+UI.PillIcon.ZIndex = 101
 
-local PillIconCorner = Instance.new("UICorner")
-PillIconCorner.CornerRadius = UDim.new(1, 0)
-PillIconCorner.Parent = PillIcon
+do
+    local PillIconCorner = Instance.new("UICorner")
+    PillIconCorner.CornerRadius = UDim.new(1, 0)
+    PillIconCorner.Parent = UI.PillIcon
+end
 
-table.insert(hubLogoTargets, PillIcon)
-ApplyHubLogo(PillIcon, HUB_LOGO_GIST_URL)
+Assets.RegisterHubLogo(UI.PillIcon)
 
-local PillText = Instance.new("TextLabel")
-PillText.Parent = FloatingPill
-PillText.BackgroundTransparency = 1
-PillText.Position = UDim2.new(0, 35, 0, 0)
-PillText.Size = UDim2.new(1, -56, 1, 0)
-PillText.Font = Enum.Font.GothamBold
-PillText.Text = "YanzHub"
-PillText.TextColor3 = THEME.TextPrimary
-PillText.TextSize = 12
-PillText.TextXAlignment = Enum.TextXAlignment.Left
-PillText.ZIndex = 101
+UI.PillText = Instance.new("TextLabel")
+UI.PillText.Parent = UI.FloatingPill
+UI.PillText.BackgroundTransparency = 1
+UI.PillText.Position = UDim2.new(0, 35, 0, 0)
+UI.PillText.Size = UDim2.new(1, -56, 1, 0)
+UI.PillText.Font = Enum.Font.GothamBold
+UI.PillText.Text = "YanzHub"
+UI.PillText.TextColor3 = THEME.TextPrimary
+UI.PillText.TextSize = 12
+UI.PillText.TextXAlignment = Enum.TextXAlignment.Left
+UI.PillText.ZIndex = 101
 
-local PillDot = Instance.new("Frame")
-PillDot.Parent = FloatingPill
-PillDot.BackgroundColor3 = THEME.Success
-PillDot.AnchorPoint = Vector2.new(1, 0.5)
-PillDot.Position = UDim2.new(1, -13, 0.5, 0)
-PillDot.Size = UDim2.new(0, 6, 0, 6)
-PillDot.ZIndex = 101
+UI.PillDot = Instance.new("Frame")
+UI.PillDot.Parent = UI.FloatingPill
+UI.PillDot.BackgroundColor3 = THEME.Success
+UI.PillDot.AnchorPoint = Vector2.new(1, 0.5)
+UI.PillDot.Position = UDim2.new(1, -13, 0.5, 0)
+UI.PillDot.Size = UDim2.new(0, 6, 0, 6)
+UI.PillDot.ZIndex = 101
 
-local PillDotCorner = Instance.new("UICorner")
-PillDotCorner.CornerRadius = UDim.new(1, 0)
-PillDotCorner.Parent = PillDot
+do
+    local PillDotCorner = Instance.new("UICorner")
+    PillDotCorner.CornerRadius = UDim.new(1, 0)
+    PillDotCorner.Parent = UI.PillDot
+end
 
-FloatingPill.MouseEnter:Connect(function()
-    TweenService:Create(FloatingPill, TWEEN_FAST, {
+UI.FloatingPill.MouseEnter:Connect(function()
+    TweenService:Create(UI.FloatingPill, TWEEN_FAST, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = transparentBgEnabled and 0.12 or 0
     }):Play()
-    TweenService:Create(PillStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
+    TweenService:Create(UI.PillStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
 end)
-FloatingPill.MouseLeave:Connect(function()
-    TweenService:Create(FloatingPill, TWEEN_FAST, {
+UI.FloatingPill.MouseLeave:Connect(function()
+    TweenService:Create(UI.FloatingPill, TWEEN_FAST, {
         BackgroundColor3 = THEME.Void,
         BackgroundTransparency = transparentBgEnabled and 0.22 or 0
     }):Play()
-    TweenService:Create(PillStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+    TweenService:Create(UI.PillStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
 end)
 
 local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
 local isCapturingWindowToggleKey = false
 local keybindValueLabel = nil
-local KeybindHintLabel = nil
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
     if isGuiVisible then
-        FloatingPill.Visible = false
-        MainFrame.Visible = true
-        TweenService:Create(UIScale, TWEEN_SPRING, {
+        UI.FloatingPill.Visible = false
+        UI.MainFrame.Visible = true
+        TweenService:Create(UI.UIScale, TWEEN_SPRING, {
             Scale = isWindowMaximized and 1 or targetScaleValue
         }):Play()
     else
-        local shrink = TweenService:Create(UIScale, TWEEN_SMOOTH, {Scale = 0.01})
+        local shrink = TweenService:Create(UI.UIScale, TWEEN_SMOOTH, {Scale = 0.01})
         shrink:Play()
         shrink.Completed:Connect(function()
             if not isGuiVisible then
-                MainFrame.Visible = false
-                FloatingPill.Visible = true
+                UI.MainFrame.Visible = false
+                UI.FloatingPill.Visible = true
             end
         end)
     end
 end
 
-FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
+UI.FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
 
 -- Keybind Toggle (RightShift)
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if isCapturingWindowToggleKey then
         if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
             windowToggleKey = input.KeyCode
-            if KeybindHintLabel then
-                KeybindHintLabel.Text = windowToggleKey.Name
+            if UI.KeybindHintLabel then
+                UI.KeybindHintLabel.Text = windowToggleKey.Name
             end
             if keybindValueLabel and keybindValueLabel.Parent then
                 keybindValueLabel.Text = windowToggleKey.Name
@@ -1827,138 +1918,143 @@ end))
 -- -------------------------------------------------------------
 -- [ LEFT SIDEBAR NAVIGATION (CORNER-SAFE TL & BL) ]
 -- -------------------------------------------------------------
-local Sidebar = Instance.new("Frame")
-Sidebar.Name = "Sidebar"
-Sidebar.Parent = MainFrame
-Sidebar.BackgroundTransparency = 1
-Sidebar.BorderSizePixel = 0
-Sidebar.Position = UDim2.new(0, 0, 0, 0)
-Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0)
-Sidebar.ZIndex = 4
+UI.Sidebar = Instance.new("Frame")
+UI.Sidebar.Name = "Sidebar"
+UI.Sidebar.Parent = UI.MainFrame
+UI.Sidebar.BackgroundTransparency = 1
+UI.Sidebar.BorderSizePixel = 0
+UI.Sidebar.Position = UDim2.new(0, 0, 0, 0)
+UI.Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0)
+UI.Sidebar.ZIndex = 4
 
-local SidebarBg = CreateCornerSafeSurface(Sidebar, THEME.Sidebar, WINDOW_RADIUS, {
+UI.SidebarBg = CreateCornerSafeSurface(UI.Sidebar, THEME.Sidebar, WINDOW_RADIUS, {
     TL = true,
     TR = false,
     BL = true,
     BR = false,
 }, 2)
 
-local SidebarDivider = Instance.new("Frame")
-SidebarDivider.Parent = Sidebar
-SidebarDivider.BackgroundColor3 = THEME.Border
-SidebarDivider.BorderSizePixel = 0
-SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
-SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
-SidebarDivider.ZIndex = 6
+UI.SidebarDivider = Instance.new("Frame")
+UI.SidebarDivider.Parent = UI.Sidebar
+UI.SidebarDivider.BackgroundColor3 = THEME.Border
+UI.SidebarDivider.BorderSizePixel = 0
+UI.SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
+UI.SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
+UI.SidebarDivider.ZIndex = 6
 
 -- Brand Header Block
-local BrandHeader = Instance.new("Frame")
-BrandHeader.Name = "BrandHeader"
-BrandHeader.Parent = Sidebar
-BrandHeader.BackgroundTransparency = 1
-BrandHeader.Size = UDim2.new(1, 0, 0, 64)
-BrandHeader.Active = true
-BrandHeader.ZIndex = 5
+UI.BrandHeader = Instance.new("Frame")
+UI.BrandHeader.Name = "BrandHeader"
+UI.BrandHeader.Parent = UI.Sidebar
+UI.BrandHeader.BackgroundTransparency = 1
+UI.BrandHeader.Size = UDim2.new(1, 0, 0, 64)
+UI.BrandHeader.Active = true
+UI.BrandHeader.ZIndex = 5
 
-local LogoBox = Instance.new("Frame")
-LogoBox.Parent = BrandHeader
-LogoBox.BackgroundColor3 = THEME.Card
-LogoBox.Position = UDim2.new(0, 16, 0.5, -16)
-LogoBox.Size = UDim2.new(0, 32, 0, 32)
-LogoBox.ZIndex = 6
+UI.LogoBox = Instance.new("Frame")
+UI.LogoBox.Parent = UI.BrandHeader
+UI.LogoBox.BackgroundColor3 = THEME.Card
+UI.LogoBox.Position = UDim2.new(0, 16, 0.5, -16)
+UI.LogoBox.Size = UDim2.new(0, 32, 0, 32)
+UI.LogoBox.ZIndex = 6
 
-local LogoBoxCorner = Instance.new("UICorner")
-LogoBoxCorner.CornerRadius = UDim.new(0, 8)
-LogoBoxCorner.Parent = LogoBox
+do
+    local LogoBoxCorner = Instance.new("UICorner")
+    LogoBoxCorner.CornerRadius = UDim.new(0, 8)
+    LogoBoxCorner.Parent = UI.LogoBox
+end
 
-local LogoBoxStroke = Instance.new("UIStroke")
-LogoBoxStroke.Color = THEME.BorderBright
-LogoBoxStroke.Thickness = 1
-LogoBoxStroke.Parent = LogoBox
+UI.LogoBoxStroke = Instance.new("UIStroke")
+UI.LogoBoxStroke.Color = THEME.BorderBright
+UI.LogoBoxStroke.Thickness = 1
+UI.LogoBoxStroke.Parent = UI.LogoBox
 
-local BrandIcon = Instance.new("ImageLabel")
-BrandIcon.Name = "BrandLogo"
-BrandIcon.Parent = LogoBox
-BrandIcon.BackgroundTransparency = 1
-BrandIcon.BorderSizePixel = 0
-BrandIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-BrandIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-BrandIcon.Size = UDim2.new(1, -4, 1, -4)
-BrandIcon.ScaleType = Enum.ScaleType.Fit
-BrandIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-BrandIcon.ZIndex = 7
+UI.BrandIcon = Instance.new("ImageLabel")
+UI.BrandIcon.Name = "BrandLogo"
+UI.BrandIcon.Parent = UI.LogoBox
+UI.BrandIcon.BackgroundTransparency = 1
+UI.BrandIcon.BorderSizePixel = 0
+UI.BrandIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.BrandIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+UI.BrandIcon.Size = UDim2.new(1, -4, 1, -4)
+UI.BrandIcon.ScaleType = Enum.ScaleType.Fit
+UI.BrandIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+UI.BrandIcon.ZIndex = 7
 
-local BrandIconCorner = Instance.new("UICorner")
-BrandIconCorner.CornerRadius = UDim.new(0, 6)
-BrandIconCorner.Parent = BrandIcon
+do
+    local BrandIconCorner = Instance.new("UICorner")
+    BrandIconCorner.CornerRadius = UDim.new(0, 6)
+    BrandIconCorner.Parent = UI.BrandIcon
+end
 
-table.insert(hubLogoTargets, BrandIcon)
-ApplyHubLogo(BrandIcon, HUB_LOGO_GIST_URL)
+Assets.RegisterHubLogo(UI.BrandIcon)
 
-local BrandTitle = Instance.new("TextLabel")
-BrandTitle.Parent = BrandHeader
-BrandTitle.BackgroundTransparency = 1
-BrandTitle.Position = UDim2.new(0, 58, 0, 15)
-BrandTitle.Size = UDim2.new(1, -68, 0, 17)
-BrandTitle.Font = Enum.Font.GothamBold
-BrandTitle.Text = "YanzHub"
-BrandTitle.TextColor3 = THEME.TextPrimary
-BrandTitle.TextSize = 14
-BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
-BrandTitle.ZIndex = 6
+UI.BrandTitle = Instance.new("TextLabel")
+UI.BrandTitle.Parent = UI.BrandHeader
+UI.BrandTitle.BackgroundTransparency = 1
+UI.BrandTitle.Position = UDim2.new(0, 58, 0, 15)
+UI.BrandTitle.Size = UDim2.new(1, -68, 0, 17)
+UI.BrandTitle.Font = Enum.Font.GothamBold
+UI.BrandTitle.Text = "YanzHub"
+UI.BrandTitle.TextColor3 = THEME.TextPrimary
+UI.BrandTitle.TextSize = 14
+UI.BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
+UI.BrandTitle.ZIndex = 6
 
-local BrandAuthor = Instance.new("TextLabel")
-BrandAuthor.Parent = BrandHeader
-BrandAuthor.BackgroundTransparency = 1
-BrandAuthor.Position = UDim2.new(0, 58, 0, 34)
-BrandAuthor.Size = UDim2.new(1, -66, 0, 14)
-BrandAuthor.Font = Enum.Font.Gotham
-BrandAuthor.Text = "By _lphisv5 • ! YANZ"
-BrandAuthor.TextColor3 = THEME.TextMuted
-BrandAuthor.TextSize = 10
-BrandAuthor.TextXAlignment = Enum.TextXAlignment.Left
-BrandAuthor.TextTruncate = Enum.TextTruncate.AtEnd
-BrandAuthor.ZIndex = 6
+UI.BrandAuthor = Instance.new("TextLabel")
+UI.BrandAuthor.Parent = UI.BrandHeader
+UI.BrandAuthor.BackgroundTransparency = 1
+UI.BrandAuthor.Position = UDim2.new(0, 58, 0, 34)
+UI.BrandAuthor.Size = UDim2.new(1, -66, 0, 14)
+UI.BrandAuthor.Font = Enum.Font.Gotham
+UI.BrandAuthor.Text = "By _lphisv5 • ! YANZ"
+UI.BrandAuthor.TextColor3 = THEME.TextMuted
+UI.BrandAuthor.TextSize = 10
+UI.BrandAuthor.TextXAlignment = Enum.TextXAlignment.Left
+UI.BrandAuthor.TextTruncate = Enum.TextTruncate.AtEnd
+UI.BrandAuthor.ZIndex = 6
 
-local BrandBottomLine = Instance.new("Frame")
-BrandBottomLine.Parent = BrandHeader
-BrandBottomLine.BackgroundColor3 = THEME.Border
-BrandBottomLine.BorderSizePixel = 0
-BrandBottomLine.Position = UDim2.new(0, 14, 1, -1)
-BrandBottomLine.Size = UDim2.new(1, -28, 0, 1)
-BrandBottomLine.ZIndex = 6
+UI.BrandBottomLine = Instance.new("Frame")
+UI.BrandBottomLine.Parent = UI.BrandHeader
+UI.BrandBottomLine.BackgroundColor3 = THEME.Border
+UI.BrandBottomLine.BorderSizePixel = 0
+UI.BrandBottomLine.Position = UDim2.new(0, 14, 1, -1)
+UI.BrandBottomLine.Size = UDim2.new(1, -28, 0, 1)
+UI.BrandBottomLine.ZIndex = 6
 
 -- Sidebar Scrollable Navigation List
-local NavScroll = Instance.new("ScrollingFrame")
-NavScroll.Name = "NavScroll"
-NavScroll.Parent = Sidebar
-NavScroll.BackgroundTransparency = 1
-NavScroll.BorderSizePixel = 0
-NavScroll.Position = UDim2.new(0, 0, 0, 72)
-NavScroll.Size = UDim2.new(1, -1, 1, -142)
-NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-NavScroll.ScrollBarThickness = 2
-NavScroll.ScrollBarImageColor3 = THEME.BorderBright
-NavScroll.ZIndex = 5
+UI.NavScroll = Instance.new("ScrollingFrame")
+UI.NavScroll.Name = "NavScroll"
+UI.NavScroll.Parent = UI.Sidebar
+UI.NavScroll.BackgroundTransparency = 1
+UI.NavScroll.BorderSizePixel = 0
+UI.NavScroll.Position = UDim2.new(0, 0, 0, 72)
+UI.NavScroll.Size = UDim2.new(1, -1, 1, -142)
+UI.NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+UI.NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+UI.NavScroll.ScrollBarThickness = 2
+UI.NavScroll.ScrollBarImageColor3 = THEME.BorderBright
+UI.NavScroll.ZIndex = 5
 
-local NavLayout = Instance.new("UIListLayout")
-NavLayout.Parent = NavScroll
-NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
-NavLayout.Padding = UDim.new(0, 3)
+do
+    local NavLayout = Instance.new("UIListLayout")
+    NavLayout.Parent = UI.NavScroll
+    NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    NavLayout.Padding = UDim.new(0, 3)
 
-local NavPadding = Instance.new("UIPadding")
-NavPadding.Parent = NavScroll
-NavPadding.PaddingLeft = UDim.new(0, 10)
-NavPadding.PaddingRight = UDim.new(0, 10)
-NavPadding.PaddingBottom = UDim.new(0, 10)
+    local NavPadding = Instance.new("UIPadding")
+    NavPadding.Parent = UI.NavScroll
+    NavPadding.PaddingLeft = UDim.new(0, 10)
+    NavPadding.PaddingRight = UDim.new(0, 10)
+    NavPadding.PaddingBottom = UDim.new(0, 10)
+end
 
 local navSectionLabels = {}
 local function CreateNavSectionTitle(text, order)
     local lbl = Instance.new("TextLabel")
     lbl.Name = "NavGroup_" .. text
     lbl.LayoutOrder = order
-    lbl.Parent = NavScroll
+    lbl.Parent = UI.NavScroll
     lbl.BackgroundTransparency = 1
     lbl.Size = UDim2.new(1, 0, 0, 22)
     lbl.Font = Enum.Font.GothamBold
@@ -1976,7 +2072,7 @@ local function CreateNavItem(name, iconName, order)
     local btn = Instance.new("TextButton")
     btn.Name = "Nav_" .. name
     btn.LayoutOrder = order
-    btn.Parent = NavScroll
+    btn.Parent = UI.NavScroll
     btn.BackgroundColor3 = THEME.ActiveTab
     btn.BackgroundTransparency = 1
     btn.BorderSizePixel = 0
@@ -2057,184 +2153,192 @@ local function CreateNavItem(name, iconName, order)
 end
 
 -- Sidebar Footer: LocalPlayer Profile Card
-local ProfileCard = Instance.new("Frame")
-ProfileCard.Name = "ProfileCard"
-ProfileCard.Parent = Sidebar
-ProfileCard.BackgroundColor3 = THEME.Card
-ProfileCard.Position = UDim2.new(0, 10, 1, -60)
-ProfileCard.Size = UDim2.new(1, -21, 0, 48)
-ProfileCard.ZIndex = 6
+UI.ProfileCard = Instance.new("Frame")
+UI.ProfileCard.Name = "ProfileCard"
+UI.ProfileCard.Parent = UI.Sidebar
+UI.ProfileCard.BackgroundColor3 = THEME.Card
+UI.ProfileCard.Position = UDim2.new(0, 10, 1, -60)
+UI.ProfileCard.Size = UDim2.new(1, -21, 0, 48)
+UI.ProfileCard.ZIndex = 6
 
-local ProfileCorner = Instance.new("UICorner")
-ProfileCorner.CornerRadius = UDim.new(0, 9)
-ProfileCorner.Parent = ProfileCard
-
-local ProfileStroke = Instance.new("UIStroke")
-ProfileStroke.Color = THEME.Border
-ProfileStroke.Thickness = 1
-ProfileStroke.Parent = ProfileCard
-
-local AvatarFrame = Instance.new("Frame")
-AvatarFrame.Parent = ProfileCard
-AvatarFrame.BackgroundColor3 = THEME.Elevated
-AvatarFrame.Position = UDim2.new(0, 8, 0.5, -15)
-AvatarFrame.Size = UDim2.new(0, 30, 0, 30)
-AvatarFrame.ZIndex = 7
-
-local AvatarCorner = Instance.new("UICorner")
-AvatarCorner.CornerRadius = UDim.new(1, 0)
-AvatarCorner.Parent = AvatarFrame
-
-local AvatarImg = Instance.new("ImageLabel")
-AvatarImg.Parent = AvatarFrame
-AvatarImg.BackgroundTransparency = 1
-AvatarImg.Size = UDim2.new(1, 0, 1, 0)
-AvatarImg.ScaleType = Enum.ScaleType.Crop
-AvatarImg.ZIndex = 8
-if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
-    AvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=100&h=100"
+do
+    local ProfileCorner = Instance.new("UICorner")
+    ProfileCorner.CornerRadius = UDim.new(0, 9)
+    ProfileCorner.Parent = UI.ProfileCard
 end
 
-local AvatarImgCorner = Instance.new("UICorner")
-AvatarImgCorner.CornerRadius = UDim.new(1, 0)
-AvatarImgCorner.Parent = AvatarImg
+UI.ProfileStroke = Instance.new("UIStroke")
+UI.ProfileStroke.Color = THEME.Border
+UI.ProfileStroke.Thickness = 1
+UI.ProfileStroke.Parent = UI.ProfileCard
 
-local OnlineDot = Instance.new("Frame")
-OnlineDot.Parent = AvatarFrame
-OnlineDot.BackgroundColor3 = THEME.Success
-OnlineDot.Position = UDim2.new(1, -7, 1, -7)
-OnlineDot.Size = UDim2.new(0, 8, 0, 8)
-OnlineDot.ZIndex = 9
+UI.AvatarFrame = Instance.new("Frame")
+UI.AvatarFrame.Parent = UI.ProfileCard
+UI.AvatarFrame.BackgroundColor3 = THEME.Elevated
+UI.AvatarFrame.Position = UDim2.new(0, 8, 0.5, -15)
+UI.AvatarFrame.Size = UDim2.new(0, 30, 0, 30)
+UI.AvatarFrame.ZIndex = 7
 
-local OnlineDotCorner = Instance.new("UICorner")
-OnlineDotCorner.CornerRadius = UDim.new(1, 0)
-OnlineDotCorner.Parent = OnlineDot
+do
+    local AvatarCorner = Instance.new("UICorner")
+    AvatarCorner.CornerRadius = UDim.new(1, 0)
+    AvatarCorner.Parent = UI.AvatarFrame
 
-local OnlineDotStroke = Instance.new("UIStroke")
-OnlineDotStroke.Color = THEME.Card
-OnlineDotStroke.Thickness = 1.5
-OnlineDotStroke.Parent = OnlineDot
+    local AvatarImg = Instance.new("ImageLabel")
+    AvatarImg.Parent = UI.AvatarFrame
+    AvatarImg.BackgroundTransparency = 1
+    AvatarImg.Size = UDim2.new(1, 0, 1, 0)
+    AvatarImg.ScaleType = Enum.ScaleType.Crop
+    AvatarImg.ZIndex = 8
+    if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
+        AvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=100&h=100"
+    end
 
-local PlayerNameLabel = Instance.new("TextLabel")
-PlayerNameLabel.Parent = ProfileCard
-PlayerNameLabel.BackgroundTransparency = 1
-PlayerNameLabel.Position = UDim2.new(0, 46, 0, 8)
-PlayerNameLabel.Size = UDim2.new(1, -54, 0, 16)
-PlayerNameLabel.Font = Enum.Font.GothamBold
-PlayerNameLabel.Text = (LocalPlayer and LocalPlayer.DisplayName) or "Player"
-PlayerNameLabel.TextColor3 = THEME.TextPrimary
-PlayerNameLabel.TextSize = 11
-PlayerNameLabel.TextXAlignment = Enum.TextXAlignment.Left
-PlayerNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-PlayerNameLabel.ZIndex = 7
+    local AvatarImgCorner = Instance.new("UICorner")
+    AvatarImgCorner.CornerRadius = UDim.new(1, 0)
+    AvatarImgCorner.Parent = AvatarImg
+end
 
-KeybindHintLabel = Instance.new("TextLabel")
-KeybindHintLabel.Parent = ProfileCard
-KeybindHintLabel.BackgroundTransparency = 1
-KeybindHintLabel.Position = UDim2.new(0, 46, 0, 25)
-KeybindHintLabel.Size = UDim2.new(1, -54, 0, 14)
-KeybindHintLabel.Font = Enum.Font.Gotham
-KeybindHintLabel.Text = "RightShift"
-KeybindHintLabel.TextColor3 = THEME.TextMuted
-KeybindHintLabel.TextSize = 10
-KeybindHintLabel.TextXAlignment = Enum.TextXAlignment.Left
-KeybindHintLabel.ZIndex = 7
+UI.OnlineDot = Instance.new("Frame")
+UI.OnlineDot.Parent = UI.AvatarFrame
+UI.OnlineDot.BackgroundColor3 = THEME.Success
+UI.OnlineDot.Position = UDim2.new(1, -7, 1, -7)
+UI.OnlineDot.Size = UDim2.new(0, 8, 0, 8)
+UI.OnlineDot.ZIndex = 9
+
+do
+    local OnlineDotCorner = Instance.new("UICorner")
+    OnlineDotCorner.CornerRadius = UDim.new(1, 0)
+    OnlineDotCorner.Parent = UI.OnlineDot
+end
+
+UI.OnlineDotStroke = Instance.new("UIStroke")
+UI.OnlineDotStroke.Color = THEME.Card
+UI.OnlineDotStroke.Thickness = 1.5
+UI.OnlineDotStroke.Parent = UI.OnlineDot
+
+UI.PlayerNameLabel = Instance.new("TextLabel")
+UI.PlayerNameLabel.Parent = UI.ProfileCard
+UI.PlayerNameLabel.BackgroundTransparency = 1
+UI.PlayerNameLabel.Position = UDim2.new(0, 46, 0, 8)
+UI.PlayerNameLabel.Size = UDim2.new(1, -54, 0, 16)
+UI.PlayerNameLabel.Font = Enum.Font.GothamBold
+UI.PlayerNameLabel.Text = (LocalPlayer and LocalPlayer.DisplayName) or "Player"
+UI.PlayerNameLabel.TextColor3 = THEME.TextPrimary
+UI.PlayerNameLabel.TextSize = 11
+UI.PlayerNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.PlayerNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+UI.PlayerNameLabel.ZIndex = 7
+
+UI.KeybindHintLabel = Instance.new("TextLabel")
+UI.KeybindHintLabel.Parent = UI.ProfileCard
+UI.KeybindHintLabel.BackgroundTransparency = 1
+UI.KeybindHintLabel.Position = UDim2.new(0, 46, 0, 25)
+UI.KeybindHintLabel.Size = UDim2.new(1, -54, 0, 14)
+UI.KeybindHintLabel.Font = Enum.Font.Gotham
+UI.KeybindHintLabel.Text = "RightShift"
+UI.KeybindHintLabel.TextColor3 = THEME.TextMuted
+UI.KeybindHintLabel.TextSize = 10
+UI.KeybindHintLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.KeybindHintLabel.ZIndex = 7
 
 -- -------------------------------------------------------------
 -- [ TOP HEADER BAR (CORNER-SAFE TR) ]
 -- -------------------------------------------------------------
-local TopBar = Instance.new("Frame")
-TopBar.Name = "TopBar"
-TopBar.Parent = MainFrame
-TopBar.BackgroundTransparency = 1
-TopBar.BorderSizePixel = 0
-TopBar.Position = UDim2.new(0, SIDEBAR_WIDTH, 0, 0)
-TopBar.Size = UDim2.new(1, -SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
-TopBar.Active = true
-TopBar.ZIndex = 5
+UI.TopBar = Instance.new("Frame")
+UI.TopBar.Name = "TopBar"
+UI.TopBar.Parent = UI.MainFrame
+UI.TopBar.BackgroundTransparency = 1
+UI.TopBar.BorderSizePixel = 0
+UI.TopBar.Position = UDim2.new(0, SIDEBAR_WIDTH, 0, 0)
+UI.TopBar.Size = UDim2.new(1, -SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
+UI.TopBar.Active = true
+UI.TopBar.ZIndex = 5
 
-local TopBarBg = CreateCornerSafeSurface(TopBar, THEME.TopBar, WINDOW_RADIUS, {
+UI.TopBarBg = CreateCornerSafeSurface(UI.TopBar, THEME.TopBar, WINDOW_RADIUS, {
     TL = false,
     TR = true,
     BL = false,
     BR = false,
 }, 2)
 
-local TopBarDivider = Instance.new("Frame")
-TopBarDivider.Parent = TopBar
-TopBarDivider.BackgroundColor3 = THEME.Border
-TopBarDivider.BorderSizePixel = 0
-TopBarDivider.Position = UDim2.new(0, 0, 1, -1)
-TopBarDivider.Size = UDim2.new(1, 0, 0, 1)
-TopBarDivider.ZIndex = 6
+UI.TopBarDivider = Instance.new("Frame")
+UI.TopBarDivider.Parent = UI.TopBar
+UI.TopBarDivider.BackgroundColor3 = THEME.Border
+UI.TopBarDivider.BorderSizePixel = 0
+UI.TopBarDivider.Position = UDim2.new(0, 0, 1, -1)
+UI.TopBarDivider.Size = UDim2.new(1, 0, 0, 1)
+UI.TopBarDivider.ZIndex = 6
 
-local ActiveTabHeaderLabel = Instance.new("TextLabel")
-ActiveTabHeaderLabel.Name = "ActiveTabHeaderLabel"
-ActiveTabHeaderLabel.Parent = TopBar
-ActiveTabHeaderLabel.BackgroundTransparency = 1
-ActiveTabHeaderLabel.Position = UDim2.new(0, 20, 0, 0)
-ActiveTabHeaderLabel.Size = UDim2.new(1, -340, 1, 0)
-ActiveTabHeaderLabel.Font = Enum.Font.GothamBold
-ActiveTabHeaderLabel.Text = "Races"
-ActiveTabHeaderLabel.TextColor3 = THEME.TextPrimary
-ActiveTabHeaderLabel.TextSize = 13
-ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
-ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
-ActiveTabHeaderLabel.ZIndex = 6
+UI.ActiveTabHeaderLabel = Instance.new("TextLabel")
+UI.ActiveTabHeaderLabel.Name = "ActiveTabHeaderLabel"
+UI.ActiveTabHeaderLabel.Parent = UI.TopBar
+UI.ActiveTabHeaderLabel.BackgroundTransparency = 1
+UI.ActiveTabHeaderLabel.Position = UDim2.new(0, 20, 0, 0)
+UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -340, 1, 0)
+UI.ActiveTabHeaderLabel.Font = Enum.Font.GothamBold
+UI.ActiveTabHeaderLabel.Text = "Races"
+UI.ActiveTabHeaderLabel.TextColor3 = THEME.TextPrimary
+UI.ActiveTabHeaderLabel.TextSize = 13
+UI.ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
+UI.ActiveTabHeaderLabel.ZIndex = 6
 
 -- Search Input Pill
-local SearchBoxFrame = Instance.new("Frame")
-SearchBoxFrame.Name = "SearchBoxFrame"
-SearchBoxFrame.Parent = TopBar
-SearchBoxFrame.BackgroundColor3 = THEME.Card
-SearchBoxFrame.AnchorPoint = Vector2.new(1, 0.5)
-SearchBoxFrame.Position = UDim2.new(1, -124, 0.5, 0)
-SearchBoxFrame.Size = UDim2.new(0, 190, 0, 30)
-SearchBoxFrame.ZIndex = 6
+UI.SearchBoxFrame = Instance.new("Frame")
+UI.SearchBoxFrame.Name = "SearchBoxFrame"
+UI.SearchBoxFrame.Parent = UI.TopBar
+UI.SearchBoxFrame.BackgroundColor3 = THEME.Card
+UI.SearchBoxFrame.AnchorPoint = Vector2.new(1, 0.5)
+UI.SearchBoxFrame.Position = UDim2.new(1, -124, 0.5, 0)
+UI.SearchBoxFrame.Size = UDim2.new(0, 190, 0, 30)
+UI.SearchBoxFrame.ZIndex = 6
 
-local SearchCorner = Instance.new("UICorner")
-SearchCorner.CornerRadius = UDim.new(0, 7)
-SearchCorner.Parent = SearchBoxFrame
+do
+    local SearchCorner = Instance.new("UICorner")
+    SearchCorner.CornerRadius = UDim.new(0, 7)
+    SearchCorner.Parent = UI.SearchBoxFrame
+end
 
-local SearchStroke = Instance.new("UIStroke")
-SearchStroke.Color = THEME.Border
-SearchStroke.Thickness = 1
-SearchStroke.Parent = SearchBoxFrame
+UI.SearchStroke = Instance.new("UIStroke")
+UI.SearchStroke.Color = THEME.Border
+UI.SearchStroke.Thickness = 1
+UI.SearchStroke.Parent = UI.SearchBoxFrame
 
-local SearchIcon = IconEngine.Create("search", SearchBoxFrame, 13, THEME.TextMuted, 7)
-SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
-SearchIcon.Position = UDim2.new(0, 10, 0.5, 0)
+UI.SearchIcon = IconEngine.Create("search", UI.SearchBoxFrame, 13, THEME.TextMuted, 7)
+UI.SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
+UI.SearchIcon.Position = UDim2.new(0, 10, 0.5, 0)
 
-local SearchInput = Instance.new("TextBox")
-SearchInput.Name = "SearchInput"
-SearchInput.Parent = SearchBoxFrame
-SearchInput.BackgroundTransparency = 1
-SearchInput.Position = UDim2.new(0, 29, 0, 0)
-SearchInput.Size = UDim2.new(1, -36, 1, 0)
-SearchInput.Font = Enum.Font.Gotham
-SearchInput.PlaceholderText = "Search..."
-SearchInput.PlaceholderColor3 = THEME.TextMuted
-SearchInput.Text = ""
-SearchInput.TextColor3 = THEME.TextPrimary
-SearchInput.TextSize = 11
-SearchInput.TextXAlignment = Enum.TextXAlignment.Left
-SearchInput.ClearTextOnFocus = false
-SearchInput.ZIndex = 7
+UI.SearchInput = Instance.new("TextBox")
+UI.SearchInput.Name = "SearchInput"
+UI.SearchInput.Parent = UI.SearchBoxFrame
+UI.SearchInput.BackgroundTransparency = 1
+UI.SearchInput.Position = UDim2.new(0, 29, 0, 0)
+UI.SearchInput.Size = UDim2.new(1, -36, 1, 0)
+UI.SearchInput.Font = Enum.Font.Gotham
+UI.SearchInput.PlaceholderText = "Search..."
+UI.SearchInput.PlaceholderColor3 = THEME.TextMuted
+UI.SearchInput.Text = ""
+UI.SearchInput.TextColor3 = THEME.TextPrimary
+UI.SearchInput.TextSize = 11
+UI.SearchInput.TextXAlignment = Enum.TextXAlignment.Left
+UI.SearchInput.ClearTextOnFocus = false
+UI.SearchInput.ZIndex = 7
 
-SearchInput.Focused:Connect(function()
-    TweenService:Create(SearchStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
-    IconEngine.SetColor(SearchIcon, THEME.TextPrimary, true)
+UI.SearchInput.Focused:Connect(function()
+    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+    IconEngine.SetColor(UI.SearchIcon, THEME.TextPrimary, true)
 end)
-SearchInput.FocusLost:Connect(function()
-    TweenService:Create(SearchStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
-    IconEngine.SetColor(SearchIcon, THEME.TextMuted, true)
+UI.SearchInput.FocusLost:Connect(function()
+    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+    IconEngine.SetColor(UI.SearchIcon, THEME.TextMuted, true)
 end)
 
 -- Window Control Buttons (Minimize, Maximize, Close)
 local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     local btn = Instance.new("TextButton")
     btn.Name = name
-    btn.Parent = TopBar
+    btn.Parent = UI.TopBar
     btn.BackgroundColor3 = THEME.Card
     btn.BackgroundTransparency = 1
     btn.AnchorPoint = Vector2.new(1, 0.5)
@@ -2279,130 +2383,131 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     return btn, icon, stroke
 end
 
-local MinimizeBtn, MinimizeIcon, MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 82, false)
-local MaximizeBtn, MaximizeIcon, MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 48, false)
-local CloseBtn, CloseIcon, CloseStroke = CreateWindowControl("CloseBtn", "close", 14, true)
+UI.MinimizeBtn, UI.MinimizeIcon, UI.MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 82, false)
+UI.MaximizeBtn, UI.MaximizeIcon, UI.MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 48, false)
+UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "close", 14, true)
 
-MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
-CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
+UI.MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
+UI.CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
 
 UpdateResponsiveTopBar = function()
     local topBarW = isWindowMaximized
-        and (Camera.ViewportSize.X - 20 - SIDEBAR_WIDTH)
+        and (GetViewportSize().X - 20 - SIDEBAR_WIDTH)
         or (savedWindowSize.X.Offset - SIDEBAR_WIDTH)
     local searchW = math.clamp(math.floor(topBarW - 255), 110, 210)
-    SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
-    ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
+    UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
+    UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
 end
 UpdateResponsiveTopBar()
 
-local ResizeHandle
 
-MaximizeBtn.MouseButton1Click:Connect(function()
-    if MaximizeIcon then
-        MaximizeIcon:Destroy()
+UI.MaximizeBtn.MouseButton1Click:Connect(function()
+    if UI.MaximizeIcon then
+        UI.MaximizeIcon:Destroy()
     end
     if isWindowMaximized then
         isWindowMaximized = false
-        MainFrame.Size = savedWindowSize
-        MainFrame.Position = savedWindowPos
+        UI.MainFrame.Size = savedWindowSize
+        UI.MainFrame.Position = savedWindowPos
         UpdateAutoScaler()
-        if ResizeHandle then
-            ResizeHandle.Visible = true
+        if UI.ResizeHandle then
+            UI.ResizeHandle.Visible = true
         end
-        MaximizeIcon = IconEngine.Create("maximize", MaximizeBtn, 12, THEME.TextPrimary, 8)
+        UI.MaximizeIcon = IconEngine.Create("maximize", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     else
-        savedWindowSize = MainFrame.Size
-        savedWindowPos = MainFrame.Position
+        savedWindowSize = UI.MainFrame.Size
+        savedWindowPos = UI.MainFrame.Position
         isWindowMaximized = true
-        MainFrame.Size = UDim2.new(1, -20, 1, -20)
-        MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-        UIScale.Scale = 1
+        UI.MainFrame.Size = UDim2.new(1, -20, 1, -20)
+        UI.MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        UI.UIScale.Scale = 1
         UpdateResponsiveTopBar()
-        if ResizeHandle then
-            ResizeHandle.Visible = false
+        if UI.ResizeHandle then
+            UI.ResizeHandle.Visible = false
         end
-        MaximizeIcon = IconEngine.Create("restore", MaximizeBtn, 12, THEME.TextPrimary, 8)
+        UI.MaximizeIcon = IconEngine.Create("restore", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     end
-    MaximizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    UI.MaximizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 end)
 
 -- -------------------------------------------------------------
 -- [ MAIN CONTENT CANVAS (CORNER-SAFE BR) ]
 -- -------------------------------------------------------------
-local ContentFrame = Instance.new("Frame")
-ContentFrame.Name = "ContentFrame"
-ContentFrame.Parent = MainFrame
-ContentFrame.BackgroundTransparency = 1
-ContentFrame.BorderSizePixel = 0
-ContentFrame.Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
-ContentFrame.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
-ContentFrame.ZIndex = 3
+UI.ContentFrame = Instance.new("Frame")
+UI.ContentFrame.Name = "ContentFrame"
+UI.ContentFrame.Parent = UI.MainFrame
+UI.ContentFrame.BackgroundTransparency = 1
+UI.ContentFrame.BorderSizePixel = 0
+UI.ContentFrame.Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
+UI.ContentFrame.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
+UI.ContentFrame.ZIndex = 3
 
-local ContentBg = CreateCornerSafeSurface(ContentFrame, THEME.Canvas, WINDOW_RADIUS, {
+UI.ContentBg = CreateCornerSafeSurface(UI.ContentFrame, THEME.Canvas, WINDOW_RADIUS, {
     TL = false,
     TR = false,
     BL = false,
     BR = true,
 }, 2)
 
-local PageHeaderBlock = Instance.new("Frame")
-PageHeaderBlock.Parent = ContentFrame
-PageHeaderBlock.BackgroundTransparency = 1
-PageHeaderBlock.Position = UDim2.new(0, 22, 0, 16)
-PageHeaderBlock.Size = UDim2.new(1, -44, 0, 48)
-PageHeaderBlock.ZIndex = 4
+UI.PageHeaderBlock = Instance.new("Frame")
+UI.PageHeaderBlock.Parent = UI.ContentFrame
+UI.PageHeaderBlock.BackgroundTransparency = 1
+UI.PageHeaderBlock.Position = UDim2.new(0, 22, 0, 16)
+UI.PageHeaderBlock.Size = UDim2.new(1, -44, 0, 48)
+UI.PageHeaderBlock.ZIndex = 4
 
-local PageTitleLabel = Instance.new("TextLabel")
-PageTitleLabel.Name = "PageTitleLabel"
-PageTitleLabel.Parent = PageHeaderBlock
-PageTitleLabel.BackgroundTransparency = 1
-PageTitleLabel.Position = UDim2.new(0, 0, 0, 0)
-PageTitleLabel.Size = UDim2.new(1, 0, 0, 26)
-PageTitleLabel.Font = Enum.Font.GothamBold
-PageTitleLabel.Text = "Races"
-PageTitleLabel.TextColor3 = THEME.TextPrimary
-PageTitleLabel.TextSize = 21
-PageTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-PageTitleLabel.ZIndex = 5
+UI.PageTitleLabel = Instance.new("TextLabel")
+UI.PageTitleLabel.Name = "PageTitleLabel"
+UI.PageTitleLabel.Parent = UI.PageHeaderBlock
+UI.PageTitleLabel.BackgroundTransparency = 1
+UI.PageTitleLabel.Position = UDim2.new(0, 0, 0, 0)
+UI.PageTitleLabel.Size = UDim2.new(1, 0, 0, 26)
+UI.PageTitleLabel.Font = Enum.Font.GothamBold
+UI.PageTitleLabel.Text = "Races"
+UI.PageTitleLabel.TextColor3 = THEME.TextPrimary
+UI.PageTitleLabel.TextSize = 21
+UI.PageTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.PageTitleLabel.ZIndex = 5
 
-local PageSubLabel = Instance.new("TextLabel")
-PageSubLabel.Name = "PageSubLabel"
-PageSubLabel.Parent = PageHeaderBlock
-PageSubLabel.BackgroundTransparency = 1
-PageSubLabel.Position = UDim2.new(0, 0, 0, 28)
-PageSubLabel.Size = UDim2.new(1, 0, 0, 16)
-PageSubLabel.Font = Enum.Font.Gotham
-PageSubLabel.Text = "Unlock race paths and automate Quincy quests."
-PageSubLabel.TextColor3 = THEME.TextSecondary
-PageSubLabel.TextSize = 11
-PageSubLabel.TextXAlignment = Enum.TextXAlignment.Left
-PageSubLabel.ZIndex = 5
+UI.PageSubLabel = Instance.new("TextLabel")
+UI.PageSubLabel.Name = "PageSubLabel"
+UI.PageSubLabel.Parent = UI.PageHeaderBlock
+UI.PageSubLabel.BackgroundTransparency = 1
+UI.PageSubLabel.Position = UDim2.new(0, 0, 0, 28)
+UI.PageSubLabel.Size = UDim2.new(1, 0, 0, 16)
+UI.PageSubLabel.Font = Enum.Font.Gotham
+UI.PageSubLabel.Text = "Unlock race paths and automate Quincy quests."
+UI.PageSubLabel.TextColor3 = THEME.TextSecondary
+UI.PageSubLabel.TextSize = 11
+UI.PageSubLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.PageSubLabel.ZIndex = 5
 
-local PageScroll = Instance.new("ScrollingFrame")
-PageScroll.Name = "PageScroll"
-PageScroll.Parent = ContentFrame
-PageScroll.BackgroundTransparency = 1
-PageScroll.BorderSizePixel = 0
-PageScroll.Position = UDim2.new(0, 22, 0, 72)
-PageScroll.Size = UDim2.new(1, -34, 1, -86)
-PageScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-PageScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-PageScroll.ScrollBarThickness = 3
-PageScroll.ScrollBarImageColor3 = THEME.BorderBright
-PageScroll.ZIndex = 4
+UI.PageScroll = Instance.new("ScrollingFrame")
+UI.PageScroll.Name = "PageScroll"
+UI.PageScroll.Parent = UI.ContentFrame
+UI.PageScroll.BackgroundTransparency = 1
+UI.PageScroll.BorderSizePixel = 0
+UI.PageScroll.Position = UDim2.new(0, 22, 0, 72)
+UI.PageScroll.Size = UDim2.new(1, -34, 1, -86)
+UI.PageScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+UI.PageScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+UI.PageScroll.ScrollBarThickness = 3
+UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
+UI.PageScroll.ZIndex = 4
 
-local PageLayout = Instance.new("UIListLayout")
-PageLayout.Parent = PageScroll
-PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
-PageLayout.Padding = UDim.new(0, 8)
+do
+    local PageLayout = Instance.new("UIListLayout")
+    PageLayout.Parent = UI.PageScroll
+    PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    PageLayout.Padding = UDim.new(0, 8)
 
-local PagePadding = Instance.new("UIPadding")
-PagePadding.Parent = PageScroll
-PagePadding.PaddingTop = UDim.new(0, 2)
-PagePadding.PaddingBottom = UDim.new(0, 14)
-PagePadding.PaddingRight = UDim.new(0, 10)
+    local PagePadding = Instance.new("UIPadding")
+    PagePadding.Parent = UI.PageScroll
+    PagePadding.PaddingTop = UDim.new(0, 2)
+    PagePadding.PaddingBottom = UDim.new(0, 14)
+    PagePadding.PaddingRight = UDim.new(0, 10)
+end
 
 -- -------------------------------------------------------------
 -- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
@@ -2455,18 +2560,18 @@ SaveSettings = function()
     end
 
     pcall(function()
-        executionEnv[SETTINGS_CACHE_KEY] = encoded
+        executionEnv[Assets.SETTINGS_CACHE_KEY] = encoded
     end)
 
-    if type(writefile) ~= "function" then
+    if type(Assets.writefile) ~= "function" then
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Active toggles are kept in session cache only.")
+            warn("[YanzHub] Disk save unavailable: Assets.writefile/write_file was not found. Active toggles are kept in session cache only.")
         end
         return false
     end
 
-    local writeOk, writeResult = pcall(writefile, SETTINGS_FILE, encoded)
+    local writeOk, writeResult = pcall(Assets.writefile, Assets.SETTINGS_FILE, encoded)
     if not writeOk or writeResult == false then
         if not saveWarningShown then
             saveWarningShown = true
@@ -2476,8 +2581,8 @@ SaveSettings = function()
     end
 
     local verified = false
-    if type(readfile) == "function" then
-        local readOk, savedContent = pcall(readfile, SETTINGS_FILE)
+    if type(Assets.readfile) == "function" then
+        local readOk, savedContent = pcall(Assets.readfile, Assets.SETTINGS_FILE)
         if readOk and type(savedContent) == "string" then
             if savedContent ~= encoded then
                 warn("[YanzHub] Active-toggle write verification failed: file content does not match.")
@@ -2490,16 +2595,16 @@ SaveSettings = function()
     else
         if not saveWarningShown then
             saveWarningShown = true
-            warn("[YanzHub] writefile is available but readfile is missing; active-toggle write cannot be verified.")
+            warn("[YanzHub] Assets.writefile is available but Assets.readfile is missing; active-toggle write cannot be verified.")
         end
     end
 
     if not saveSuccessReported then
         saveSuccessReported = true
         if verified then
-            print("[YanzHub] Active toggles saved and verified:", SETTINGS_FILE)
+            print("[YanzHub] Active toggles saved and verified:", Assets.SETTINGS_FILE)
         else
-            print("[YanzHub] Active toggles written:", SETTINGS_FILE)
+            print("[YanzHub] Active toggles written:", Assets.SETTINGS_FILE)
         end
     end
     return true
@@ -2591,7 +2696,7 @@ end
 local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 local function ClearPageRows()
-    for _, child in ipairs(PageScroll:GetChildren()) do
+    for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if child:IsA("Frame") or child:IsA("TextLabel") or child:IsA("TextButton") then
             child:Destroy()
         end
@@ -2602,7 +2707,7 @@ local function CreateSectionHeader(text, order)
     local wrap = Instance.new("Frame")
     wrap.Name = "Section_" .. text
     wrap.LayoutOrder = order
-    wrap.Parent = PageScroll
+    wrap.Parent = UI.PageScroll
     wrap.BackgroundTransparency = 1
     wrap.Size = UDim2.new(1, 0, 0, 26)
     wrap.ZIndex = 5
@@ -2638,7 +2743,7 @@ local function CreateFeatureRow(definition, order)
     local row = Instance.new((isSegmented or isDropdown) and "Frame" or "TextButton")
     row.Name = "Row_" .. definition.title
     row.LayoutOrder = order
-    row.Parent = PageScroll
+    row.Parent = UI.PageScroll
     row.BackgroundColor3 = THEME.Card
     row.BackgroundTransparency = GetCardTransparency(false)
     row.BorderSizePixel = 0
@@ -3184,7 +3289,7 @@ end
 
 local function RenderCurrentPage(filterQuery)
     ClearPageRows()
-    PageScroll.CanvasPosition = Vector2.new(0, 0)
+    UI.PageScroll.CanvasPosition = Vector2.new(0, 0)
 
     local query = string.lower(filterQuery or "")
     local tabConfig = RegisteredTabs[activePage]
@@ -3208,7 +3313,7 @@ local function RenderCurrentPage(filterQuery)
 
     if shownCount == 0 and query ~= "" then
         local empty = Instance.new("TextLabel")
-        empty.Parent = PageScroll
+        empty.Parent = UI.PageScroll
         empty.BackgroundTransparency = 1
         empty.Size = UDim2.new(1, 0, 0, 64)
         empty.Font = Enum.Font.GothamMedium
@@ -3228,17 +3333,17 @@ ShowPage = function(pageName)
         ToggleGamesPanel(false)
     end
 
-    PageTitleLabel.Text = tabConfig.Name
-    PageSubLabel.Text = tabConfig.Subtitle or "Manage workspace modules."
-    ActiveTabHeaderLabel.Text = tabConfig.Name
+    UI.PageTitleLabel.Text = tabConfig.Name
+    UI.PageSubLabel.Text = tabConfig.Subtitle or "Manage workspace modules."
+    UI.ActiveTabHeaderLabel.Text = tabConfig.Name
 
     SetSidebarSelection(pageName)
-    RenderCurrentPage(SearchInput.Text)
+    RenderCurrentPage(UI.SearchInput.Text)
 
     -- Subtle upward page entrance, constrained to the visible content viewport.
     local targetPosition = UDim2.new(0, 22, 0, 72)
-    PageScroll.Position = UDim2.new(0, 22, 0, 82)
-    TweenService:Create(PageScroll, TWEEN_SMOOTH, {
+    UI.PageScroll.Position = UDim2.new(0, 22, 0, 82)
+    TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
 end
@@ -3253,132 +3358,136 @@ end
 -- -------------------------------------------------------------
 -- [ TAB: SUPPORTED GAMES (SLIDE-OVER LIVE API PANEL, CORNER-SAFE BR) ]
 -- -------------------------------------------------------------
-local GamesPanel = Instance.new("Frame")
-GamesPanel.Name = "GamesPanel"
-GamesPanel.Parent = MainFrame
-GamesPanel.BackgroundTransparency = 1
-GamesPanel.BorderSizePixel = 0
-GamesPanel.Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
-GamesPanel.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
-GamesPanel.Visible = false
-GamesPanel.ClipsDescendants = true
-GamesPanel.ZIndex = 15
+UI.GamesPanel = Instance.new("Frame")
+UI.GamesPanel.Name = "GamesPanel"
+UI.GamesPanel.Parent = UI.MainFrame
+UI.GamesPanel.BackgroundTransparency = 1
+UI.GamesPanel.BorderSizePixel = 0
+UI.GamesPanel.Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
+UI.GamesPanel.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
+UI.GamesPanel.Visible = false
+UI.GamesPanel.ClipsDescendants = true
+UI.GamesPanel.ZIndex = 15
 
 -- Uses ContentBg (ZIndex = 2) so 3D Snow Bank (ZIndex = 3) stays cleanly behind Supported Games cards
 -- and Transparent Background never double-blends.
 
-local GamesHeader = Instance.new("Frame")
-GamesHeader.Parent = GamesPanel
-GamesHeader.BackgroundTransparency = 1
-GamesHeader.Position = UDim2.new(0, 22, 0, 16)
-GamesHeader.Size = UDim2.new(1, -44, 0, 48)
-GamesHeader.ZIndex = 16
+UI.GamesHeader = Instance.new("Frame")
+UI.GamesHeader.Parent = UI.GamesPanel
+UI.GamesHeader.BackgroundTransparency = 1
+UI.GamesHeader.Position = UDim2.new(0, 22, 0, 16)
+UI.GamesHeader.Size = UDim2.new(1, -44, 0, 48)
+UI.GamesHeader.ZIndex = 16
 
-local GamesTitle = Instance.new("TextLabel")
-GamesTitle.Parent = GamesHeader
-GamesTitle.BackgroundTransparency = 1
-GamesTitle.Position = UDim2.new(0, 0, 0, 0)
-GamesTitle.Size = UDim2.new(1, -90, 0, 26)
-GamesTitle.Font = Enum.Font.GothamBold
-GamesTitle.Text = "Supported Games"
-GamesTitle.TextColor3 = THEME.TextPrimary
-GamesTitle.TextSize = 21
-GamesTitle.TextXAlignment = Enum.TextXAlignment.Left
-GamesTitle.ZIndex = 17
+UI.GamesTitle = Instance.new("TextLabel")
+UI.GamesTitle.Parent = UI.GamesHeader
+UI.GamesTitle.BackgroundTransparency = 1
+UI.GamesTitle.Position = UDim2.new(0, 0, 0, 0)
+UI.GamesTitle.Size = UDim2.new(1, -90, 0, 26)
+UI.GamesTitle.Font = Enum.Font.GothamBold
+UI.GamesTitle.Text = "Supported Games"
+UI.GamesTitle.TextColor3 = THEME.TextPrimary
+UI.GamesTitle.TextSize = 21
+UI.GamesTitle.TextXAlignment = Enum.TextXAlignment.Left
+UI.GamesTitle.ZIndex = 17
 
-local GamesSub = Instance.new("TextLabel")
-GamesSub.Parent = GamesHeader
-GamesSub.BackgroundTransparency = 1
-GamesSub.Position = UDim2.new(0, 0, 0, 28)
-GamesSub.Size = UDim2.new(1, -90, 0, 16)
-GamesSub.Font = Enum.Font.Gotham
-GamesSub.Text = "Live directory fetched from YanzHub API."
-GamesSub.TextColor3 = THEME.TextSecondary
-GamesSub.TextSize = 11
-GamesSub.TextXAlignment = Enum.TextXAlignment.Left
-GamesSub.ZIndex = 17
+UI.GamesSub = Instance.new("TextLabel")
+UI.GamesSub.Parent = UI.GamesHeader
+UI.GamesSub.BackgroundTransparency = 1
+UI.GamesSub.Position = UDim2.new(0, 0, 0, 28)
+UI.GamesSub.Size = UDim2.new(1, -90, 0, 16)
+UI.GamesSub.Font = Enum.Font.Gotham
+UI.GamesSub.Text = "Live directory fetched from YanzHub API."
+UI.GamesSub.TextColor3 = THEME.TextSecondary
+UI.GamesSub.TextSize = 11
+UI.GamesSub.TextXAlignment = Enum.TextXAlignment.Left
+UI.GamesSub.ZIndex = 17
 
-local RefreshBtn = Instance.new("TextButton")
-RefreshBtn.Name = "RefreshBtn"
-RefreshBtn.Parent = GamesHeader
-RefreshBtn.BackgroundColor3 = THEME.Card
-RefreshBtn.AnchorPoint = Vector2.new(1, 0.5)
-RefreshBtn.Position = UDim2.new(1, 0, 0.5, 0)
-RefreshBtn.Size = UDim2.new(0, 32, 0, 32)
-RefreshBtn.Text = ""
-RefreshBtn.AutoButtonColor = false
-RefreshBtn.ZIndex = 17
+UI.RefreshBtn = Instance.new("TextButton")
+UI.RefreshBtn.Name = "RefreshBtn"
+UI.RefreshBtn.Parent = UI.GamesHeader
+UI.RefreshBtn.BackgroundColor3 = THEME.Card
+UI.RefreshBtn.AnchorPoint = Vector2.new(1, 0.5)
+UI.RefreshBtn.Position = UDim2.new(1, 0, 0.5, 0)
+UI.RefreshBtn.Size = UDim2.new(0, 32, 0, 32)
+UI.RefreshBtn.Text = ""
+UI.RefreshBtn.AutoButtonColor = false
+UI.RefreshBtn.ZIndex = 17
 
-local RefreshCorner = Instance.new("UICorner")
-RefreshCorner.CornerRadius = UDim.new(0, 7)
-RefreshCorner.Parent = RefreshBtn
+do
+    local RefreshCorner = Instance.new("UICorner")
+    RefreshCorner.CornerRadius = UDim.new(0, 7)
+    RefreshCorner.Parent = UI.RefreshBtn
+end
 
-local RefreshStroke = Instance.new("UIStroke")
-RefreshStroke.Color = THEME.Border
-RefreshStroke.Thickness = 1
-RefreshStroke.Parent = RefreshBtn
+UI.RefreshStroke = Instance.new("UIStroke")
+UI.RefreshStroke.Color = THEME.Border
+UI.RefreshStroke.Thickness = 1
+UI.RefreshStroke.Parent = UI.RefreshBtn
 
-local RefreshIcon = IconEngine.Create("refresh", RefreshBtn, 14, THEME.TextSecondary, 18)
-RefreshIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-RefreshIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+UI.RefreshIcon = IconEngine.Create("refresh", UI.RefreshBtn, 14, THEME.TextSecondary, 18)
+UI.RefreshIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.RefreshIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 
-RefreshBtn.MouseEnter:Connect(function()
-    TweenService:Create(RefreshBtn, TWEEN_FAST, {
+UI.RefreshBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.RefreshBtn, TWEEN_FAST, {
         BackgroundColor3 = THEME.CardHover,
         BackgroundTransparency = GetCardTransparency(true)
     }):Play()
-    TweenService:Create(RefreshStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
-    IconEngine.SetColor(RefreshIcon, THEME.Accent, true)
+    TweenService:Create(UI.RefreshStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+    IconEngine.SetColor(UI.RefreshIcon, THEME.Accent, true)
 end)
-RefreshBtn.MouseLeave:Connect(function()
-    TweenService:Create(RefreshBtn, TWEEN_FAST, {
+UI.RefreshBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.RefreshBtn, TWEEN_FAST, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = GetCardTransparency(false)
     }):Play()
-    TweenService:Create(RefreshStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
-    IconEngine.SetColor(RefreshIcon, THEME.TextSecondary, true)
+    TweenService:Create(UI.RefreshStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+    IconEngine.SetColor(UI.RefreshIcon, THEME.TextSecondary, true)
 end)
 
-local GamesScroll = Instance.new("ScrollingFrame")
-GamesScroll.Name = "GamesScroll"
-GamesScroll.Parent = GamesPanel
-GamesScroll.BackgroundTransparency = 1
-GamesScroll.BorderSizePixel = 0
-GamesScroll.Position = UDim2.new(0, 22, 0, 72)
-GamesScroll.Size = UDim2.new(1, -34, 1, -86)
-GamesScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-GamesScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-GamesScroll.ScrollBarThickness = 3
-GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
-GamesScroll.ZIndex = 16
+UI.GamesScroll = Instance.new("ScrollingFrame")
+UI.GamesScroll.Name = "GamesScroll"
+UI.GamesScroll.Parent = UI.GamesPanel
+UI.GamesScroll.BackgroundTransparency = 1
+UI.GamesScroll.BorderSizePixel = 0
+UI.GamesScroll.Position = UDim2.new(0, 22, 0, 72)
+UI.GamesScroll.Size = UDim2.new(1, -34, 1, -86)
+UI.GamesScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+UI.GamesScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+UI.GamesScroll.ScrollBarThickness = 3
+UI.GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
+UI.GamesScroll.ZIndex = 16
 
-local GamesLayout = Instance.new("UIListLayout")
-GamesLayout.Parent = GamesScroll
-GamesLayout.SortOrder = Enum.SortOrder.LayoutOrder
-GamesLayout.Padding = UDim.new(0, 8)
+do
+    local GamesLayout = Instance.new("UIListLayout")
+    GamesLayout.Parent = UI.GamesScroll
+    GamesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    GamesLayout.Padding = UDim.new(0, 8)
 
-local GamesPadding = Instance.new("UIPadding")
-GamesPadding.Parent = GamesScroll
-GamesPadding.PaddingTop = UDim.new(0, 2)
-GamesPadding.PaddingBottom = UDim.new(0, 14)
-GamesPadding.PaddingRight = UDim.new(0, 10)
+    local GamesPadding = Instance.new("UIPadding")
+    GamesPadding.Parent = UI.GamesScroll
+    GamesPadding.PaddingTop = UDim.new(0, 2)
+    GamesPadding.PaddingBottom = UDim.new(0, 14)
+    GamesPadding.PaddingRight = UDim.new(0, 10)
+end
 
-local GamesStatusLabel = Instance.new("TextLabel")
-GamesStatusLabel.Parent = GamesScroll
-GamesStatusLabel.BackgroundTransparency = 1
-GamesStatusLabel.Size = UDim2.new(1, 0, 0, 40)
-GamesStatusLabel.Font = Enum.Font.GothamMedium
-GamesStatusLabel.Text = "Loading supported games..."
-GamesStatusLabel.TextColor3 = THEME.TextSecondary
-GamesStatusLabel.TextSize = 12
-GamesStatusLabel.ZIndex = 17
+UI.GamesStatusLabel = Instance.new("TextLabel")
+UI.GamesStatusLabel.Parent = UI.GamesScroll
+UI.GamesStatusLabel.BackgroundTransparency = 1
+UI.GamesStatusLabel.Size = UDim2.new(1, 0, 0, 40)
+UI.GamesStatusLabel.Font = Enum.Font.GothamMedium
+UI.GamesStatusLabel.Text = "Loading supported games..."
+UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
+UI.GamesStatusLabel.TextSize = 12
+UI.GamesStatusLabel.ZIndex = 17
 
 local apiLoaded = false
 local apiLoading = false
 local cachedGamesList = {}
 
 local function RenderGameCards(filterQuery)
-    for _, child in ipairs(GamesScroll:GetChildren()) do
+    for _, child in ipairs(UI.GamesScroll:GetChildren()) do
         if child:IsA("Frame") and child.Name:find("GameCard_") then
             child:Destroy()
         end
@@ -3400,7 +3509,7 @@ local function RenderGameCards(filterQuery)
             local card = Instance.new("Frame")
             card.Name = "GameCard_" .. i
             card.LayoutOrder = isCurrentGame and 0 or i
-            card.Parent = GamesScroll
+            card.Parent = UI.GamesScroll
             card.BackgroundColor3 = THEME.Card
             card.BackgroundTransparency = GetCardTransparency(false)
             card.Size = UDim2.new(1, 0, 0, 68)
@@ -3442,7 +3551,7 @@ local function RenderGameCards(filterQuery)
             iconImgCorner.CornerRadius = UDim.new(0, 7)
             iconImgCorner.Parent = iconImg
 
-            LoadGameIconToLabel(iconImg, fallbackGamepad, gPlaceId, gIconUrl)
+            Assets.LoadGameIconToLabel(iconImg, fallbackGamepad, gPlaceId, gIconUrl)
 
             local title = Instance.new("TextLabel")
             title.Parent = card
@@ -3488,11 +3597,11 @@ local function RenderGameCards(filterQuery)
     end
 
     if apiLoaded and shown == 0 then
-        GamesStatusLabel.Text = 'No games matching "' .. (filterQuery or "") .. '"'
-        GamesStatusLabel.TextColor3 = THEME.TextMuted
-        GamesStatusLabel.Visible = true
+        UI.GamesStatusLabel.Text = 'No games matching "' .. (filterQuery or "") .. '"'
+        UI.GamesStatusLabel.TextColor3 = THEME.TextMuted
+        UI.GamesStatusLabel.Visible = true
     elseif apiLoaded then
-        GamesStatusLabel.Visible = false
+        UI.GamesStatusLabel.Visible = false
     end
 end
 
@@ -3500,15 +3609,15 @@ local function LoadGamesFromAPI(forceRefresh)
     if apiLoading or (apiLoaded and not forceRefresh) then return end
     apiLoading = true
 
-    GamesStatusLabel.Text = "Loading supported games..."
-    GamesStatusLabel.TextColor3 = THEME.TextSecondary
-    GamesStatusLabel.Visible = true
+    UI.GamesStatusLabel.Text = "Loading supported games..."
+    UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
+    UI.GamesStatusLabel.Visible = true
 
     task.spawn(function()
-        local rawJson = FetchAsync(API_GAMES_URL)
+        local rawJson = Assets.FetchAsync(Assets.API_GAMES_URL)
         if not rawJson then
-            GamesStatusLabel.Text = "Failed to load API."
-            GamesStatusLabel.TextColor3 = THEME.Danger
+            UI.GamesStatusLabel.Text = "Failed to load API."
+            UI.GamesStatusLabel.TextColor3 = THEME.Danger
             apiLoading = false
             return
         end
@@ -3518,16 +3627,16 @@ local function LoadGamesFromAPI(forceRefresh)
         end)
 
         if not ok or type(data) ~= "table" then
-            GamesStatusLabel.Text = "Invalid API format."
-            GamesStatusLabel.TextColor3 = THEME.Danger
+            UI.GamesStatusLabel.Text = "Invalid API format."
+            UI.GamesStatusLabel.TextColor3 = THEME.Danger
             apiLoading = false
             return
         end
 
         local list = data.games or data.data or data
         if type(list) ~= "table" or #list == 0 then
-            GamesStatusLabel.Text = "No supported games found."
-            GamesStatusLabel.TextColor3 = THEME.TextMuted
+            UI.GamesStatusLabel.Text = "No supported games found."
+            UI.GamesStatusLabel.TextColor3 = THEME.TextMuted
             apiLoading = false
             return
         end
@@ -3535,13 +3644,13 @@ local function LoadGamesFromAPI(forceRefresh)
         cachedGamesList = list
         apiLoaded = true
         apiLoading = false
-        GamesSub.Text = tostring(#list) .. " experiences available via YanzHub API."
-        RenderGameCards(SearchInput.Text)
+        UI.GamesSub.Text = tostring(#list) .. " experiences available via YanzHub API."
+        RenderGameCards(UI.SearchInput.Text)
     end)
 end
 
-RefreshBtn.MouseButton1Click:Connect(function()
-    TweenService:Create(RefreshIcon, TWEEN_SMOOTH, {Rotation = RefreshIcon.Rotation + 360}):Play()
+UI.RefreshBtn.MouseButton1Click:Connect(function()
+    TweenService:Create(UI.RefreshIcon, TWEEN_SMOOTH, {Rotation = UI.RefreshIcon.Rotation + 360}):Play()
     LoadGamesFromAPI(true)
     ShowNotification("Refreshing supported games list...", "Directory")
 end)
@@ -3552,25 +3661,25 @@ ToggleGamesPanel = function(forceState)
     isGamesPanelOpen = nextState
 
     if isGamesPanelOpen then
-        PageHeaderBlock.Visible = false
-        PageScroll.Visible = false
-        GamesPanel.Visible = true
-        ActiveTabHeaderLabel.Text = "Supported Games"
+        UI.PageHeaderBlock.Visible = false
+        UI.PageScroll.Visible = false
+        UI.GamesPanel.Visible = true
+        UI.ActiveTabHeaderLabel.Text = "Supported Games"
         SetSidebarSelection("Supported Games")
         LoadGamesFromAPI(false)
-        TweenService:Create(GamesPanel, TWEEN_SMOOTH, {
+        TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
             Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
         }):Play()
     else
-        PageHeaderBlock.Visible = true
-        PageScroll.Visible = true
-        local slideOut = TweenService:Create(GamesPanel, TWEEN_SMOOTH, {
+        UI.PageHeaderBlock.Visible = true
+        UI.PageScroll.Visible = true
+        local slideOut = TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
             Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
         })
         slideOut:Play()
         slideOut.Completed:Connect(function()
             if not isGamesPanelOpen then
-                GamesPanel.Visible = false
+                UI.GamesPanel.Visible = false
             end
         end)
     end
@@ -3581,222 +3690,224 @@ navGamesItem.Button.MouseButton1Click:Connect(function()
 end)
 
 -- Live Search Binding
-TrackConnection(SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
+TrackConnection(UI.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
     if isGamesPanelOpen then
-        RenderGameCards(SearchInput.Text)
+        RenderGameCards(UI.SearchInput.Text)
     else
-        RenderCurrentPage(SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text)
     end
 end))
 
--- -------------------------------------------------------------
--- [ SMOOTH DRAGGING & BOTTOM-RIGHT RESIZE SYSTEM ]
--- -------------------------------------------------------------
-local isDragging = false
-local dragStartMouse = Vector2.new()
-local dragStartFramePos = UDim2.new()
+do
+    -- -------------------------------------------------------------
+    -- [ SMOOTH DRAGGING & BOTTOM-RIGHT RESIZE SYSTEM ]
+    -- -------------------------------------------------------------
+    local isDragging = false
+    local dragStartMouse = Vector2.new()
+    local dragStartFramePos = UDim2.new()
 
-local isResizing = false
-local resizeStartMouse = Vector2.new()
-local resizeStartSize = Vector2.new(DEFAULT_WIDTH, DEFAULT_HEIGHT)
-local resizeStartPos = UDim2.new(0.5, 0, 0.5, 0)
-local resizeMoved = false
-local lastResizeClickTime = 0
+    local isResizing = false
+    local resizeStartMouse = Vector2.new()
+    local resizeStartSize = Vector2.new(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    local resizeStartPos = UDim2.new(0.5, 0, 0.5, 0)
+    local resizeMoved = false
+    local lastResizeClickTime = 0
 
-ResizeHandle = Instance.new("TextButton")
-ResizeHandle.Name = "ResizeHandle"
-ResizeHandle.Parent = MainFrame
-ResizeHandle.BackgroundColor3 = THEME.CardHover
-ResizeHandle.BackgroundTransparency = 1
-ResizeHandle.AnchorPoint = Vector2.new(1, 1)
-ResizeHandle.Position = UDim2.new(1, -3, 1, -3)
-ResizeHandle.Size = UDim2.new(0, 20, 0, 20)
-ResizeHandle.Text = ""
-ResizeHandle.AutoButtonColor = false
-ResizeHandle.ZIndex = 30
+    UI.ResizeHandle = Instance.new("TextButton")
+    UI.ResizeHandle.Name = "ResizeHandle"
+    UI.ResizeHandle.Parent = UI.MainFrame
+    UI.ResizeHandle.BackgroundColor3 = THEME.CardHover
+    UI.ResizeHandle.BackgroundTransparency = 1
+    UI.ResizeHandle.AnchorPoint = Vector2.new(1, 1)
+    UI.ResizeHandle.Position = UDim2.new(1, -3, 1, -3)
+    UI.ResizeHandle.Size = UDim2.new(0, 20, 0, 20)
+    UI.ResizeHandle.Text = ""
+    UI.ResizeHandle.AutoButtonColor = false
+    UI.ResizeHandle.ZIndex = 30
 
-local ResizeHandleCorner = Instance.new("UICorner")
-ResizeHandleCorner.CornerRadius = UDim.new(0, math.max(WINDOW_RADIUS - 3, 4))
-ResizeHandleCorner.Parent = ResizeHandle
+    local ResizeHandleCorner = Instance.new("UICorner")
+    ResizeHandleCorner.CornerRadius = UDim.new(0, math.max(WINDOW_RADIUS - 3, 4))
+    ResizeHandleCorner.Parent = UI.ResizeHandle
 
-local ResizeGripIcon = IconEngine.Create("resize_grip", ResizeHandle, 13, THEME.TextMuted, 31)
-ResizeGripIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-ResizeGripIcon.Position = UDim2.new(0.5, 1, 0.5, 1)
+    UI.ResizeGripIcon = IconEngine.Create("resize_grip", UI.ResizeHandle, 13, THEME.TextMuted, 31)
+    UI.ResizeGripIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.ResizeGripIcon.Position = UDim2.new(0.5, 1, 0.5, 1)
 
-local ResizeSizePill = Instance.new("TextLabel")
-ResizeSizePill.Name = "ResizeSizePill"
-ResizeSizePill.Parent = MainFrame
-ResizeSizePill.BackgroundColor3 = THEME.Void
-ResizeSizePill.BackgroundTransparency = 1
-ResizeSizePill.AnchorPoint = Vector2.new(1, 1)
-ResizeSizePill.Position = UDim2.new(1, -28, 1, -8)
-ResizeSizePill.Size = UDim2.new(0, 86, 0, 22)
-ResizeSizePill.Font = Enum.Font.GothamBold
-ResizeSizePill.Text = tostring(DEFAULT_WIDTH) .. " × " .. tostring(DEFAULT_HEIGHT)
-ResizeSizePill.TextColor3 = THEME.TextPrimary
-ResizeSizePill.TextSize = 10
-ResizeSizePill.TextTransparency = 1
-ResizeSizePill.Visible = false
-ResizeSizePill.ZIndex = 30
+    UI.ResizeSizePill = Instance.new("TextLabel")
+    UI.ResizeSizePill.Name = "ResizeSizePill"
+    UI.ResizeSizePill.Parent = UI.MainFrame
+    UI.ResizeSizePill.BackgroundColor3 = THEME.Void
+    UI.ResizeSizePill.BackgroundTransparency = 1
+    UI.ResizeSizePill.AnchorPoint = Vector2.new(1, 1)
+    UI.ResizeSizePill.Position = UDim2.new(1, -28, 1, -8)
+    UI.ResizeSizePill.Size = UDim2.new(0, 86, 0, 22)
+    UI.ResizeSizePill.Font = Enum.Font.GothamBold
+    UI.ResizeSizePill.Text = tostring(DEFAULT_WIDTH) .. " × " .. tostring(DEFAULT_HEIGHT)
+    UI.ResizeSizePill.TextColor3 = THEME.TextPrimary
+    UI.ResizeSizePill.TextSize = 10
+    UI.ResizeSizePill.TextTransparency = 1
+    UI.ResizeSizePill.Visible = false
+    UI.ResizeSizePill.ZIndex = 30
 
-local ResizePillCorner = Instance.new("UICorner")
-ResizePillCorner.CornerRadius = UDim.new(0, 6)
-ResizePillCorner.Parent = ResizeSizePill
+    local ResizePillCorner = Instance.new("UICorner")
+    ResizePillCorner.CornerRadius = UDim.new(0, 6)
+    ResizePillCorner.Parent = UI.ResizeSizePill
 
-local ResizePillStroke = Instance.new("UIStroke")
-ResizePillStroke.Color = THEME.BorderBright
-ResizePillStroke.Thickness = 1
-ResizePillStroke.Transparency = 1
-ResizePillStroke.Parent = ResizeSizePill
+    UI.ResizePillStroke = Instance.new("UIStroke")
+    UI.ResizePillStroke.Color = THEME.BorderBright
+    UI.ResizePillStroke.Thickness = 1
+    UI.ResizePillStroke.Transparency = 1
+    UI.ResizePillStroke.Parent = UI.ResizeSizePill
 
-ResizeHandle.MouseEnter:Connect(function()
-    TweenService:Create(ResizeHandle, TWEEN_FAST, {
-        BackgroundColor3 = THEME.CardHover,
-        BackgroundTransparency = 0.35
-    }):Play()
-    IconEngine.SetColor(ResizeGripIcon, THEME.Accent, true)
-end)
-
-ResizeHandle.MouseLeave:Connect(function()
-    if not isResizing then
-        TweenService:Create(ResizeHandle, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
-        IconEngine.SetColor(ResizeGripIcon, THEME.TextMuted, true)
-    end
-end)
-
-local function BeginResize(input)
-    if isWindowMaximized or isDragging then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isResizing = true
-        resizeMoved = false
-        resizeStartMouse = Vector2.new(input.Position.X, input.Position.Y)
-        resizeStartSize = Vector2.new(MainFrame.Size.X.Offset, MainFrame.Size.Y.Offset)
-        resizeStartPos = MainFrame.Position
-
-        TweenService:Create(MainStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
-        TweenService:Create(ResizeHandle, TWEEN_FAST, {
+    UI.ResizeHandle.MouseEnter:Connect(function()
+        TweenService:Create(UI.ResizeHandle, TWEEN_FAST, {
             BackgroundColor3 = THEME.CardHover,
-            BackgroundTransparency = 0.15
+            BackgroundTransparency = 0.35
         }):Play()
-        IconEngine.SetColor(ResizeGripIcon, THEME.Accent, true)
+        IconEngine.SetColor(UI.ResizeGripIcon, THEME.Accent, true)
+    end)
 
-        ResizeSizePill.Text = tostring(math.floor(resizeStartSize.X + 0.5)) .. " × " .. tostring(math.floor(resizeStartSize.Y + 0.5))
-        ResizeSizePill.Visible = true
-        TweenService:Create(ResizeSizePill, TWEEN_FAST, {BackgroundTransparency = 0.08, TextTransparency = 0}):Play()
-        TweenService:Create(ResizePillStroke, TWEEN_FAST, {Transparency = 0.2}):Play()
+    UI.ResizeHandle.MouseLeave:Connect(function()
+        if not isResizing then
+            TweenService:Create(UI.ResizeHandle, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
+            IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, true)
+        end
+    end)
+
+    local function BeginResize(input)
+        if isWindowMaximized or isDragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isResizing = true
+            resizeMoved = false
+            resizeStartMouse = Vector2.new(input.Position.X, input.Position.Y)
+            resizeStartSize = Vector2.new(UI.MainFrame.Size.X.Offset, UI.MainFrame.Size.Y.Offset)
+            resizeStartPos = UI.MainFrame.Position
+
+            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
+            TweenService:Create(UI.ResizeHandle, TWEEN_FAST, {
+                BackgroundColor3 = THEME.CardHover,
+                BackgroundTransparency = 0.15
+            }):Play()
+            IconEngine.SetColor(UI.ResizeGripIcon, THEME.Accent, true)
+
+            UI.ResizeSizePill.Text = tostring(math.floor(resizeStartSize.X + 0.5)) .. " × " .. tostring(math.floor(resizeStartSize.Y + 0.5))
+            UI.ResizeSizePill.Visible = true
+            TweenService:Create(UI.ResizeSizePill, TWEEN_FAST, {BackgroundTransparency = 0.08, TextTransparency = 0}):Play()
+            TweenService:Create(UI.ResizePillStroke, TWEEN_FAST, {Transparency = 0.2}):Play()
+        end
     end
-end
 
-TrackConnection(ResizeHandle.InputBegan:Connect(BeginResize))
+    TrackConnection(UI.ResizeHandle.InputBegan:Connect(BeginResize))
 
-local function BeginDrag(input)
-    if isWindowMaximized or isResizing then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isDragging = true
-        dragStartMouse = Vector2.new(input.Position.X, input.Position.Y)
-        dragStartFramePos = MainFrame.Position
-        TweenService:Create(MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
-    end
-end
-
-TrackConnection(TopBar.InputBegan:Connect(BeginDrag))
-TrackConnection(BrandHeader.InputBegan:Connect(BeginDrag))
-
-TrackConnection(UserInputService.InputChanged:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
+    local function BeginDrag(input)
+        if isWindowMaximized or isResizing then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isDragging = true
+            dragStartMouse = Vector2.new(input.Position.X, input.Position.Y)
+            dragStartFramePos = UI.MainFrame.Position
+            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+        end
     end
 
-    if isResizing then
-        local currentMouse = Vector2.new(input.Position.X, input.Position.Y)
-        local delta = currentMouse - resizeStartMouse
-        if delta.Magnitude >= 3 then
-            resizeMoved = true
+    TrackConnection(UI.TopBar.InputBegan:Connect(BeginDrag))
+    TrackConnection(UI.BrandHeader.InputBegan:Connect(BeginDrag))
+
+    TrackConnection(UserInputService.InputChanged:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
+            return
         end
 
-        local currentScale = math.max(UIScale.Scale, 0.01)
-        local viewport = Camera.ViewportSize
-        local maxW = math.max(math.floor((viewport.X - 24) / currentScale), MIN_WINDOW_WIDTH)
-        local maxH = math.max(math.floor((viewport.Y - 28) / currentScale), MIN_WINDOW_HEIGHT)
+        if isResizing then
+            local currentMouse = Vector2.new(input.Position.X, input.Position.Y)
+            local delta = currentMouse - resizeStartMouse
+            if delta.Magnitude >= 3 then
+                resizeMoved = true
+            end
 
-        local newW = math.clamp(math.floor(resizeStartSize.X + (delta.X / currentScale) + 0.5), MIN_WINDOW_WIDTH, maxW)
-        local newH = math.clamp(math.floor(resizeStartSize.Y + (delta.Y / currentScale) + 0.5), MIN_WINDOW_HEIGHT, maxH)
+            local currentScale = math.max(UI.UIScale.Scale, 0.01)
+            local viewport = GetViewportSize()
+            local maxW = math.max(math.floor((viewport.X - 24) / currentScale), MIN_WINDOW_WIDTH)
+            local maxH = math.max(math.floor((viewport.Y - 28) / currentScale), MIN_WINDOW_HEIGHT)
 
-        local appliedDx = newW - resizeStartSize.X
-        local appliedDy = newH - resizeStartSize.Y
+            local newW = math.clamp(math.floor(resizeStartSize.X + (delta.X / currentScale) + 0.5), MIN_WINDOW_WIDTH, maxW)
+            local newH = math.clamp(math.floor(resizeStartSize.Y + (delta.Y / currentScale) + 0.5), MIN_WINDOW_HEIGHT, maxH)
 
-        savedWindowSize = UDim2.new(0, newW, 0, newH)
-        savedWindowPos = UDim2.new(
-            resizeStartPos.X.Scale,
-            resizeStartPos.X.Offset + (appliedDx * 0.5),
-            resizeStartPos.Y.Scale,
-            resizeStartPos.Y.Offset + (appliedDy * 0.5)
-        )
+            local appliedDx = newW - resizeStartSize.X
+            local appliedDy = newH - resizeStartSize.Y
 
-        if isGuiVisible then
-            MainFrame.Size = savedWindowSize
-            MainFrame.Position = savedWindowPos
-            ResizeSizePill.Text = tostring(newW) .. " × " .. tostring(newH)
-            UpdateResponsiveTopBar()
-        end
-    elseif isDragging then
-        local currentMouse = Vector2.new(input.Position.X, input.Position.Y)
-        local delta = currentMouse - dragStartMouse
-        local currentScale = math.max(UIScale.Scale, 0.01)
-
-        if isGuiVisible then
+            savedWindowSize = UDim2.new(0, newW, 0, newH)
             savedWindowPos = UDim2.new(
-                dragStartFramePos.X.Scale,
-                dragStartFramePos.X.Offset + (delta.X / currentScale),
-                dragStartFramePos.Y.Scale,
-                dragStartFramePos.Y.Offset + (delta.Y / currentScale)
+                resizeStartPos.X.Scale,
+                resizeStartPos.X.Offset + (appliedDx * 0.5),
+                resizeStartPos.Y.Scale,
+                resizeStartPos.Y.Offset + (appliedDy * 0.5)
             )
-            MainFrame.Position = savedWindowPos
-        end
-    end
-end))
 
-TrackConnection(UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
-    end
-
-    if isResizing then
-        isResizing = false
-        TweenService:Create(MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
-        TweenService:Create(ResizeHandle, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
-        IconEngine.SetColor(ResizeGripIcon, THEME.TextMuted, true)
-
-        local fadePill = TweenService:Create(ResizeSizePill, TWEEN_FAST, {BackgroundTransparency = 1, TextTransparency = 1})
-        TweenService:Create(ResizePillStroke, TWEEN_FAST, {Transparency = 1}):Play()
-        fadePill:Play()
-        fadePill.Completed:Connect(function()
-            if not isResizing then
-                ResizeSizePill.Visible = false
+            if isGuiVisible then
+                UI.MainFrame.Size = savedWindowSize
+                UI.MainFrame.Position = savedWindowPos
+                UI.ResizeSizePill.Text = tostring(newW) .. " × " .. tostring(newH)
+                UpdateResponsiveTopBar()
             end
-        end)
+        elseif isDragging then
+            local currentMouse = Vector2.new(input.Position.X, input.Position.Y)
+            local delta = currentMouse - dragStartMouse
+            local currentScale = math.max(UI.UIScale.Scale, 0.01)
 
-        if not resizeMoved then
-            local now = os.clock()
-            if (now - lastResizeClickTime) <= 0.35 then
-                lastResizeClickTime = 0
-                savedWindowSize = DEFAULT_SIZE
-                savedWindowPos = UDim2.new(0.5, 0, 0.5, 0)
-                TweenService:Create(MainFrame, TWEEN_SMOOTH, {
-                    Size = savedWindowSize,
-                    Position = savedWindowPos
-                }):Play()
-                UpdateAutoScaler()
-                ShowNotification("Window size reset to " .. tostring(DEFAULT_WIDTH) .. " × " .. tostring(DEFAULT_HEIGHT) .. ".", "Display")
-            else
-                lastResizeClickTime = now
+            if isGuiVisible then
+                savedWindowPos = UDim2.new(
+                    dragStartFramePos.X.Scale,
+                    dragStartFramePos.X.Offset + (delta.X / currentScale),
+                    dragStartFramePos.Y.Scale,
+                    dragStartFramePos.Y.Offset + (delta.Y / currentScale)
+                )
+                UI.MainFrame.Position = savedWindowPos
             end
         end
-    elseif isDragging then
-        isDragging = false
-        TweenService:Create(MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
-    end
-end))
+    end))
+
+    TrackConnection(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        if isResizing then
+            isResizing = false
+            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+            TweenService:Create(UI.ResizeHandle, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
+            IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, true)
+
+            local fadePill = TweenService:Create(UI.ResizeSizePill, TWEEN_FAST, {BackgroundTransparency = 1, TextTransparency = 1})
+            TweenService:Create(UI.ResizePillStroke, TWEEN_FAST, {Transparency = 1}):Play()
+            fadePill:Play()
+            fadePill.Completed:Connect(function()
+                if not isResizing then
+                    UI.ResizeSizePill.Visible = false
+                end
+            end)
+
+            if not resizeMoved then
+                local now = os.clock()
+                if (now - lastResizeClickTime) <= 0.35 then
+                    lastResizeClickTime = 0
+                    savedWindowSize = DEFAULT_SIZE
+                    savedWindowPos = UDim2.new(0.5, 0, 0.5, 0)
+                    TweenService:Create(UI.MainFrame, TWEEN_SMOOTH, {
+                        Size = savedWindowSize,
+                        Position = savedWindowPos
+                    }):Play()
+                    UpdateAutoScaler()
+                    ShowNotification("Window size reset to " .. tostring(DEFAULT_WIDTH) .. " × " .. tostring(DEFAULT_HEIGHT) .. ".", "Display")
+                else
+                    lastResizeClickTime = now
+                end
+            end
+        elseif isDragging then
+            isDragging = false
+            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+        end
+    end))
+end
 
 -- -------------------------------------------------------------
 -- [ 3D UI-ONLY WINTER ENGINE: 3 SEPARATE LAYERED 3D SYSTEMS ]
@@ -3817,7 +3928,7 @@ Winter3D = (function()
     local function createLayerViewport(name, zIndex)
         local vp = Instance.new("ViewportFrame")
         vp.Name = name
-        vp.Parent = MainFrame
+        vp.Parent = UI.MainFrame
         vp.BackgroundTransparency = 1
         vp.BorderSizePixel = 0
         vp.Position = UDim2.new(0, 0, 0, 0)
@@ -4222,7 +4333,7 @@ Winter3D = (function()
     end
 
     local function updateScene(dt)
-        if not MainFrame.Visible then
+        if not UI.MainFrame.Visible then
             return
         end
         if not (snowBankEnabled or snowfallEnabled or snowmanEnabled) then
@@ -4230,7 +4341,7 @@ Winter3D = (function()
         end
 
         elapsed = elapsed + math.min(dt, 0.05)
-        local absSize = MainFrame.AbsoluteSize
+        local absSize = UI.MainFrame.AbsoluteSize
         local aspect = (absSize.Y > 1) and (absSize.X / absSize.Y) or (DEFAULT_WIDTH / DEFAULT_HEIGHT)
 
         -- 1. Update 3D Bottom Snow Bank (Back Layer Z=3)
@@ -4501,102 +4612,102 @@ local function SyncWindowSurfaces(animated)
     end
 
     -- Unified Window Glass vs Corner-Safe Opaque Layers
-    applyProp(MainFrame, {
+    applyProp(UI.MainFrame, {
         BackgroundColor3 = mainColor,
         BackgroundTransparency = mainAlpha
     })
-    applyProp(MainStroke, {Color = THEME.Border})
-    applyProp(TopSpecular, {
+    applyProp(UI.MainStroke, {Color = THEME.Border})
+    applyProp(UI.TopSpecular, {
         BackgroundColor3 = THEME.Accent,
         BackgroundTransparency = THEME.SpecularAlpha
     })
 
-    UpdateCornerSafeSurface(SidebarBg, THEME.Sidebar, animated, surfaceAlpha)
-    UpdateCornerSafeSurface(TopBarBg, THEME.TopBar, animated, surfaceAlpha)
-    UpdateCornerSafeSurface(ContentBg, THEME.Canvas, animated, surfaceAlpha)
+    UpdateCornerSafeSurface(UI.SidebarBg, THEME.Sidebar, animated, surfaceAlpha)
+    UpdateCornerSafeSurface(UI.TopBarBg, THEME.TopBar, animated, surfaceAlpha)
+    UpdateCornerSafeSurface(UI.ContentBg, THEME.Canvas, animated, surfaceAlpha)
 
     -- Floating Minimized Pill
-    applyProp(FloatingPill, {
+    applyProp(UI.FloatingPill, {
         BackgroundColor3 = THEME.Void,
         BackgroundTransparency = isGlass and 0.22 or 0
     })
-    applyProp(PillStroke, {Color = THEME.BorderBright})
-    applyProp(PillText, {TextColor3 = THEME.TextPrimary})
-    applyProp(PillDot, {BackgroundColor3 = THEME.Success})
+    applyProp(UI.PillStroke, {Color = THEME.BorderBright})
+    applyProp(UI.PillText, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.PillDot, {BackgroundColor3 = THEME.Success})
 
     -- Sidebar & Brand Header
-    applyProp(SidebarDivider, {BackgroundColor3 = THEME.Border})
-    applyProp(LogoBox, {
+    applyProp(UI.SidebarDivider, {BackgroundColor3 = THEME.Border})
+    applyProp(UI.LogoBox, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
     })
-    applyProp(LogoBoxStroke, {Color = THEME.BorderBright})
-    applyProp(BrandTitle, {TextColor3 = THEME.TextPrimary})
-    applyProp(BrandAuthor, {TextColor3 = THEME.TextMuted})
-    applyProp(BrandBottomLine, {BackgroundColor3 = THEME.Border})
-    NavScroll.ScrollBarImageColor3 = THEME.BorderBright
+    applyProp(UI.LogoBoxStroke, {Color = THEME.BorderBright})
+    applyProp(UI.BrandTitle, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.BrandAuthor, {TextColor3 = THEME.TextMuted})
+    applyProp(UI.BrandBottomLine, {BackgroundColor3 = THEME.Border})
+    UI.NavScroll.ScrollBarImageColor3 = THEME.BorderBright
 
     for _, lbl in ipairs(navSectionLabels) do
         applyProp(lbl, {TextColor3 = THEME.TextMuted})
     end
 
     -- Profile Card
-    applyProp(ProfileCard, {
+    applyProp(UI.ProfileCard, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
     })
-    applyProp(ProfileStroke, {Color = THEME.Border})
-    applyProp(AvatarFrame, {BackgroundColor3 = THEME.Elevated})
-    applyProp(OnlineDot, {BackgroundColor3 = THEME.Success})
-    applyProp(OnlineDotStroke, {Color = THEME.Card})
-    applyProp(PlayerNameLabel, {TextColor3 = THEME.TextPrimary})
-    applyProp(KeybindHintLabel, {TextColor3 = THEME.TextMuted})
+    applyProp(UI.ProfileStroke, {Color = THEME.Border})
+    applyProp(UI.AvatarFrame, {BackgroundColor3 = THEME.Elevated})
+    applyProp(UI.OnlineDot, {BackgroundColor3 = THEME.Success})
+    applyProp(UI.OnlineDotStroke, {Color = THEME.Card})
+    applyProp(UI.PlayerNameLabel, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.KeybindHintLabel, {TextColor3 = THEME.TextMuted})
 
     -- Top Bar & Controls
-    applyProp(TopBarDivider, {BackgroundColor3 = THEME.Border})
-    applyProp(ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
-    applyProp(SearchBoxFrame, {
+    applyProp(UI.TopBarDivider, {BackgroundColor3 = THEME.Border})
+    applyProp(UI.ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.SearchBoxFrame, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
     })
-    applyProp(SearchStroke, {Color = THEME.Border})
-    IconEngine.SetColor(SearchIcon, THEME.TextMuted, animated)
-    SearchInput.PlaceholderColor3 = THEME.TextMuted
-    applyProp(SearchInput, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.SearchStroke, {Color = THEME.Border})
+    IconEngine.SetColor(UI.SearchIcon, THEME.TextMuted, animated)
+    UI.SearchInput.PlaceholderColor3 = THEME.TextMuted
+    applyProp(UI.SearchInput, {TextColor3 = THEME.TextPrimary})
 
-    IconEngine.SetColor(MinimizeIcon, THEME.TextSecondary, animated)
-    IconEngine.SetColor(MaximizeIcon, THEME.TextSecondary, animated)
-    IconEngine.SetColor(CloseIcon, THEME.TextSecondary, animated)
-    MinimizeStroke.Color = THEME.BorderBright
-    MaximizeStroke.Color = THEME.BorderBright
-    CloseStroke.Color = THEME.Danger
+    IconEngine.SetColor(UI.MinimizeIcon, THEME.TextSecondary, animated)
+    IconEngine.SetColor(UI.MaximizeIcon, THEME.TextSecondary, animated)
+    IconEngine.SetColor(UI.CloseIcon, THEME.TextSecondary, animated)
+    UI.MinimizeStroke.Color = THEME.BorderBright
+    UI.MaximizeStroke.Color = THEME.BorderBright
+    UI.CloseStroke.Color = THEME.Danger
 
     -- Content Canvas
-    applyProp(PageTitleLabel, {TextColor3 = THEME.TextPrimary})
-    applyProp(PageSubLabel, {TextColor3 = THEME.TextSecondary})
-    PageScroll.ScrollBarImageColor3 = THEME.BorderBright
+    applyProp(UI.PageTitleLabel, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.PageSubLabel, {TextColor3 = THEME.TextSecondary})
+    UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
 
     -- Supported Games Panel
-    applyProp(GamesTitle, {TextColor3 = THEME.TextPrimary})
-    applyProp(GamesSub, {TextColor3 = THEME.TextSecondary})
-    applyProp(RefreshBtn, {
+    applyProp(UI.GamesTitle, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.GamesSub, {TextColor3 = THEME.TextSecondary})
+    applyProp(UI.RefreshBtn, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
     })
-    applyProp(RefreshStroke, {Color = THEME.Border})
-    IconEngine.SetColor(RefreshIcon, THEME.TextSecondary, animated)
-    GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
-    GamesStatusLabel.TextColor3 = THEME.TextSecondary
+    applyProp(UI.RefreshStroke, {Color = THEME.Border})
+    IconEngine.SetColor(UI.RefreshIcon, THEME.TextSecondary, animated)
+    UI.GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
+    UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
 
     -- Resize Handle & Size Pill
-    ResizeHandle.BackgroundColor3 = THEME.CardHover
-    IconEngine.SetColor(ResizeGripIcon, THEME.TextMuted, animated)
-    ResizeSizePill.BackgroundColor3 = THEME.Void
-    ResizeSizePill.TextColor3 = THEME.TextPrimary
-    ResizePillStroke.Color = THEME.BorderBright
+    UI.ResizeHandle.BackgroundColor3 = THEME.CardHover
+    IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, animated)
+    UI.ResizeSizePill.BackgroundColor3 = THEME.Void
+    UI.ResizeSizePill.TextColor3 = THEME.TextPrimary
+    UI.ResizePillStroke.Color = THEME.BorderBright
 
     -- Update Active Row Cards & Game Cards without re-creating them unnecessarily
-    for _, child in ipairs(PageScroll:GetChildren()) do
+    for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if (child:IsA("TextButton") or child:IsA("Frame")) and child.Name:sub(1, 4) == "Row_" then
             applyProp(child, {
                 BackgroundColor3 = THEME.Card,
@@ -4604,7 +4715,7 @@ local function SyncWindowSurfaces(animated)
             })
         end
     end
-    for _, child in ipairs(GamesScroll:GetChildren()) do
+    for _, child in ipairs(UI.GamesScroll:GetChildren()) do
         if child:IsA("Frame") and child.Name:find("GameCard_") then
             applyProp(child, {
                 BackgroundColor3 = THEME.Card,
@@ -4641,9 +4752,9 @@ ApplyTheme = function(themeName, notifyUser)
         Winter3D.UpdateTheme(themeName)
     end
 
-    RenderCurrentPage(SearchInput.Text)
+    RenderCurrentPage(UI.SearchInput.Text)
     if apiLoaded then
-        RenderGameCards(SearchInput.Text)
+        RenderGameCards(UI.SearchInput.Text)
     end
 
     if notifyUser then
@@ -4676,9 +4787,9 @@ end
 
 function YanzHubLibrary:GetSettingsStatus()
     return {
-        File = SETTINGS_FILE,
-        CanRead = type(readfile) == "function",
-        CanWrite = type(writefile) == "function",
+        File = Assets.SETTINGS_FILE,
+        CanRead = type(Assets.readfile) == "function",
+        CanWrite = type(Assets.writefile) == "function",
         SessionCacheAvailable = type(executionEnv) == "table",
     }
 end
@@ -4687,7 +4798,7 @@ local apiWindow = nil
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
-        RenderCurrentPage(SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text)
     end
 end
 
@@ -4742,36 +4853,36 @@ function YanzHubLibrary:CreateWindow(options)
         ClearPageRows()
         activePage = nil
         currentSidebarTarget = nil
-        PageTitleLabel.Text = "Welcome"
-        PageSubLabel.Text = options.Subtitle or "Create your own interface."
-        ActiveTabHeaderLabel.Text = options.Name or "My Hub"
+        UI.PageTitleLabel.Text = "Welcome"
+        UI.PageSubLabel.Text = options.Subtitle or "Create your own interface."
+        UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
     elseif navGamesItem and navGamesItem.Button then
         navGamesItem.Button.Visible = options.ShowSupportedGames ~= false
     end
 
     if type(options.Name) == "string" and options.Name ~= "" then
-        BrandTitle.Text = options.Name
-        PillText.Text = options.Name
+        UI.BrandTitle.Text = options.Name
+        UI.PillText.Text = options.Name
     end
 
     if type(options.Logo) == "string" and options.Logo ~= "" then
-        SetAllHubLogos(options.Logo)
+        Assets.SetAllHubLogos(options.Logo)
     end
 
     if type(options.Author) == "string" then
-        BrandAuthor.Text = options.Author
+        UI.BrandAuthor.Text = options.Author
     elseif type(options.Subtitle) == "string" then
-        BrandAuthor.Text = options.Subtitle
+        UI.BrandAuthor.Text = options.Subtitle
     end
 
     if typeof(options.Size) == "UDim2" then
         savedWindowSize = options.Size
-        MainFrame.Size = options.Size
+        UI.MainFrame.Size = options.Size
     end
 
     if typeof(options.Keybind) == "EnumItem" and options.Keybind.EnumType == Enum.KeyCode then
         windowToggleKey = options.Keybind
-        KeybindHintLabel.Text = options.Keybind.Name
+        UI.KeybindHintLabel.Text = options.Keybind.Name
     end
 
     if type(options.Theme) == "string" and THEMES[options.Theme] then
@@ -4779,7 +4890,7 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     if options.HidePlayerProfile == true then
-        ProfileCard.Visible = false
+        UI.ProfileCard.Visible = false
     end
 
     local window = {
@@ -4789,20 +4900,20 @@ function YanzHubLibrary:CreateWindow(options)
     function window:SetTitle(title)
         assert(type(title) == "string" and title ~= "", "SetTitle expects a non-empty string")
         self.Name = title
-        BrandTitle.Text = title
-        PillText.Text = title
-        ActiveTabHeaderLabel.Text = activePage and activePage or title
+        UI.BrandTitle.Text = title
+        UI.PillText.Text = title
+        UI.ActiveTabHeaderLabel.Text = activePage and activePage or title
     end
 
     function window:SetLogo(assetOrUrl)
         assert(type(assetOrUrl) == "string" and assetOrUrl ~= "", "SetLogo expects a non-empty asset ID or URL")
-        SetAllHubLogos(assetOrUrl)
+        Assets.SetAllHubLogos(assetOrUrl)
     end
 
     function window:SetSubtitle(subtitle)
         assert(type(subtitle) == "string", "SetSubtitle expects a string")
-        BrandAuthor.Text = subtitle
-        PageSubLabel.Text = subtitle
+        UI.BrandAuthor.Text = subtitle
+        UI.PageSubLabel.Text = subtitle
     end
 
     function window:SetTheme(themeName)
