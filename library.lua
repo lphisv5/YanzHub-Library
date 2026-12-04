@@ -63,6 +63,8 @@ local makefolder = makefolder or make_folder
 local isfolder = isfolder or is_folder
 local isfile = isfile or is_file
 local writefile = writefile or write_file
+local readfile = readfile or read_file
+local SETTINGS_FILE = "YanzHub_Settings.json"
 
 if makefolder and isfolder then
     pcall(function()
@@ -256,9 +258,23 @@ local THEMES = {
 local currentThemeName = "Black"
 local transparentBgEnabled = false
 local THEME = {}
-for k, v in pairs(THEMES.Black) do
-    THEME[k] = v
+for k, v in pairs(THEMES.Black) do THEME[k] = v end
+
+-- [ AUTO SAVE / RESTORE ]
+local loadedSettings = {}
+if type(readfile) == "function" and type(isfile) == "function" then
+    pcall(function()
+        if isfile(SETTINGS_FILE) then
+            local decoded = HttpService:JSONDecode(readfile(SETTINGS_FILE))
+            if type(decoded) == "table" then loadedSettings = decoded end
+        end
+    end)
 end
+if type(loadedSettings.Theme) == "string" and THEMES[loadedSettings.Theme] then
+    currentThemeName = loadedSettings.Theme
+    for k, v in pairs(THEMES[currentThemeName]) do THEME[k] = v end
+end
+transparentBgEnabled = loadedSettings.TransparentBackground == true
 
 local function GetCardTransparency(isHovered)
     if not transparentBgEnabled then
@@ -892,6 +908,7 @@ end
 
 local function SetNotificationsDisabled(disabled)
     notificationsDisabled = (disabled == true)
+    if SaveSettings then SaveSettings() end
     if notificationsDisabled then
         ToastContainer.Visible = false
         ClearAllToasts()
@@ -1448,12 +1465,16 @@ end)
 
 local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
+if type(loadedSettings.ToggleKey) == "string" and Enum.KeyCode[loadedSettings.ToggleKey] then
+    windowToggleKey = Enum.KeyCode[loadedSettings.ToggleKey]
+end
 local isCapturingWindowToggleKey = false
 local keybindValueLabel = nil
 local KeybindHintLabel = nil
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
+    if SaveSettings then SaveSettings() end
     if isGuiVisible then
         FloatingPill.Visible = false
         MainFrame.Visible = true
@@ -1486,6 +1507,7 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
                 keybindValueLabel.Text = windowToggleKey.Name
             end
             isCapturingWindowToggleKey = false
+            if SaveSettings then SaveSettings() end
             ShowNotification("GUI toggle key changed to " .. windowToggleKey.Name .. ".", "Settings", THEME.Success)
         end
         return
@@ -2068,8 +2090,35 @@ PagePadding.PaddingRight = UDim.new(0, 10)
 local activePage = "Races"
 local currentSidebarTarget = "Races"
 local isGamesPanelOpen = false
-local toggleStates = {}
+local toggleStates = type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}
+local dropdownStates = type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}
 local ToggleGamesPanel
+local SaveSettings
+
+SaveSettings = function()
+    if type(writefile) ~= "function" then return false end
+    local dropdownSnapshot = {}
+    for tabName, tabConfig in pairs(RegisteredTabs) do
+        for _, item in ipairs(tabConfig.Items or {}) do
+            if type(item.dropdown) == "table" then
+                dropdownSnapshot[tabName .. ":" .. tostring(item.title)] = item.selectedValue
+            end
+        end
+    end
+    local data = {
+        Version = 1,
+        Theme = currentThemeName,
+        TransparentBackground = transparentBgEnabled == true,
+        NotificationsDisabled = notificationsDisabled == true,
+        ToggleKey = windowToggleKey.Name,
+        Toggles = toggleStates,
+        Dropdowns = dropdownSnapshot,
+        ActiveTab = activePage,
+    }
+    return pcall(function()
+        writefile(SETTINGS_FILE, HttpService:JSONEncode(data))
+    end)
+end
 local ShowPage
 local ApplyTheme
 local SetTransparentBackground
@@ -2377,6 +2426,7 @@ local function CreateFeatureRow(definition, order)
                 definition.selectedValue = selectedValue
                 definition.selectedLabel = selectedLabel
                 valueLabel.Text = selectedLabel
+                if SaveSettings then SaveSettings() end
                 isOpen = false
                 optionList.Visible = false
                 row.Size = UDim2.new(1, 0, 0, rowHeight)
@@ -2573,6 +2623,7 @@ local function CreateFeatureRow(definition, order)
 
         local function applyState(enabled, animated)
             toggleStates[stateKey] = enabled
+            if SaveSettings then SaveSettings() end
             local info = animated and TWEEN_TOGGLE or TweenInfo.new(0)
             TweenService:Create(track, info, {
                 BackgroundColor3 = enabled and THEME.Accent or THEME.Elevated
@@ -4126,6 +4177,7 @@ end
 
 SetTransparentBackground = function(enabled)
     transparentBgEnabled = (enabled == true)
+    if SaveSettings then SaveSettings() end
     SyncWindowSurfaces(true)
     ShowNotification(
         transparentBgEnabled and "Transparent glass background enabled." or "Solid background restored.",
@@ -4139,6 +4191,7 @@ ApplyTheme = function(themeName, notifyUser)
     if not palette then return end
 
     currentThemeName = themeName
+    if SaveSettings then SaveSettings() end
     for k, v in pairs(palette) do
         THEME[k] = v
     end
@@ -4268,7 +4321,7 @@ function YanzHubLibrary:CreateWindow(options)
         KeybindHintLabel.Text = options.Keybind.Name
     end
 
-    if type(options.Theme) == "string" and THEMES[options.Theme] then
+    if type(options.Theme) == "string" and THEMES[options.Theme] and loadedSettings.Theme == nil then
         ApplyTheme(options.Theme, false)
     end
 
@@ -4390,7 +4443,8 @@ function YanzHubLibrary:CreateWindow(options)
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
             local options = {}
-            local selectedValue = controlOptions.Default
+            local selectedValue = dropdownStates[tabName .. ":" .. title]
+            if selectedValue == nil then selectedValue = controlOptions.Default end
             local selectedLabel = nil
 
             for index, option in ipairs(sourceOptions) do
@@ -4441,6 +4495,7 @@ function YanzHubLibrary:CreateWindow(options)
                     if option.value == value then
                         item.selectedValue = option.value
                         item.selectedLabel = option.label
+                        if SaveSettings then SaveSettings() end
                         refreshApiTab(tabName)
                         if not silent and callback then
                             task.spawn(callback, option.value)
@@ -4500,7 +4555,9 @@ function YanzHubLibrary:CreateWindow(options)
             assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
 
             local stateKey = tabName .. ":" .. title
-            toggleStates[stateKey] = controlOptions.Default == true
+            if toggleStates[stateKey] == nil then
+                toggleStates[stateKey] = controlOptions.Default == true
+            end
 
             local item = {
                 title = title,
@@ -4527,6 +4584,7 @@ function YanzHubLibrary:CreateWindow(options)
             function control:SetValue(enabled, silent)
                 enabled = enabled == true
                 toggleStates[stateKey] = enabled
+                if SaveSettings then SaveSettings() end
                 refreshApiTab(tabName)
 
                 if not silent and callback then
@@ -4547,6 +4605,7 @@ function YanzHubLibrary:CreateWindow(options)
 
         self.Tabs = self.Tabs or {}
         self.Tabs[tabName] = tab
+        if SaveSettings then SaveSettings() end
         return tab
     end
 
