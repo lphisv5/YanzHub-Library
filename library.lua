@@ -66,6 +66,7 @@ local writefile = writefile or write_file
 local readfile = readfile or read_file
 local SETTINGS_FILE = "YanzHub_Settings.json"
 local SaveSettings
+local RegisteredTabs
 
 if makefolder and isfolder then
     pcall(function()
@@ -2176,7 +2177,7 @@ local tabContext = {
 }
 
 -- Build all tab configs from modular TabModules
-local RegisteredTabs = {}
+RegisteredTabs = {}
 CreateNavSectionTitle("Modules", 1)
 CreateNavSectionTitle("System", 10)
 
