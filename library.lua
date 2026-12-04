@@ -4382,12 +4382,11 @@ ApplyTheme = function(themeName, notifyUser)
 end
 
 -- -------------------------------------------------------------
--- [ INITIALIZE DEFAULT VIEW & PREFETCH API ]
+-- [ INITIALIZE DEFAULT VIEW — SUPPORTED GAMES LOADS ON DEMAND ]
 -- -------------------------------------------------------------
 ShowPage("Races")
-task.defer(function()
-    LoadGamesFromAPI(false)
-end)
+-- Supported Games API is intentionally not prefetched here.
+-- It loads only when the user opens Supported Games or presses Refresh.
 ShowNotification("YanzHub loaded. Press RightShift to toggle.", "YanzHub", THEME.Accent)
 
 
