@@ -1211,7 +1211,7 @@ function TabModules.Settings(ctx)
         Icon = "settings",
         Group = "System",
         Order = 12,
-        Subtitle = "Customize theme, transparency, notifications, and 3D winter layers.",
+        Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
                 title = "Theme",
@@ -1479,7 +1479,9 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
     if isCapturingWindowToggleKey then
         if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
             windowToggleKey = input.KeyCode
-            KeybindHintLabel.Text = windowToggleKey.Name
+            if KeybindHintLabel then
+                KeybindHintLabel.Text = windowToggleKey.Name
+            end
             if keybindValueLabel and keybindValueLabel.Parent then
                 keybindValueLabel.Text = windowToggleKey.Name
             end
