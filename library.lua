@@ -1211,7 +1211,7 @@ function TabModules.Settings(ctx)
         Icon = "settings",
         Group = "System",
         Order = 12,
-        Subtitle = "Customize theme, transparency, notifications, and 3D winter layers.",
+        Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
                 title = "Theme",
@@ -1250,6 +1250,11 @@ function TabModules.Settings(ctx)
                 onToggle = function(enabled)
                     ctx.SetNotificationsDisabled(enabled)
                 end,
+            },
+            {
+                title = "Toggle Key",
+                description = "Click to change the keyboard shortcut used to show or hide this GUI",
+                keybind = true,
             },
             {
                 section = "3D Snow & Snowman",
@@ -1443,6 +1448,9 @@ end)
 
 local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
+local isCapturingWindowToggleKey = false
+local keybindValueLabel = nil
+local KeybindHintLabel = nil
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
@@ -1468,6 +1476,21 @@ FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
 
 -- Keybind Toggle (RightShift)
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if isCapturingWindowToggleKey then
+        if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
+            windowToggleKey = input.KeyCode
+            if KeybindHintLabel then
+                KeybindHintLabel.Text = windowToggleKey.Name
+            end
+            if keybindValueLabel and keybindValueLabel.Parent then
+                keybindValueLabel.Text = windowToggleKey.Name
+            end
+            isCapturingWindowToggleKey = false
+            ShowNotification("GUI toggle key changed to " .. windowToggleKey.Name .. ".", "Settings", THEME.Success)
+        end
+        return
+    end
+
     if gameProcessed then return end
     if input.KeyCode == windowToggleKey then
         ToggleGuiState()
@@ -1763,7 +1786,7 @@ PlayerNameLabel.TextXAlignment = Enum.TextXAlignment.Left
 PlayerNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 PlayerNameLabel.ZIndex = 7
 
-local KeybindHintLabel = Instance.new("TextLabel")
+KeybindHintLabel = Instance.new("TextLabel")
 KeybindHintLabel.Parent = ProfileCard
 KeybindHintLabel.BackgroundTransparency = 1
 KeybindHintLabel.Position = UDim2.new(0, 46, 0, 25)
@@ -2162,6 +2185,7 @@ end
 local function CreateFeatureRow(definition, order)
     local isCompact = definition.compact == true
     local isSegmented = type(definition.segmented) == "table"
+    local isKeybind = definition.keybind == true
     local rowHeight = isCompact and 46 or 66
 
     local row = Instance.new(isSegmented and "Frame" or "TextButton")
@@ -2188,7 +2212,7 @@ local function CreateFeatureRow(definition, order)
     rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     rowStroke.Parent = row
 
-    local rightReserve = isSegmented and 194 or 108
+    local rightReserve = (isSegmented or isKeybind) and 194 or 108
 
     local title = Instance.new("TextLabel")
     title.Parent = row
@@ -2447,11 +2471,14 @@ local function CreateFeatureRow(definition, order)
         actionText.Position = UDim2.new(0, 10, 0, 0)
         actionText.Size = UDim2.new(1, -24, 1, 0)
         actionText.Font = Enum.Font.GothamBold
-        actionText.Text = definition.buttonLabel or "Run"
+        actionText.Text = isKeybind and windowToggleKey.Name or definition.buttonLabel or "Run"
         actionText.TextColor3 = THEME.TextPrimary
         actionText.TextSize = 11
         actionText.TextXAlignment = Enum.TextXAlignment.Left
         actionText.ZIndex = 7
+        if isKeybind then
+            keybindValueLabel = actionText
+        end
 
         local chev = IconEngine.Create("chevron", actionPill, 11, THEME.TextSecondary, 7)
         chev.AnchorPoint = Vector2.new(1, 0.5)
@@ -2470,7 +2497,11 @@ local function CreateFeatureRow(definition, order)
         end)
 
         row.MouseButton1Click:Connect(function()
-            if type(definition.onClick) == "function" then
+            if isKeybind then
+                isCapturingWindowToggleKey = true
+                actionText.Text = "Press key..."
+                ShowNotification("Press any keyboard key to set the GUI toggle shortcut.", "Settings", THEME.Accent)
+            elseif type(definition.onClick) == "function" then
                 task.spawn(definition.onClick)
             end
         end)
@@ -4009,18 +4040,29 @@ function YanzHubLibrary:CreateWindow(options)
     local clearDefaultTabs = options.ClearDefaultTabs ~= false
 
     if clearDefaultTabs then
-        for _, navItem in ipairs(navItems) do
-            pcall(function()
-                navItem.Button:Destroy()
-            end)
-        end
-
+        -- Keep the built-in Settings page so users can configure the library
+        -- from the GUI instead of passing theme/keybind options in code.
+        local retainedSettingsNavItem = nil
         for index = #navItems, 1, -1 do
+            local navItem = navItems[index]
+            if navItem.Name == "Settings" and RegisteredTabs.Settings then
+                retainedSettingsNavItem = navItem
+            elseif navItem.Button then
+                pcall(function()
+                    navItem.Button:Destroy()
+                end)
+            end
             navItems[index] = nil
         end
 
+        if retainedSettingsNavItem then
+            table.insert(navItems, retainedSettingsNavItem)
+        end
+
         for tabName in pairs(RegisteredTabs) do
-            RegisteredTabs[tabName] = nil
+            if tabName ~= "Settings" then
+                RegisteredTabs[tabName] = nil
+            end
         end
 
         for stateKey in pairs(toggleStates) do
@@ -4029,6 +4071,8 @@ function YanzHubLibrary:CreateWindow(options)
 
         for _, sectionLabel in ipairs(navSectionLabels) do
             if sectionLabel.Name == "NavGroup_System" then
+                sectionLabel.Visible = true
+            elseif sectionLabel.Name == "NavGroup_Modules" then
                 sectionLabel.Visible = false
             end
         end
