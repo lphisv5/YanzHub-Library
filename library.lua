@@ -264,13 +264,18 @@ for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
 -- [ AUTO SAVE / RESTORE ]
 local loadedSettings = {}
-if type(readfile) == "function" and type(isfile) == "function" then
-    pcall(function()
-        if isfile(SETTINGS_FILE) then
-            local decoded = HttpService:JSONDecode(readfile(SETTINGS_FILE))
-            if type(decoded) == "table" then loadedSettings = decoded end
+if type(readfile) == "function" then
+    local ok, raw = pcall(readfile, SETTINGS_FILE)
+    if ok and type(raw) == "string" and raw ~= "" then
+        local decodedOk, decoded = pcall(function()
+            return HttpService:JSONDecode(raw)
+        end)
+        if decodedOk and type(decoded) == "table" then
+            loadedSettings = decoded
+        else
+            warn("[YanzHub] Settings file is invalid JSON; defaults will be used.")
         end
-    end)
+    end
 end
 if type(loadedSettings.Theme) == "string" and THEMES[loadedSettings.Theme] then
     currentThemeName = loadedSettings.Theme
@@ -2096,16 +2101,25 @@ local toggleStates = type(loadedSettings.Toggles) == "table" and loadedSettings.
 local dropdownStates = type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}
 local ToggleGamesPanel
 
+local saveWarningShown = false
 SaveSettings = function()
-    if type(writefile) ~= "function" then return false end
+    if type(writefile) ~= "function" then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Auto-save unavailable: Executor does not expose writefile().")
+        end
+        return false
+    end
+
     local dropdownSnapshot = {}
-    for tabName, tabConfig in pairs(RegisteredTabs) do
+    for tabName, tabConfig in pairs(RegisteredTabs or {}) do
         for _, item in ipairs(tabConfig.Items or {}) do
             if type(item.dropdown) == "table" then
                 dropdownSnapshot[tabName .. ":" .. tostring(item.title)] = item.selectedValue
             end
         end
     end
+
     local data = {
         Version = 1,
         Theme = currentThemeName,
@@ -2116,9 +2130,15 @@ SaveSettings = function()
         Dropdowns = dropdownSnapshot,
         ActiveTab = activePage,
     }
-    return pcall(function()
+
+    local ok, err = pcall(function()
         writefile(SETTINGS_FILE, HttpService:JSONEncode(data))
     end)
+    if not ok then
+        warn("[YanzHub] Failed to save settings: " .. tostring(err))
+        return false
+    end
+    return true
 end
 local ShowPage
 local ApplyTheme
@@ -2429,9 +2449,20 @@ local function CreateFeatureRow(definition, order)
                 valueLabel.Text = selectedLabel
                 if SaveSettings then SaveSettings() end
                 isOpen = false
-                optionList.Visible = false
-                row.Size = UDim2.new(1, 0, 0, rowHeight)
-                selectorStroke.Color = THEME.Border
+                local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, -24, 0, 0)
+                })
+                TweenService:Create(row, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, 0, 0, rowHeight)
+                }):Play()
+                closeList:Play()
+                closeList.Completed:Connect(function()
+                    if not isOpen and optionList.Parent then
+                        optionList.Visible = false
+                    end
+                end)
+                TweenService:Create(selectorStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+                TweenService:Create(arrow, TWEEN_SMOOTH, {Rotation = 0}):Play()
                 if type(definition.onSelect) == "function" then
                     task.spawn(definition.onSelect, selectedValue, index)
                 end
@@ -2450,10 +2481,37 @@ local function CreateFeatureRow(definition, order)
             isOpen = not isOpen
             local visibleCount = math.min(#options, 5)
             local listHeight = visibleCount * 29 + 7
-            optionList.Visible = isOpen
-            optionList.Size = UDim2.new(1, -24, 0, isOpen and listHeight or 0)
-            row.Size = UDim2.new(1, 0, 0, isOpen and (rowHeight + listHeight + 8) or rowHeight)
-            selectorStroke.Color = isOpen and THEME.Accent or THEME.Border
+
+            if isOpen then
+                optionList.Visible = true
+                optionList.Size = UDim2.new(1, -24, 0, 0)
+                TweenService:Create(optionList, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, -24, 0, listHeight)
+                }):Play()
+                TweenService:Create(row, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, 0, 0, rowHeight + listHeight + 8)
+                }):Play()
+            else
+                local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, -24, 0, 0)
+                })
+                TweenService:Create(row, TWEEN_SMOOTH, {
+                    Size = UDim2.new(1, 0, 0, rowHeight)
+                }):Play()
+                closeList:Play()
+                closeList.Completed:Connect(function()
+                    if not isOpen and optionList.Parent then
+                        optionList.Visible = false
+                    end
+                end)
+            end
+
+            TweenService:Create(selectorStroke, TWEEN_FAST, {
+                Color = isOpen and THEME.Accent or THEME.Border
+            }):Play()
+            TweenService:Create(arrow, TWEEN_SMOOTH, {
+                Rotation = isOpen and 180 or 0
+            }):Play()
             IconEngine.SetColor(arrow, isOpen and THEME.Accent or THEME.TextSecondary, true)
         end)
 
@@ -2799,6 +2857,13 @@ ShowPage = function(pageName)
 
     SetSidebarSelection(pageName)
     RenderCurrentPage(SearchInput.Text)
+
+    -- Subtle upward page entrance, constrained to the visible content viewport.
+    local targetPosition = UDim2.new(0, 22, 0, 72)
+    PageScroll.Position = UDim2.new(0, 22, 0, 82)
+    TweenService:Create(PageScroll, TWEEN_SMOOTH, {
+        Position = targetPosition
+    }):Play()
 end
 
 for _, item in ipairs(navItems) do
@@ -4274,10 +4339,6 @@ function YanzHubLibrary:CreateWindow(options)
             if tabName ~= "Settings" then
                 RegisteredTabs[tabName] = nil
             end
-        end
-
-        for stateKey in pairs(toggleStates) do
-            toggleStates[stateKey] = nil
         end
 
         for _, sectionLabel in ipairs(navSectionLabels) do
