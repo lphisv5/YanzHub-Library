@@ -2185,10 +2185,11 @@ end
 local function CreateFeatureRow(definition, order)
     local isCompact = definition.compact == true
     local isSegmented = type(definition.segmented) == "table"
+    local isDropdown = type(definition.dropdown) == "table"
     local isKeybind = definition.keybind == true
     local rowHeight = isCompact and 46 or 66
 
-    local row = Instance.new(isSegmented and "Frame" or "TextButton")
+    local row = Instance.new((isSegmented or isDropdown) and "Frame" or "TextButton")
     row.Name = "Row_" .. definition.title
     row.LayoutOrder = order
     row.Parent = PageScroll
@@ -2258,7 +2259,154 @@ local function CreateFeatureRow(definition, order)
         TweenService:Create(rowStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
     end)
 
-    if isSegmented then
+    if isDropdown then
+        local options = definition.dropdown
+        local selectedValue = definition.selectedValue
+        local selectedLabel = definition.selectedLabel or tostring(selectedValue or "Select...")
+        local isOpen = false
+
+        local selector = Instance.new("TextButton")
+        selector.Name = "DropdownSelector"
+        selector.Parent = row
+        selector.AnchorPoint = Vector2.new(1, 0.5)
+        selector.Position = UDim2.new(1, -14, 0, 33)
+        selector.Size = UDim2.new(0, 164, 0, 32)
+        selector.BackgroundColor3 = THEME.Elevated
+        selector.BorderSizePixel = 0
+        selector.Text = ""
+        selector.AutoButtonColor = false
+        selector.ZIndex = 7
+
+        local selectorCorner = Instance.new("UICorner")
+        selectorCorner.CornerRadius = UDim.new(0, 7)
+        selectorCorner.Parent = selector
+
+        local selectorStroke = Instance.new("UIStroke")
+        selectorStroke.Color = THEME.Border
+        selectorStroke.Thickness = 1
+        selectorStroke.Parent = selector
+
+        local valueLabel = Instance.new("TextLabel")
+        valueLabel.Parent = selector
+        valueLabel.BackgroundTransparency = 1
+        valueLabel.Position = UDim2.new(0, 10, 0, 0)
+        valueLabel.Size = UDim2.new(1, -32, 1, 0)
+        valueLabel.Font = Enum.Font.GothamMedium
+        valueLabel.Text = selectedLabel
+        valueLabel.TextColor3 = THEME.TextPrimary
+        valueLabel.TextSize = 11
+        valueLabel.TextXAlignment = Enum.TextXAlignment.Left
+        valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        valueLabel.ZIndex = 8
+
+        local arrow = IconEngine.Create("chevron", selector, 11, THEME.TextSecondary, 8)
+        arrow.AnchorPoint = Vector2.new(1, 0.5)
+        arrow.Position = UDim2.new(1, -9, 0.5, 0)
+
+        local optionList = Instance.new("ScrollingFrame")
+        optionList.Name = "DropdownOptions"
+        optionList.Parent = row
+        optionList.Position = UDim2.new(0, 12, 0, 66)
+        optionList.Size = UDim2.new(1, -24, 0, 0)
+        optionList.BackgroundColor3 = THEME.Elevated
+        optionList.BorderSizePixel = 0
+        optionList.ScrollBarThickness = 3
+        optionList.ScrollBarImageColor3 = THEME.BorderBright
+        optionList.CanvasSize = UDim2.new(0, 0, 0, #options * 30)
+        optionList.AutomaticCanvasSize = Enum.AutomaticSize.None
+        optionList.Visible = false
+        optionList.ZIndex = 20
+
+        local listCorner = Instance.new("UICorner")
+        listCorner.CornerRadius = UDim.new(0, 7)
+        listCorner.Parent = optionList
+
+        local listStroke = Instance.new("UIStroke")
+        listStroke.Color = THEME.Border
+        listStroke.Thickness = 1
+        listStroke.Parent = optionList
+
+        local listLayout = Instance.new("UIListLayout")
+        listLayout.Padding = UDim.new(0, 1)
+        listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        listLayout.Parent = optionList
+
+        local listPadding = Instance.new("UIPadding")
+        listPadding.PaddingTop = UDim.new(0, 3)
+        listPadding.PaddingBottom = UDim.new(0, 3)
+        listPadding.PaddingLeft = UDim.new(0, 3)
+        listPadding.PaddingRight = UDim.new(0, 3)
+        listPadding.Parent = optionList
+
+        for index, option in ipairs(options) do
+            local optionButton = Instance.new("TextButton")
+            optionButton.Name = "DropdownOption_" .. tostring(index)
+            optionButton.LayoutOrder = index
+            optionButton.Parent = optionList
+            optionButton.Size = UDim2.new(1, -6, 0, 28)
+            optionButton.BackgroundColor3 = THEME.Card
+            optionButton.BackgroundTransparency = 1
+            optionButton.BorderSizePixel = 0
+            optionButton.Text = ""
+            optionButton.AutoButtonColor = false
+            optionButton.ZIndex = 21
+
+            local optionText = Instance.new("TextLabel")
+            optionText.Parent = optionButton
+            optionText.BackgroundTransparency = 1
+            optionText.Position = UDim2.new(0, 9, 0, 0)
+            optionText.Size = UDim2.new(1, -18, 1, 0)
+            optionText.Font = Enum.Font.Gotham
+            optionText.Text = option.label
+            optionText.TextColor3 = option.value == selectedValue and THEME.Accent or THEME.TextSecondary
+            optionText.TextSize = 11
+            optionText.TextXAlignment = Enum.TextXAlignment.Left
+            optionText.ZIndex = 22
+
+            optionButton.MouseEnter:Connect(function()
+                optionButton.BackgroundTransparency = 0
+                optionText.TextColor3 = THEME.TextPrimary
+            end)
+            optionButton.MouseLeave:Connect(function()
+                optionButton.BackgroundTransparency = 1
+                optionText.TextColor3 = option.value == selectedValue and THEME.Accent or THEME.TextSecondary
+            end)
+            optionButton.MouseButton1Click:Connect(function()
+                selectedValue = option.value
+                selectedLabel = option.label
+                definition.selectedValue = selectedValue
+                definition.selectedLabel = selectedLabel
+                valueLabel.Text = selectedLabel
+                isOpen = false
+                optionList.Visible = false
+                row.Size = UDim2.new(1, 0, 0, rowHeight)
+                selectorStroke.Color = THEME.Border
+                if type(definition.onSelect) == "function" then
+                    task.spawn(definition.onSelect, selectedValue, index)
+                end
+                for _, child in ipairs(optionList:GetChildren()) do
+                    if child:IsA("TextButton") then
+                        local label = child:FindFirstChildOfClass("TextLabel")
+                        if label then
+                            label.TextColor3 = child.Name == "DropdownOption_" .. tostring(index) and THEME.Accent or THEME.TextSecondary
+                        end
+                    end
+                end
+            end)
+        end
+
+        selector.MouseButton1Click:Connect(function()
+            isOpen = not isOpen
+            local visibleCount = math.min(#options, 5)
+            local listHeight = visibleCount * 29 + 7
+            optionList.Visible = isOpen
+            optionList.Size = UDim2.new(1, -24, 0, isOpen and listHeight or 0)
+            row.Size = UDim2.new(1, 0, 0, isOpen and (rowHeight + listHeight + 8) or rowHeight)
+            selectorStroke.Color = isOpen and THEME.Accent or THEME.Border
+            IconEngine.SetColor(arrow, isOpen and THEME.Accent or THEME.TextSecondary, true)
+        end)
+
+    elseif isSegmented then
         local options = definition.segmented
         local optionCount = math.max(#options, 1)
         local segWidth = 164
@@ -2452,7 +2600,7 @@ local function CreateFeatureRow(definition, order)
         actionPill.Parent = row
         actionPill.AnchorPoint = Vector2.new(1, 0.5)
         actionPill.Position = UDim2.new(1, -14, 0.5, 0)
-        actionPill.Size = UDim2.new(0, 68, 0, 28)
+        actionPill.Size = UDim2.new(0, isKeybind and 88 or 36, 0, 28)
         actionPill.BackgroundColor3 = THEME.Elevated
         actionPill.ZIndex = 6
 
@@ -2468,32 +2616,41 @@ local function CreateFeatureRow(definition, order)
         local actionText = Instance.new("TextLabel")
         actionText.Parent = actionPill
         actionText.BackgroundTransparency = 1
-        actionText.Position = UDim2.new(0, 10, 0, 0)
-        actionText.Size = UDim2.new(1, -24, 1, 0)
+        actionText.Position = UDim2.new(0, 8, 0, 0)
+        actionText.Size = UDim2.new(1, -16, 1, 0)
         actionText.Font = Enum.Font.GothamBold
-        actionText.Text = isKeybind and windowToggleKey.Name or definition.buttonLabel or "Run"
+        actionText.Text = isKeybind and windowToggleKey.Name or ""
         actionText.TextColor3 = THEME.TextPrimary
         actionText.TextSize = 11
-        actionText.TextXAlignment = Enum.TextXAlignment.Left
+        actionText.TextXAlignment = Enum.TextXAlignment.Center
+        actionText.Visible = isKeybind
         actionText.ZIndex = 7
         if isKeybind then
             keybindValueLabel = actionText
         end
 
-        local chev = IconEngine.Create("chevron", actionPill, 11, THEME.TextSecondary, 7)
-        chev.AnchorPoint = Vector2.new(1, 0.5)
-        chev.Position = UDim2.new(1, -8, 0.5, 0)
+        local actionIcon = not isKeybind and IconEngine.Create("refresh", actionPill, 14, THEME.TextSecondary, 7) or nil
+        if actionIcon then
+            actionIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            actionIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
 
         row.MouseEnter:Connect(function()
             TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
-            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
-            IconEngine.SetColor(chev, THEME.AccentInverse, true)
+            if isKeybind then
+                TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
+            elseif actionIcon then
+                IconEngine.SetColor(actionIcon, THEME.AccentInverse, true)
+            end
         end)
 
         row.MouseLeave:Connect(function()
             TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Elevated}):Play()
-            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.TextPrimary}):Play()
-            IconEngine.SetColor(chev, THEME.TextSecondary, true)
+            if isKeybind then
+                TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.TextPrimary}):Play()
+            elseif actionIcon then
+                IconEngine.SetColor(actionIcon, THEME.TextSecondary, true)
+            end
         end)
 
         row.MouseButton1Click:Connect(function()
@@ -4208,7 +4365,6 @@ function YanzHubLibrary:CreateWindow(options)
             local item = {
                 title = title,
                 description = controlOptions.Description or "",
-                buttonLabel = controlOptions.ButtonText or "Run",
                 onClick = function()
                     if callback then
                         callback()
@@ -4219,6 +4375,119 @@ function YanzHubLibrary:CreateWindow(options)
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
             return item
+        end
+
+        function tab:CreateDropdown(controlOptions)
+            assert(type(controlOptions) == "table", "CreateDropdown expects an options table")
+
+            local title = controlOptions.Name or controlOptions.Title
+            assert(type(title) == "string" and title ~= "", "Dropdown Name is required")
+
+            local sourceOptions = controlOptions.Options or controlOptions.options
+            assert(type(sourceOptions) == "table" and #sourceOptions > 0, "Dropdown Options must be a non-empty array")
+
+            local callback = controlOptions.Callback or controlOptions.callback
+            assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
+
+            local options = {}
+            local selectedValue = controlOptions.Default
+            local selectedLabel = nil
+
+            for index, option in ipairs(sourceOptions) do
+                local entry
+                if type(option) == "table" then
+                    entry = {
+                        label = tostring(option.Name or option.Label or option.label or option.Value or option.value or ""),
+                        value = option.Value ~= nil and option.Value or (option.value ~= nil and option.value or option.Name or option.Label or option.label),
+                    }
+                else
+                    entry = {label = tostring(option), value = option}
+                end
+                assert(entry.value ~= nil, "Dropdown option values cannot be nil")
+                options[index] = entry
+                if selectedValue == nil and index == 1 then
+                    selectedValue = entry.value
+                end
+                if entry.value == selectedValue then
+                    selectedLabel = entry.label
+                end
+            end
+
+            if selectedLabel == nil then
+                selectedValue = options[1].value
+                selectedLabel = options[1].label
+            end
+
+            local item = {
+                title = title,
+                description = controlOptions.Description or "",
+                dropdown = options,
+                selectedValue = selectedValue,
+                selectedLabel = selectedLabel,
+                onSelect = callback,
+            }
+
+            table.insert(tabConfig.Items, item)
+            refreshApiTab(tabName)
+
+            local control = {Name = title}
+
+            function control:GetValue()
+                return item.selectedValue
+            end
+
+            function control:SetValue(value, silent)
+                for _, option in ipairs(item.dropdown) do
+                    if option.value == value then
+                        item.selectedValue = option.value
+                        item.selectedLabel = option.label
+                        refreshApiTab(tabName)
+                        if not silent and callback then
+                            task.spawn(callback, option.value)
+                        end
+                        return true
+                    end
+                end
+                return false
+            end
+
+            function control:SetOptions(newOptions, preserveValue)
+                assert(type(newOptions) == "table" and #newOptions > 0, "SetOptions expects a non-empty array")
+                local previousValue = item.selectedValue
+                local rebuilt = {}
+                for index, option in ipairs(newOptions) do
+                    local entry
+                    if type(option) == "table" then
+                        entry = {
+                            label = tostring(option.Name or option.Label or option.label or option.Value or option.value or ""),
+                            value = option.Value ~= nil and option.Value or (option.value ~= nil and option.value or option.Name or option.Label or option.label),
+                        }
+                    else
+                        entry = {label = tostring(option), value = option}
+                    end
+                    assert(entry.value ~= nil, "Dropdown option values cannot be nil")
+                    rebuilt[index] = entry
+                end
+                item.dropdown = rebuilt
+                local keep = false
+                if preserveValue ~= false then
+                    for _, option in ipairs(rebuilt) do
+                        if option.value == previousValue then
+                            keep = true
+                            item.selectedValue = option.value
+                            item.selectedLabel = option.label
+                            break
+                        end
+                    end
+                end
+                if not keep then
+                    item.selectedValue = rebuilt[1].value
+                    item.selectedLabel = rebuilt[1].label
+                end
+                refreshApiTab(tabName)
+            end
+
+            return control
         end
 
         function tab:CreateToggle(controlOptions)
