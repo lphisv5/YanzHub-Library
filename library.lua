@@ -1,5 +1,5 @@
 -- =============================================================
--- Yanz Hub - (v8.1 - Android & PC)
+-- Yanz Hub - (v8.2 - Android & PC)
 -- =============================================================
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
@@ -730,6 +730,9 @@ do
             end
             if type(decoded.UI.Snowman) == "boolean" then
                 savedUI.Snowman = decoded.UI.Snowman
+            end
+            if type(decoded.UI.SnowBorder) == "boolean" then
+                savedUI.SnowBorder = decoded.UI.SnowBorder
             end
         end
 
@@ -1813,6 +1816,14 @@ function TabModules.Settings(ctx)
                     ctx.SetSnowmanEnabled(enabled)
                 end,
             },
+            {
+                title = "3D Snow Border",
+                description = "Toggle 3D snow & icicles clinging along the GUI borders at all times",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetSnowBorderEnabled(enabled)
+                end,
+            },
         },
     }
 end
@@ -2882,6 +2893,7 @@ SaveSettings = function()
         SnowBank = winterState.SnowBank == true,
         FallingSnow = winterState.FallingSnow == true,
         Snowman = winterState.Snowman == true,
+        SnowBorder = winterState.SnowBorder == true,
     }
 
     local data = {
@@ -3001,6 +3013,11 @@ local tabContext = {
     SetSnowmanEnabled = function(enabled)
         if Winter3D then
             Winter3D.SetSnowmanEnabled(enabled)
+        end
+    end,
+    SetSnowBorderEnabled = function(enabled)
+        if Winter3D then
+            Winter3D.SetSnowBorderEnabled(enabled)
         end
     end,
 }
@@ -5200,11 +5217,12 @@ do
 end
 
 -- -------------------------------------------------------------
--- [ 3D UI-ONLY WINTER ENGINE: 3 SEPARATE LAYERED 3D SYSTEMS ]
+-- [ 3D UI-ONLY WINTER ENGINE: 4 SEPARATE LAYERED 3D SYSTEMS ]
 -- -------------------------------------------------------------
 -- Layer 1 (ZIndex = 3)  : SnowBankViewport   -> STRICTLY BEHIND all UI cards, ProfileCard & text!
 -- Layer 2 (ZIndex = 21) : SnowmanViewport    -> Animated 3D snowman (click-through)
 -- Layer 3 (ZIndex = 22) : SnowflakesViewport -> True 3D 6-pointed star snowflakes (click-through)
+-- Layer 4 (ZIndex = 24) : SnowBorderViewport -> 3D snow caps, frost & icicles clinging along all GUI borders
 -- Zero objects are ever added to Workspace; each system toggles independently.
 Winter3D = (function()
     local CAM_Z = 18
@@ -5246,12 +5264,13 @@ Winter3D = (function()
         return vp
     end
 
-    -- 3 Independent ViewportFrames with strict Z-ordering
+    -- 4 Independent ViewportFrames with strict Z-ordering
     local snowBankViewport = createLayerViewport("WinterSnowBank3D", 3)      -- BEHIND all UI content
     local snowmanViewport = createLayerViewport("WinterSnowman3D", 21)       -- Animated snowman
     local snowflakesViewport = createLayerViewport("WinterSnowflakes3D", 22) -- 3D crystal snowflakes
+    local snowBorderViewport = createLayerViewport("WinterSnowBorder3D", 24) -- 3D snow clinging to GUI border
 
-    local allViewports = {snowBankViewport, snowmanViewport, snowflakesViewport}
+    local allViewports = {snowBankViewport, snowmanViewport, snowflakesViewport, snowBorderViewport}
 
     local snowBankModel = Instance.new("Model")
     snowBankModel.Name = "SnowBank3D"
@@ -5585,10 +5604,253 @@ Winter3D = (function()
         }
     end
 
+    -- ---------------------------------------------------------
+    -- [ 4. 3D SNOW BORDER & ICICLES CLINGING TO GUI EDGES (Z=24) ]
+    -- ---------------------------------------------------------
+    local snowBorder = (function()
+        local BORDER_Z = 2.65
+        local borderModel = Instance.new("Model")
+        borderModel.Name = "SnowBorder3D"
+        borderModel.Parent = snowBorderViewport
+
+        local frontSnowParts = {}
+        local backSnowParts = {}
+        local icicleParts = {}
+        local sparkleEntries = {}
+
+        local function makeConeIcicle(name, size)
+            local p = makePart(borderModel, name, Enum.PartType.Block, size, Color3.fromRGB(196, 232, 255), Enum.Material.Glass, 0.24)
+            local mesh = Instance.new("SpecialMesh")
+            mesh.MeshType = Enum.MeshType.Wedge
+            mesh.Scale = Vector3.new(1, 1, 1)
+            mesh.Parent = p
+            return p
+        end
+
+        -- Top rim snow puffs (fluffy 3D snow piled continuously along the top GUI border)
+        local topDefs = {
+            {nx = -0.96, wf = 0.14, h = 0.56, d = 0.72, yIn = 0.04},
+            {nx = -0.82, wf = 0.16, h = 0.44, d = 0.62, yIn = 0.03},
+            {nx = -0.66, wf = 0.17, h = 0.50, d = 0.66, yIn = 0.04},
+            {nx = -0.50, wf = 0.16, h = 0.38, d = 0.56, yIn = 0.02},
+            {nx = -0.34, wf = 0.18, h = 0.48, d = 0.64, yIn = 0.04},
+            {nx = -0.18, wf = 0.16, h = 0.42, d = 0.58, yIn = 0.03},
+            {nx =  0.00, wf = 0.18, h = 0.52, d = 0.66, yIn = 0.04},
+            {nx =  0.18, wf = 0.16, h = 0.40, d = 0.56, yIn = 0.02},
+            {nx =  0.34, wf = 0.17, h = 0.46, d = 0.62, yIn = 0.03},
+            {nx =  0.50, wf = 0.16, h = 0.36, d = 0.54, yIn = 0.02},
+            {nx =  0.66, wf = 0.16, h = 0.42, d = 0.58, yIn = 0.03},
+            {nx =  0.82, wf = 0.15, h = 0.38, d = 0.56, yIn = 0.02},
+            {nx =  0.96, wf = 0.14, h = 0.52, d = 0.68, yIn = 0.04},
+        }
+        local topNodes = {}
+        for i, d in ipairs(topDefs) do
+            local backP = makeEllipsoid(borderModel, "BorderTopBack_" .. i, Vector3.new(1, d.h * 1.18, d.d), Color3.fromRGB(186, 214, 244), Enum.Material.SmoothPlastic, 0)
+            local frontP = makeEllipsoid(borderModel, "BorderTopFront_" .. i, Vector3.new(1, d.h, d.d * 0.92), Color3.fromRGB(246, 250, 255), Enum.Material.SmoothPlastic, 0)
+            table.insert(backSnowParts, backP)
+            table.insert(frontSnowParts, frontP)
+            table.insert(topNodes, {back = backP, front = frontP, def = d})
+        end
+
+        -- Hanging translucent 3D icicles tucked neatly beneath the top border snow
+        local icicleDefs = {
+            {nx = -0.90, w = 0.10, len = 0.46, rotY =  18},
+            {nx = -0.74, w = 0.08, len = 0.32, rotY = -22},
+            {nx = -0.58, w = 0.11, len = 0.50, rotY =  10},
+            {nx = -0.40, w = 0.08, len = 0.30, rotY = -14},
+            {nx = -0.24, w = 0.10, len = 0.44, rotY =  24},
+            {nx = -0.06, w = 0.09, len = 0.38, rotY = -18},
+            {nx =  0.10, w = 0.10, len = 0.42, rotY =  15},
+            {nx =  0.28, w = 0.08, len = 0.30, rotY = -20},
+            {nx =  0.46, w = 0.09, len = 0.36, rotY =  12},
+            {nx =  0.64, w = 0.08, len = 0.28, rotY = -15},
+            {nx =  0.92, w = 0.09, len = 0.34, rotY =  20},
+        }
+        local icicleNodes = {}
+        for i, d in ipairs(icicleDefs) do
+            local ic = makeConeIcicle("BorderIcicle_" .. i, Vector3.new(d.w, d.len, d.w))
+            table.insert(icicleParts, ic)
+            table.insert(icicleNodes, {part = ic, def = d})
+        end
+
+        -- Bottom rim snow puffs (clinging along the bottom GUI edge)
+        local bottomDefs = {
+            {nx = -0.95, wf = 0.16, h = 0.50, d = 0.66, yIn = 0.04},
+            {nx = -0.78, wf = 0.18, h = 0.38, d = 0.56, yIn = 0.02},
+            {nx = -0.58, wf = 0.18, h = 0.44, d = 0.60, yIn = 0.03},
+            {nx = -0.38, wf = 0.18, h = 0.34, d = 0.54, yIn = 0.02},
+            {nx = -0.18, wf = 0.18, h = 0.40, d = 0.58, yIn = 0.03},
+            {nx =  0.02, wf = 0.20, h = 0.36, d = 0.54, yIn = 0.02},
+            {nx =  0.22, wf = 0.18, h = 0.44, d = 0.60, yIn = 0.03},
+            {nx =  0.42, wf = 0.18, h = 0.36, d = 0.54, yIn = 0.02},
+            {nx =  0.62, wf = 0.18, h = 0.42, d = 0.58, yIn = 0.03},
+            {nx =  0.80, wf = 0.16, h = 0.36, d = 0.54, yIn = 0.02},
+            {nx =  0.96, wf = 0.15, h = 0.48, d = 0.64, yIn = 0.04},
+        }
+        local bottomNodes = {}
+        for i, d in ipairs(bottomDefs) do
+            local backP = makeEllipsoid(borderModel, "BorderBotBack_" .. i, Vector3.new(1, d.h * 1.18, d.d), Color3.fromRGB(186, 214, 244), Enum.Material.SmoothPlastic, 0)
+            local frontP = makeEllipsoid(borderModel, "BorderBotFront_" .. i, Vector3.new(1, d.h, d.d * 0.92), Color3.fromRGB(246, 250, 255), Enum.Material.SmoothPlastic, 0)
+            table.insert(backSnowParts, backP)
+            table.insert(frontSnowParts, frontP)
+            table.insert(bottomNodes, {back = backP, front = frontP, def = d})
+        end
+
+        -- Left & Right vertical frost ridges (thin along middle so Sidebar/Scrollbar remain clear)
+        local sideDefs = {
+            {ny =  0.80, hf = 0.24, w = 0.38, d = 0.56},
+            {ny =  0.54, hf = 0.24, w = 0.28, d = 0.48},
+            {ny =  0.26, hf = 0.26, w = 0.24, d = 0.44},
+            {ny =  0.00, hf = 0.26, w = 0.26, d = 0.46},
+            {ny = -0.26, hf = 0.26, w = 0.24, d = 0.44},
+            {ny = -0.54, hf = 0.24, w = 0.30, d = 0.50},
+            {ny = -0.80, hf = 0.24, w = 0.40, d = 0.58},
+        }
+        local sideNodes = {}
+        for _, sideSign in ipairs({-1, 1}) do
+            local tag = (sideSign < 0) and "L" or "R"
+            for i, d in ipairs(sideDefs) do
+                local backP = makeEllipsoid(borderModel, "BorderSide" .. tag .. "Back_" .. i, Vector3.new(d.w * 1.18, 1, d.d), Color3.fromRGB(186, 214, 244), Enum.Material.SmoothPlastic, 0)
+                local frontP = makeEllipsoid(borderModel, "BorderSide" .. tag .. "Front_" .. i, Vector3.new(d.w, 1, d.d * 0.92), Color3.fromRGB(246, 250, 255), Enum.Material.SmoothPlastic, 0)
+                table.insert(backSnowParts, backP)
+                table.insert(frontSnowParts, frontP)
+                table.insert(sideNodes, {back = backP, front = frontP, sign = sideSign, def = d})
+            end
+        end
+
+        -- 4 Sculpted Corner Snow Cushions (TL, TR, BL, BR)
+        local cornerDefs = {
+            {sx = -1, sy =  1, rx = 0.72, ry = 0.64},
+            {sx =  1, sy =  1, rx = 0.68, ry = 0.60},
+            {sx = -1, sy = -1, rx = 0.72, ry = 0.62},
+            {sx =  1, sy = -1, rx = 0.66, ry = 0.58},
+        }
+        local cornerNodes = {}
+        for i, d in ipairs(cornerDefs) do
+            local backP = makeEllipsoid(borderModel, "BorderCornerBack_" .. i, Vector3.new(d.rx * 1.14, d.ry * 1.14, 0.78), Color3.fromRGB(186, 214, 244), Enum.Material.SmoothPlastic, 0)
+            local frontP = makeEllipsoid(borderModel, "BorderCornerFront_" .. i, Vector3.new(d.rx, d.ry, 0.72), Color3.fromRGB(248, 252, 255), Enum.Material.SmoothPlastic, 0)
+            table.insert(backSnowParts, backP)
+            table.insert(frontSnowParts, frontP)
+            table.insert(cornerNodes, {back = backP, front = frontP, def = d})
+        end
+
+        -- Twinkling Frost Sparkles along the GUI border
+        local spDefs = {
+            {nx = -0.92, ny =  0.96, phase = 0.2, speed = 2.6},
+            {nx = -0.54, ny =  0.97, phase = 1.4, speed = 3.1},
+            {nx = -0.10, ny =  0.97, phase = 2.7, speed = 2.4},
+            {nx =  0.36, ny =  0.97, phase = 4.0, speed = 2.9},
+            {nx =  0.88, ny =  0.96, phase = 5.1, speed = 3.3},
+            {nx = -0.98, ny =  0.34, phase = 0.8, speed = 2.7},
+            {nx = -0.98, ny = -0.44, phase = 2.2, speed = 3.0},
+            {nx =  0.98, ny =  0.26, phase = 3.6, speed = 2.5},
+            {nx =  0.98, ny = -0.50, phase = 4.9, speed = 3.2},
+            {nx = -0.68, ny = -0.97, phase = 1.1, speed = 2.8},
+            {nx =  0.04, ny = -0.97, phase = 2.5, speed = 2.6},
+            {nx =  0.72, ny = -0.97, phase = 3.9, speed = 3.1},
+        }
+        for i, sd in ipairs(spDefs) do
+            local sp = makePart(borderModel, "BorderSparkle_" .. i, Enum.PartType.Ball, Vector3.new(0.085, 0.085, 0.085), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, 0.18)
+            table.insert(sparkleEntries, {part = sp, def = sd})
+        end
+
+        local lastAspect = -1
+
+        local function layout(aspect, force)
+            if not force and math.abs(aspect - lastAspect) < 0.002 then
+                return
+            end
+            lastAspect = aspect
+
+            local halfH = (CAM_Z - BORDER_Z) * TAN_HALF_FOV
+            local halfW = halfH * aspect
+
+            for _, n in ipairs(topNodes) do
+                local d = n.def
+                local w = math.max(halfW * 2 * d.wf, 1.35)
+                local x = d.nx * halfW
+                local y = halfH - d.yIn
+                n.back.Size = Vector3.new(w * 1.05, d.h * 1.20, d.d)
+                n.back.CFrame = CFrame.new(x, y - 0.06, BORDER_Z - 0.16)
+                n.front.Size = Vector3.new(w, d.h, d.d * 0.92)
+                n.front.CFrame = CFrame.new(x, y, BORDER_Z)
+            end
+
+            for _, n in ipairs(icicleNodes) do
+                local d = n.def
+                local x = d.nx * halfW
+                local y = halfH - 0.18 - (d.len * 0.45)
+                n.part.Size = Vector3.new(d.w, d.len, d.w)
+                n.part.CFrame = CFrame.new(x, y, BORDER_Z - 0.06) * CFrame.Angles(math.rad(180), math.rad(d.rotY), 0)
+            end
+
+            for _, n in ipairs(bottomNodes) do
+                local d = n.def
+                local w = math.max(halfW * 2 * d.wf, 1.35)
+                local x = d.nx * halfW
+                local y = -halfH + d.yIn
+                n.back.Size = Vector3.new(w * 1.05, d.h * 1.20, d.d)
+                n.back.CFrame = CFrame.new(x, y + 0.06, BORDER_Z - 0.16)
+                n.front.Size = Vector3.new(w, d.h, d.d * 0.92)
+                n.front.CFrame = CFrame.new(x, y, BORDER_Z)
+            end
+
+            for _, n in ipairs(sideNodes) do
+                local d = n.def
+                local h = math.max(halfH * 2 * d.hf, 1.35)
+                local x = n.sign * halfW
+                local y = d.ny * halfH
+                n.back.Size = Vector3.new(d.w * 1.22, h * 1.05, d.d)
+                n.back.CFrame = CFrame.new(x - n.sign * 0.05, y, BORDER_Z - 0.16)
+                n.front.Size = Vector3.new(d.w, h, d.d * 0.92)
+                n.front.CFrame = CFrame.new(x, y, BORDER_Z)
+            end
+
+            for _, n in ipairs(cornerNodes) do
+                local d = n.def
+                local x = d.sx * (halfW - 0.08)
+                local y = d.sy * (halfH - 0.08)
+                n.back.CFrame = CFrame.new(x - d.sx * 0.05, y - d.sy * 0.05, BORDER_Z - 0.12)
+                n.front.CFrame = CFrame.new(x, y, BORDER_Z + 0.04)
+            end
+        end
+
+        local function updateSparkles(t, aspect)
+            local halfH = (CAM_Z - (BORDER_Z + 0.35)) * TAN_HALF_FOV
+            local halfW = halfH * aspect
+            for _, entry in ipairs(sparkleEntries) do
+                local d = entry.def
+                local twinkle = 0.5 + 0.5 * math.sin(t * d.speed + d.phase)
+                entry.part.Transparency = 0.12 + (1 - twinkle) * 0.80
+                entry.part.CFrame = CFrame.new(d.nx * halfW, d.ny * halfH, BORDER_Z + 0.35)
+            end
+        end
+
+        local function updateTheme(isLight)
+            local frontCol = isLight and Color3.fromRGB(218, 236, 254) or Color3.fromRGB(246, 250, 255)
+            local backCol = isLight and Color3.fromRGB(154, 194, 236) or Color3.fromRGB(186, 214, 244)
+            local iceCol = isLight and Color3.fromRGB(118, 184, 246) or Color3.fromRGB(196, 232, 255)
+            local spCol = isLight and Color3.fromRGB(98, 174, 246) or Color3.fromRGB(255, 255, 255)
+
+            for _, p in ipairs(frontSnowParts) do p.Color = frontCol end
+            for _, p in ipairs(backSnowParts) do p.Color = backCol end
+            for _, p in ipairs(icicleParts) do p.Color = iceCol end
+            for _, entry in ipairs(sparkleEntries) do entry.part.Color = spCol end
+        end
+
+        return {
+            Layout = layout,
+            UpdateSparkles = updateSparkles,
+            UpdateTheme = updateTheme,
+            ResetCache = function() lastAspect = -1 end,
+        }
+    end)()
+
     -- Independent toggle states
     local snowBankEnabled = false
     local snowfallEnabled = false
     local snowmanEnabled = false
+    local snowBorderEnabled = false
     local renderConn = nil
     local elapsed = 0
     local lastBankAspect = -1
@@ -5626,7 +5888,7 @@ Winter3D = (function()
         if not UI.MainFrame.Visible then
             return
         end
-        if not (snowBankEnabled or snowfallEnabled or snowmanEnabled) then
+        if not (snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled) then
             return
         end
 
@@ -5753,10 +6015,16 @@ Winter3D = (function()
                 pf.part.CFrame = CFrame.new(xPos, yPos, pf.z)
             end
         end
+
+        -- 4. Update 3D Snow Border Clinging to All GUI Edges (Layer Z=24)
+        if snowBorderEnabled then
+            snowBorder.Layout(aspect, false)
+            snowBorder.UpdateSparkles(elapsed, aspect)
+        end
     end
 
     local function syncRenderLoop()
-        local anyActive = snowBankEnabled or snowfallEnabled or snowmanEnabled
+        local anyActive = snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled
         if anyActive then
             updateScene(0)
             if not renderConn then
@@ -5829,6 +6097,8 @@ Winter3D = (function()
                 pf.part.Color = flakeColorsDark[pf.colorIndex]
             end
         end
+
+        snowBorder.UpdateTheme(isLight)
     end
 
     local function setSnowBankEnabled(enabled, silent)
@@ -5883,21 +6153,42 @@ Winter3D = (function()
         end
     end
 
+    local function setSnowBorderEnabled(enabled, silent)
+        snowBorderEnabled = (enabled == true)
+        snowBorderViewport.Visible = snowBorderEnabled
+        if snowBorderEnabled then
+            snowBorder.ResetCache()
+            updateTheme(currentThemeName)
+            if not silent then
+                ShowNotification("3D Snow Border enabled around GUI edges.", "Settings", THEME.Success)
+            end
+        elseif not silent then
+            ShowNotification("3D Snow Border disabled.", "Settings", THEME.TextSecondary)
+        end
+        syncRenderLoop()
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
+    end
+
     updateTheme(currentThemeName)
 
     return {
         SnowBankViewport = snowBankViewport,
         SnowmanViewport = snowmanViewport,
         SnowflakesViewport = snowflakesViewport,
+        SnowBorderViewport = snowBorderViewport,
         SetSnowBankEnabled = setSnowBankEnabled,
         SetSnowfallEnabled = setSnowfallEnabled,
         SetSnowmanEnabled = setSnowmanEnabled,
+        SetSnowBorderEnabled = setSnowBorderEnabled,
         UpdateTheme = updateTheme,
         GetState = function()
             return {
                 SnowBank = snowBankEnabled == true,
                 FallingSnow = snowfallEnabled == true,
                 Snowman = snowmanEnabled == true,
+                SnowBorder = snowBorderEnabled == true,
             }
         end,
     }
@@ -6122,6 +6413,10 @@ do
         if ui.Snowman == true then
             toggleStates["Settings:3D Snowman"] = true
             Winter3D.SetSnowmanEnabled(true, true)
+        end
+        if ui.SnowBorder == true then
+            toggleStates["Settings:3D Snow Border"] = true
+            Winter3D.SetSnowBorderEnabled(true, true)
         end
     end
 
@@ -6355,6 +6650,7 @@ function YanzHubLibrary:ResetSettings()
         Winter3D.SetSnowBankEnabled(false, true)
         Winter3D.SetSnowfallEnabled(false, true)
         Winter3D.SetSnowmanEnabled(false, true)
+        Winter3D.SetSnowBorderEnabled(false, true)
     end
     ApplyTheme("Black", false, true)
     if SaveSettings then SaveSettings() end
