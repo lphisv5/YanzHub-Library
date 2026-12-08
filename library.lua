@@ -1,5 +1,5 @@
 -- =============================================================
--- Yanz Hub - (v8.2 - Android & PC)
+-- Yanz Hub - (v8.3 - Android & PC)
 -- =============================================================
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
@@ -880,78 +880,53 @@ end
 -- -------------------------------------------------------------
 local IconEngine = {}
 
-local function AddPart(parent, props)
-    local part = Instance.new("Frame")
-    part.Name = props.Name or "V"
-    part.BorderSizePixel = 0
-    part.BackgroundColor3 = props.Color or THEME.TextPrimary
-    part.BackgroundTransparency = props.Fill and 0 or 1
-    part.AnchorPoint = props.Anchor or Vector2.new(0.5, 0.5)
-    part.Position = props.Pos or UDim2.new(0.5, 0, 0.5, 0)
-    part.Size = props.Size or UDim2.new(0, 4, 0, 4)
-    part.Rotation = props.Rot or 0
-    part.ZIndex = props.ZIndex or parent.ZIndex
-    part.Active = false
-    part.Selectable = false
-    part.Parent = parent
+do
+    local function AddPart(parent, props)
+        local part = Instance.new("Frame")
+        part.Name = props.Name or "V"
+        part.BorderSizePixel = 0
+        part.BackgroundColor3 = props.Color or THEME.TextPrimary
+        part.BackgroundTransparency = props.Fill and 0 or 1
+        part.AnchorPoint = props.Anchor or Vector2.new(0.5, 0.5)
+        part.Position = props.Pos or UDim2.new(0.5, 0, 0.5, 0)
+        part.Size = props.Size or UDim2.new(0, 4, 0, 4)
+        part.Rotation = props.Rot or 0
+        part.ZIndex = props.ZIndex or parent.ZIndex
+        part.Active = false
+        part.Selectable = false
+        part.Parent = parent
 
-    if props.Fill then
-        part:SetAttribute("IconTintFill", true)
+        if props.Fill then
+            part:SetAttribute("IconTintFill", true)
+        end
+
+        if props.Radius then
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = props.Radius
+            corner.Parent = part
+        end
+
+        if props.Stroke then
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = props.Color or THEME.TextPrimary
+            stroke.Thickness = props.Stroke
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = part
+            stroke:SetAttribute("IconTintStroke", true)
+        end
+
+        return part
     end
 
-    if props.Radius then
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = props.Radius
-        corner.Parent = part
+    local Builders = {}
+
+    -- Existing Core Icons
+    function Builders.hub_logo(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Rot = 45, Color = c, Stroke = 1.6, Radius = UDim.new(0, 3), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.28, 0, 0.28, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
     end
 
-    if props.Stroke then
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = props.Color or THEME.TextPrimary
-        stroke.Thickness = props.Stroke
-        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        stroke.Parent = part
-        stroke:SetAttribute("IconTintStroke", true)
-    end
-
-    return part
-end
-
-function IconEngine.Create(iconName, parent, sizePx, color, zIndex)
-    local holder = Instance.new("Frame")
-    holder.Name = "Icon_" .. iconName
-    holder.BackgroundTransparency = 1
-    holder.BorderSizePixel = 0
-    holder.Size = UDim2.new(0, sizePx, 0, sizePx)
-    holder.ZIndex = zIndex or (parent and parent.ZIndex + 1 or 5)
-    holder.Active = false
-    holder.Selectable = false
-    holder.Parent = parent
-
-    local c = color or THEME.TextPrimary
-    local z = holder.ZIndex
-
-    if iconName == "hub_logo" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.68, 0, 0.68, 0),
-            Rot = 45,
-            Color = c,
-            Stroke = 1.6,
-            Radius = UDim.new(0, 3),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.28, 0, 0.28, 0),
-            Rot = 45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(0, 1),
-            ZIndex = z + 1
-        })
-
-    elseif iconName == "general" then
+    function Builders.general(h, c, z)
         local positions = {
             UDim2.new(0.27, 0, 0.27, 0),
             UDim2.new(0.73, 0, 0.27, 0),
@@ -959,326 +934,318 @@ function IconEngine.Create(iconName, parent, sizePx, color, zIndex)
             UDim2.new(0.73, 0, 0.73, 0),
         }
         for i, pos in ipairs(positions) do
-            AddPart(holder, {
-                Pos = pos,
-                Size = UDim2.new(0.32, 0, 0.32, 0),
-                Color = c,
-                Fill = (i == 1),
-                Stroke = (i ~= 1) and 1.3 or nil,
-                Radius = UDim.new(0, 2),
-                ZIndex = z
-            })
+            AddPart(h, {Pos = pos, Size = UDim2.new(0.32, 0, 0.32, 0), Color = c, Fill = (i == 1), Stroke = (i ~= 1) and 1.3 or nil, Radius = UDim.new(0, 2), ZIndex = z})
         end
-
-    elseif iconName == "raids" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.68, 0, 0.68, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.22, 0, 0.22, 0),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {Pos = UDim2.new(0.5, 0, 0.1, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.5, 0, 0.9, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.1, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.9, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-
-    elseif iconName == "hogyoku" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.64, 0, 0.64, 0),
-            Rot = 45,
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(0, 2),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.26, 0, 0.26, 0),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z + 1
-        })
-
-    elseif iconName == "races" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.48, 0),
-            Size = UDim2.new(0.68, 0, 0.72, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(0, 4),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.48, 0),
-            Size = UDim2.new(0, 1.5, 0.44, 0),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.42, 0),
-            Size = UDim2.new(0.42, 0, 0, 1.5),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "visuals" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.88, 0, 0.52, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.28, 0, 0.28, 0),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "character" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.28, 0),
-            Size = UDim2.new(0.36, 0, 0.36, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.76, 0),
-            Size = UDim2.new(0.74, 0, 0.34, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "settings" then
-        local rows = {
-            {y = 0.24, knobX = 0.32},
-            {y = 0.50, knobX = 0.70},
-            {y = 0.76, knobX = 0.42},
-        }
-        for _, r in ipairs(rows) do
-            AddPart(holder, {
-                Pos = UDim2.new(0.5, 0, r.y, 0),
-                Size = UDim2.new(0.84, 0, 0, 1.5),
-                Color = c,
-                Fill = true,
-                Radius = UDim.new(1, 0),
-                ZIndex = z
-            })
-            AddPart(holder, {
-                Pos = UDim2.new(r.knobX, 0, r.y, 0),
-                Size = UDim2.new(0, 5, 0, 5),
-                Color = c,
-                Fill = true,
-                Radius = UDim.new(1, 0),
-                ZIndex = z + 1
-            })
-        end
-
-    elseif iconName == "games" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.52, 0),
-            Size = UDim2.new(0.88, 0, 0.56, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(0, 5),
-            ZIndex = z
-        })
-        AddPart(holder, {Pos = UDim2.new(0.3, 0, 0.52, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.3, 0, 0.52, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.66, 0, 0.46, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-        AddPart(holder, {Pos = UDim2.new(0.76, 0, 0.58, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-
-    elseif iconName == "search" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.42, 0, 0.42, 0),
-            Size = UDim2.new(0.56, 0, 0.56, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.76, 0, 0.76, 0),
-            Size = UDim2.new(0.32, 0, 0, 1.6),
-            Rot = 45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "refresh" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.72, 0, 0.72, 0),
-            Color = c,
-            Stroke = 1.5,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.76, 0, 0.24, 0),
-            Size = UDim2.new(0, 4, 0, 4),
-            Rot = 45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(0, 1),
-            ZIndex = z + 1
-        })
-
-    elseif iconName == "minimize" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.54, 0),
-            Size = UDim2.new(0.68, 0, 0, 1.6),
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "maximize" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.62, 0, 0.62, 0),
-            Color = c,
-            Stroke = 1.4,
-            Radius = UDim.new(0, 2),
-            ZIndex = z
-        })
-
-    elseif iconName == "restore" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.42, 0, 0.58, 0),
-            Size = UDim2.new(0.5, 0, 0.5, 0),
-            Color = c,
-            Stroke = 1.3,
-            Radius = UDim.new(0, 2),
-            ZIndex = z + 1
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.6, 0, 0.4, 0),
-            Size = UDim2.new(0.5, 0, 0.5, 0),
-            Color = c,
-            Stroke = 1.3,
-            Radius = UDim.new(0, 2),
-            ZIndex = z
-        })
-
-    elseif iconName == "close" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.76, 0, 0, 1.6),
-            Rot = 45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.76, 0, 0, 1.6),
-            Rot = -45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "chevron" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.52, 0, 0.36, 0),
-            Size = UDim2.new(0.46, 0, 0, 1.6),
-            Rot = 42,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.52, 0, 0.64, 0),
-            Size = UDim2.new(0.46, 0, 0, 1.6),
-            Rot = -42,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-
-    elseif iconName == "spark" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0.55, 0, 0.55, 0),
-            Rot = 45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(0, 2),
-            ZIndex = z
-        })
-
-    elseif iconName == "resize_grip" then
-        AddPart(holder, {
-            Pos = UDim2.new(0.52, 0, 0.52, 0),
-            Size = UDim2.new(0.74, 0, 0, 1.5),
-            Rot = -45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
-        AddPart(holder, {
-            Pos = UDim2.new(0.73, 0, 0.73, 0),
-            Size = UDim2.new(0.40, 0, 0, 1.5),
-            Rot = -45,
-            Color = c,
-            Fill = true,
-            Radius = UDim.new(1, 0),
-            ZIndex = z
-        })
     end
 
-    return holder
-end
+    function Builders.raids(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.1, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.9, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.1, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.9, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
 
-function IconEngine.SetColor(iconHolder, newColor, animated)
-    if not iconHolder then return end
-    for _, desc in ipairs(iconHolder:GetDescendants()) do
-        if desc:IsA("Frame") and desc:GetAttribute("IconTintFill") then
-            if animated then
-                TweenService:Create(desc, TWEEN_FAST, {BackgroundColor3 = newColor}):Play()
-            else
-                desc.BackgroundColor3 = newColor
+    function Builders.hogyoku(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.64, 0, 0.64, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.26, 0, 0.26, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+
+    function Builders.races(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.48, 0), Size = UDim2.new(0.68, 0, 0.72, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 4), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.48, 0), Size = UDim2.new(0, 1.5, 0.44, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.new(0.42, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.visuals(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.88, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.28, 0, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+    Builders.eye = Builders.visuals
+
+    function Builders.character(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.28, 0), Size = UDim2.new(0.36, 0, 0.36, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.76, 0), Size = UDim2.new(0.74, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.settings(h, c, z)
+        local rows = {{y = 0.24, knobX = 0.32}, {y = 0.50, knobX = 0.70}, {y = 0.76, knobX = 0.42}}
+        for _, r in ipairs(rows) do
+            AddPart(h, {Pos = UDim2.new(0.5, 0, r.y, 0), Size = UDim2.new(0.84, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+            AddPart(h, {Pos = UDim2.new(r.knobX, 0, r.y, 0), Size = UDim2.new(0, 5, 0, 5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        end
+    end
+
+    function Builders.games(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.88, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 5), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.3, 0, 0.52, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.3, 0, 0.52, 0), Size = UDim2.new(0, 1.5, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.66, 0, 0.46, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.76, 0, 0.58, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.search(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.42, 0, 0.42, 0), Size = UDim2.new(0.56, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.76, 0, 0.76, 0), Size = UDim2.new(0.32, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.refresh(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.72, 0, 0.72, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.76, 0, 0.24, 0), Size = UDim2.new(0, 4, 0, 4), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    end
+
+    function Builders.minimize(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.54, 0), Size = UDim2.new(0.68, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.maximize(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+    end
+
+    function Builders.restore(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.42, 0, 0.58, 0), Size = UDim2.new(0.5, 0, 0.5, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.6, 0, 0.4, 0), Size = UDim2.new(0.5, 0, 0.5, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
+    end
+
+    function Builders.close(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.76, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.76, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.chevron(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.52, 0, 0.36, 0), Size = UDim2.new(0.46, 0, 0, 1.6), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.52, 0, 0.64, 0), Size = UDim2.new(0.46, 0, 0, 1.6), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.spark(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.55, 0, 0.55, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    end
+
+    function Builders.resize_grip(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.52, 0, 0.52, 0), Size = UDim2.new(0.74, 0, 0, 1.5), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.73, 0, 0.73, 0), Size = UDim2.new(0.40, 0, 0, 1.5), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    -- ---------------------------------------------------------
+    -- [ v8.3 EXPANDED GAME, MENU & SYSTEM ICON PACK ]
+    -- ---------------------------------------------------------
+    function Builders.home(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.32, 0, 0.30, 0), Size = UDim2.new(0.48, 0, 0, 1.6), Rot = -40, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.68, 0, 0.30, 0), Size = UDim2.new(0.48, 0, 0, 1.6), Rot = 40, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.60, 0, 0.44, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.74, 0), Size = UDim2.new(0.20, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    end
+
+    function Builders.money(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.80, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.5, 0.52, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.39, 0), Size = UDim2.new(0.34, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.61, 0), Size = UDim2.new(0.34, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+    Builders.farm = Builders.money
+    Builders.coin = Builders.money
+
+    function Builders.combat(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.56, 0, 0.44, 0), Size = UDim2.new(0.72, 0, 0, 2.0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.34, 0, 0.66, 0), Size = UDim2.new(0.36, 0, 0, 1.7), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.22, 0, 0.78, 0), Size = UDim2.new(0.24, 0, 0, 2.0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+    Builders.sword = Builders.combat
+
+    function Builders.teleport(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.58, 0, 0.58, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.22, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.78, 0), Size = UDim2.new(0.22, 0, 0.22, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    end
+    Builders.map = Builders.teleport
+    Builders.pin = Builders.teleport
+
+    function Builders.server(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.80, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0.80, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.26, 0, 0.30, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.26, 0, 0.70, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+
+    function Builders.globe(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.80, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.36, 0, 0.78, 0), Color = c, Stroke = 1.1, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.78, 0, 0, 1.2), Color = c, Fill = true, ZIndex = z})
+    end
+
+    function Builders.shop(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.26, 0), Size = UDim2.new(0.36, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.72, 0, 0.54, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    end
+    Builders.cart = Builders.shop
+
+    function Builders.wrench(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.45, 0, 0.55, 0), Size = UDim2.new(0.68, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.70, 0, 0.30, 0), Size = UDim2.new(0.34, 0, 0.34, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+    Builders.misc = Builders.wrench
+
+    function Builders.info(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.80, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0, 2.4, 0, 2.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.59, 0), Size = UDim2.new(0, 1.8, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+
+    function Builders.warning(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.64, 0, 0.64, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.new(0, 1.8, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+    Builders.alert = Builders.warning
+
+    function Builders.shield(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.46, 0), Size = UDim2.new(0.66, 0, 0.72, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 5), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    end
+
+    function Builders.lock(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.38, 0, 0.36, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.66, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0, 2.5, 0, 4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    end
+
+    function Builders.key(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.32, 0, 0.50, 0), Size = UDim2.new(0.38, 0, 0.38, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.68, 0, 0.50, 0), Size = UDim2.new(0.42, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.80, 0, 0.60, 0), Size = UDim2.new(0, 1.6, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.66, 0, 0.58, 0), Size = UDim2.new(0, 1.6, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.save(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.74, 0, 0.74, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.46, 0, 0.24, 0), Size = UDim2.new(0.36, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0.46, 0, 0.24, 0), Color = c, Stroke = 1.2, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    end
+
+    function Builders.folder(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.30, 0, 0.27, 0), Size = UDim2.new(0.36, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.50, 0, 0.56, 0), Size = UDim2.new(0.78, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    end
+
+    function Builders.trash(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.24, 0), Size = UDim2.new(0.76, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.15, 0), Size = UDim2.new(0.30, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.58, 0), Size = UDim2.new(0.56, 0, 0.54, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.42, 0, 0.58, 0), Size = UDim2.new(0, 1.3, 0.30, 0), Color = c, Fill = true, ZIndex = z + 1})
+        AddPart(h, {Pos = UDim2.new(0.58, 0, 0.58, 0), Size = UDim2.new(0, 1.3, 0.30, 0), Color = c, Fill = true, ZIndex = z + 1})
+    end
+    Builders.delete = Builders.trash
+
+    function Builders.copy(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.39, 0, 0.39, 0), Size = UDim2.new(0.48, 0, 0.52, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.61, 0, 0.61, 0), Size = UDim2.new(0.48, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z + 1})
+    end
+
+    function Builders.link(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.38, 0, 0.62, 0), Size = UDim2.new(0.44, 0, 0.24, 0), Rot = -45, Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.62, 0, 0.38, 0), Size = UDim2.new(0.44, 0, 0.24, 0), Rot = -45, Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+    Builders.discord = Builders.link
+
+    function Builders.play(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.32, 0, 0.50, 0), Size = UDim2.new(0, 1.8, 0.62, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.54, 0, 0.36, 0), Size = UDim2.new(0.52, 0, 0, 1.8), Rot = 30, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.54, 0, 0.64, 0), Size = UDim2.new(0.52, 0, 0, 1.8), Rot = -30, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+
+    function Builders.power(h, c, z)
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.54, 0), Size = UDim2.new(0.72, 0, 0.72, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.26, 0), Size = UDim2.new(0, 2.0, 0.42, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    end
+    Builders.unload = Builders.power
+
+    function IconEngine.Create(iconName, parent, sizePx, color, zIndex)
+        local c = color or THEME.TextPrimary
+        local z = zIndex or (parent and parent.ZIndex + 1 or 5)
+
+        -- Direct Roblox Image Asset support (rbxassetid://, rbxthumb://, or numeric ID)
+        if type(iconName) == "string" then
+            local asset = nil
+            if string.match(iconName, "^rbxassetid://") or string.match(iconName, "^rbxthumb://") then
+                asset = iconName
+            elseif string.match(iconName, "^%d+$") then
+                asset = "rbxassetid://" .. iconName
             end
-        elseif desc:IsA("UIStroke") and desc:GetAttribute("IconTintStroke") then
-            if animated then
-                TweenService:Create(desc, TWEEN_FAST, {Color = newColor}):Play()
-            else
-                desc.Color = newColor
+            if asset then
+                local img = Instance.new("ImageLabel")
+                img.Name = "Icon_Image"
+                img.BackgroundTransparency = 1
+                img.BorderSizePixel = 0
+                img.Size = UDim2.new(0, sizePx, 0, sizePx)
+                img.Image = asset
+                img.ImageColor3 = c
+                img.ScaleType = Enum.ScaleType.Fit
+                img.ZIndex = z
+                img.Active = false
+                img.Selectable = false
+                img.Parent = parent
+                img:SetAttribute("IconTintImage", true)
+                return img
             end
         end
+
+        local key = type(iconName) == "string" and string.lower(iconName) or "spark"
+        local holder = Instance.new("Frame")
+        holder.Name = "Icon_" .. key
+        holder.BackgroundTransparency = 1
+        holder.BorderSizePixel = 0
+        holder.Size = UDim2.new(0, sizePx, 0, sizePx)
+        holder.ZIndex = z
+        holder.Active = false
+        holder.Selectable = false
+        holder.Parent = parent
+
+        local builder = Builders[key] or Builders.spark
+        builder(holder, c, z)
+        return holder
+    end
+
+    function IconEngine.SetColor(iconHolder, newColor, animated)
+        if not iconHolder then return end
+        if iconHolder:IsA("ImageLabel") and iconHolder:GetAttribute("IconTintImage") then
+            if animated then
+                TweenService:Create(iconHolder, TWEEN_FAST, {ImageColor3 = newColor}):Play()
+            else
+                iconHolder.ImageColor3 = newColor
+            end
+            return
+        end
+        for _, desc in ipairs(iconHolder:GetDescendants()) do
+            if desc:IsA("Frame") and desc:GetAttribute("IconTintFill") then
+                if animated then
+                    TweenService:Create(desc, TWEEN_FAST, {BackgroundColor3 = newColor}):Play()
+                else
+                    desc.BackgroundColor3 = newColor
+                end
+            elseif desc:IsA("UIStroke") and desc:GetAttribute("IconTintStroke") then
+                if animated then
+                    TweenService:Create(desc, TWEEN_FAST, {Color = newColor}):Play()
+                else
+                    desc.Color = newColor
+                end
+            elseif desc:IsA("ImageLabel") and desc:GetAttribute("IconTintImage") then
+                if animated then
+                    TweenService:Create(desc, TWEEN_FAST, {ImageColor3 = newColor}):Play()
+                else
+                    desc.ImageColor3 = newColor
+                end
+            end
+        end
+    end
+
+    function IconEngine.List()
+        local names = {}
+        for k in pairs(Builders) do
+            table.insert(names, k)
+        end
+        table.sort(names)
+        return names
     end
 end
 
@@ -1315,7 +1282,7 @@ do
         end
     end
 
-    ShowNotification = function(message, titleText, accentColor)
+    ShowNotification = function(message, titleText, accentColor, iconName)
         if notificationsDisabled then
             return
         end
@@ -1353,7 +1320,7 @@ do
         accentCorner.CornerRadius = UDim.new(1, 0)
         accentCorner.Parent = accentBar
 
-        local icon = IconEngine.Create("spark", toast, 14, accentColor or THEME.Accent, 122)
+        local icon = IconEngine.Create(iconName or "spark", toast, 14, accentColor or THEME.Accent, 122)
         icon.AnchorPoint = Vector2.new(0, 0.5)
         icon.Position = UDim2.new(0, 16, 0.5, 0)
 
@@ -1824,6 +1791,28 @@ function TabModules.Settings(ctx)
                     ctx.SetSnowBorderEnabled(enabled)
                 end,
             },
+            {
+                section = "System & Reset",
+            },
+            {
+                title = "Reset Settings",
+                description = "Restore all saved toggles, controls, themes, and 3D settings to defaults",
+                buttonLabel = "Reset",
+                icon = "trash",
+                onClick = function()
+                    ctx.PromptResetSettings()
+                end,
+            },
+            {
+                title = "Unload GUI",
+                description = "Disconnect all loops, clean up connections, and permanently close YanzHub",
+                buttonLabel = "Unload",
+                icon = "power",
+                danger = true,
+                onClick = function()
+                    ctx.PromptUnloadGui()
+                end,
+            },
         },
     }
 end
@@ -2067,7 +2056,74 @@ local function ToggleGuiState()
     end
 end
 
-UI.FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
+-- Draggable FloatingPill (Mobile Touch & PC Mouse, Multi-Touch Safe, Viewport Clamped)
+do
+    local pillDragging = false
+    local pillMoved = false
+    local pillInput = nil
+    local pillDragStart = Vector2.new()
+    local pillStartOffset = Vector2.new()
+
+    local function clampPillToViewport(px, py)
+        local vp = GetViewportSize()
+        local w = UI.FloatingPill.AbsoluteSize.X
+        local h = UI.FloatingPill.AbsoluteSize.Y
+        local halfW = math.max(w * 0.5, 40)
+        local cx = math.clamp(px, halfW + 8, math.max(vp.X - halfW - 8, halfW + 8))
+        local cy = math.clamp(py, 8, math.max(vp.Y - h - 8, 8))
+        return cx, cy
+    end
+
+    TrackConnection(UI.FloatingPill.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            pillDragging = true
+            pillMoved = false
+            pillInput = input
+            pillDragStart = Vector2.new(input.Position.X, input.Position.Y)
+            local absPos = UI.FloatingPill.AbsolutePosition
+            local absSize = UI.FloatingPill.AbsoluteSize
+            -- Convert current top-center anchor to pixel coordinates for smooth drag
+            pillStartOffset = Vector2.new(absPos.X + (absSize.X * 0.5), absPos.Y)
+        end
+    end))
+
+    TrackConnection(UserInputService.InputChanged:Connect(function(input)
+        if not pillDragging then return end
+        local isValidMove = (input.UserInputType == Enum.UserInputType.MouseMovement)
+            or (input.UserInputType == Enum.UserInputType.Touch and input == pillInput)
+        if not isValidMove then return end
+
+        local curPos = Vector2.new(input.Position.X, input.Position.Y)
+        local delta = curPos - pillDragStart
+        if not pillMoved and delta.Magnitude >= 6 then
+            pillMoved = true
+            TweenService:Create(UI.PillStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
+        end
+
+        if pillMoved then
+            local nx, ny = clampPillToViewport(pillStartOffset.X + delta.X, pillStartOffset.Y + delta.Y)
+            UI.FloatingPill.Position = UDim2.new(0, math.floor(nx + 0.5), 0, math.floor(ny + 0.5))
+        end
+    end))
+
+    TrackConnection(UserInputService.InputEnded:Connect(function(input)
+        if not pillDragging then return end
+        local isSameEnd = (input == pillInput)
+            or (input.UserInputType == Enum.UserInputType.MouseButton1 and pillInput and pillInput.UserInputType == Enum.UserInputType.MouseButton1)
+        if not isSameEnd then return end
+
+        local wasMoved = pillMoved
+        pillDragging = false
+        pillMoved = false
+        pillInput = nil
+
+        if wasMoved then
+            TweenService:Create(UI.PillStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+        elseif UI.FloatingPill.Visible then
+            ToggleGuiState()
+        end
+    end))
+end
 
 -- Unified Keybind Listener (Window Toggle + Custom Keybinds: Press / Toggle / Hold)
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -2846,6 +2902,9 @@ local ShowPage
 local ApplyTheme
 local SetTransparentBackground
 local Winter3D
+local ShowModalDialog
+local ResetAllSettings
+local UnloadYanzHub
 
 local saveWarningShown = false
 local saveSuccessReported = false
@@ -3018,6 +3077,52 @@ local tabContext = {
     SetSnowBorderEnabled = function(enabled)
         if Winter3D then
             Winter3D.SetSnowBorderEnabled(enabled)
+        end
+    end,
+    PromptResetSettings = function()
+        if ShowModalDialog then
+            ShowModalDialog({
+                Title = "Reset All Settings?",
+                Content = "This will restore all saved toggles, sliders, inputs, keybinds, colors, theme, and 3D winter layers back to defaults.",
+                DismissOnBackdrop = true,
+                Buttons = {
+                    {Title = "Cancel"},
+                    {
+                        Title = "Reset",
+                        Danger = true,
+                        Callback = function()
+                            if ResetAllSettings then
+                                ResetAllSettings()
+                            end
+                        end,
+                    },
+                },
+            })
+        elseif ResetAllSettings then
+            ResetAllSettings()
+        end
+    end,
+    PromptUnloadGui = function()
+        if ShowModalDialog then
+            ShowModalDialog({
+                Title = "Unload YanzHub?",
+                Content = "This will run all cleanup hooks, disconnect listeners, and permanently close the interface.",
+                DismissOnBackdrop = true,
+                Buttons = {
+                    {Title = "Cancel"},
+                    {
+                        Title = "Unload",
+                        Danger = true,
+                        Callback = function()
+                            if UnloadYanzHub then
+                                UnloadYanzHub()
+                            end
+                        end,
+                    },
+                },
+            })
+        elseif UnloadYanzHub then
+            UnloadYanzHub()
         end
     end,
 }
@@ -4352,15 +4457,36 @@ end
 -- [ 9. BUTTON / WINDOW TOGGLE KEYBIND RENDERER ]
 function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     local btnLabelText = isKeybind and windowToggleKey.Name or (type(definition.buttonLabel) == "string" and definition.buttonLabel ~= "" and definition.buttonLabel or nil)
+    local customIconName = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local hasText = btnLabelText ~= nil
-    local pillWidth = isKeybind and 88 or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128) or 36)
+    local isDanger = definition.danger == true
+    local showIcon = (not isKeybind) and (customIconName ~= nil or not hasText)
+    local iconToUse = customIconName or "refresh"
+
+    local pillWidth
+    if isKeybind then
+        pillWidth = 88
+    elseif hasText and showIcon then
+        pillWidth = math.clamp(#btnLabelText * 7 + 40, 74, 146)
+    elseif hasText then
+        pillWidth = math.clamp(#btnLabelText * 7 + 24, 54, 128)
+    else
+        pillWidth = 36
+    end
+
+    local idleBg = isDanger and THEME.DangerSurface or THEME.Elevated
+    local idleStroke = isDanger and THEME.Danger or THEME.Border
+    local idleTextCol = isDanger and THEME.Danger or THEME.TextPrimary
+    local idleIconCol = isDanger and THEME.Danger or THEME.TextSecondary
+    local hoverBg = isDanger and THEME.Danger or THEME.Accent
+    local hoverFg = isDanger and Color3.fromRGB(255, 255, 255) or THEME.AccentInverse
 
     local actionPill = Instance.new("Frame")
     actionPill.Parent = row
     actionPill.AnchorPoint = Vector2.new(1, 0.5)
     actionPill.Position = UDim2.new(1, -14, 0.5, 0)
     actionPill.Size = UDim2.new(0, pillWidth, 0, 28)
-    actionPill.BackgroundColor3 = THEME.Elevated
+    actionPill.BackgroundColor3 = idleBg
     actionPill.ZIndex = 6
 
     local pillCorner = Instance.new("UICorner")
@@ -4368,20 +4494,33 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     pillCorner.Parent = actionPill
 
     local pillStroke = Instance.new("UIStroke")
-    pillStroke.Color = THEME.Border
+    pillStroke.Color = idleStroke
     pillStroke.Thickness = 1
+    pillStroke.Transparency = isDanger and 0.45 or 0
     pillStroke.Parent = actionPill
+
+    local actionIcon = nil
+    if showIcon then
+        actionIcon = IconEngine.Create(iconToUse, actionPill, 13, idleIconCol, 7)
+        if hasText then
+            actionIcon.AnchorPoint = Vector2.new(0, 0.5)
+            actionIcon.Position = UDim2.new(0, 10, 0.5, 0)
+        else
+            actionIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            actionIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
+    end
 
     local actionText = Instance.new("TextLabel")
     actionText.Parent = actionPill
     actionText.BackgroundTransparency = 1
-    actionText.Position = UDim2.new(0, 8, 0, 0)
-    actionText.Size = UDim2.new(1, -16, 1, 0)
+    actionText.Position = UDim2.new(0, (hasText and showIcon) and 28 or 8, 0, 0)
+    actionText.Size = UDim2.new(1, (hasText and showIcon) and -36 or -16, 1, 0)
     actionText.Font = Enum.Font.GothamBold
     actionText.Text = btnLabelText or ""
-    actionText.TextColor3 = THEME.TextPrimary
+    actionText.TextColor3 = idleTextCol
     actionText.TextSize = 11
-    actionText.TextXAlignment = Enum.TextXAlignment.Center
+    actionText.TextXAlignment = (hasText and showIcon) and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
     actionText.TextTruncate = Enum.TextTruncate.AtEnd
     actionText.Visible = hasText
     actionText.ZIndex = 7
@@ -4389,27 +4528,29 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
         keybindValueLabel = actionText
     end
 
-    local actionIcon = (not hasText) and IconEngine.Create("refresh", actionPill, 14, THEME.TextSecondary, 7) or nil
-    if actionIcon then
-        actionIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-        actionIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-    end
-
     row.MouseEnter:Connect(function()
-        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
+        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = hoverBg}):Play()
+        if isDanger then
+            TweenService:Create(pillStroke, TWEEN_FAST, {Transparency = 0}):Play()
+        end
         if hasText then
-            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
-        elseif actionIcon then
-            IconEngine.SetColor(actionIcon, THEME.AccentInverse, true)
+            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = hoverFg}):Play()
+        end
+        if actionIcon then
+            IconEngine.SetColor(actionIcon, hoverFg, true)
         end
     end)
 
     row.MouseLeave:Connect(function()
-        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Elevated}):Play()
+        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = idleBg}):Play()
+        if isDanger then
+            TweenService:Create(pillStroke, TWEEN_FAST, {Transparency = 0.45}):Play()
+        end
         if hasText then
-            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.TextPrimary}):Play()
-        elseif actionIcon then
-            IconEngine.SetColor(actionIcon, THEME.TextSecondary, true)
+            TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = idleTextCol}):Play()
+        end
+        if actionIcon then
+            IconEngine.SetColor(actionIcon, idleIconCol, true)
         end
     end)
 
@@ -4418,7 +4559,7 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
             ConfigStore.capturingKeybind = nil
             isCapturingWindowToggleKey = true
             actionText.Text = "Press key..."
-            ShowNotification("Press any keyboard key to set the GUI toggle shortcut.", "Settings", THEME.Accent)
+            ShowNotification("Press any keyboard key to set the GUI toggle shortcut.", "Settings", THEME.Accent, "key")
         elseif type(definition.onClick) == "function" then
             task.spawn(definition.onClick)
         end
@@ -6435,7 +6576,7 @@ ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle
 -- -------------------------------------------------------------
 -- [ MODAL / CONFIRMATION DIALOG SYSTEM ]
 -- -------------------------------------------------------------
-local function ShowModalDialog(options)
+ShowModalDialog = function(options)
     options = type(options) == "table" and options or {}
 
     local existing = UI.MainFrame:FindFirstChild("YanzModalOverlay")
@@ -6614,21 +6755,9 @@ end
 -- Backward-compatible: without CreateWindow(), the original
 -- YanzHub interface starts exactly as before.
 -- =============================================================
-local YanzHubLibrary = {
-    Version = "2.1.0",
-    Name = "YanzHub UI Library",
-    Flags = ConfigStore.flags,
-}
+local apiWindow = nil
 
-function YanzHubLibrary:GetFlag(flagName)
-    return ConfigStore.flags[flagName]
-end
-
-function YanzHubLibrary:SaveSettings()
-    return SaveSettings and SaveSettings() == true or false
-end
-
-function YanzHubLibrary:ResetSettings()
+ResetAllSettings = function()
     table.clear(toggleStates)
     table.clear(pendingSavedToggleStates)
     table.clear(dropdownStore.values)
@@ -6654,8 +6783,57 @@ function YanzHubLibrary:ResetSettings()
     end
     ApplyTheme("Black", false, true)
     if SaveSettings then SaveSettings() end
-    ShowNotification("All saved settings have been reset to defaults.", "Settings", THEME.Success)
+    ShowNotification("All saved settings have been reset to defaults.", "Settings", THEME.Success, "trash")
     return true
+end
+
+UnloadYanzHub = function()
+    for _, fn in ipairs(unloadCallbacks) do
+        if type(fn) == "function" then
+            pcall(fn)
+        end
+    end
+    table.clear(unloadCallbacks)
+    table.clear(ConfigStore.customKeybinds)
+    table.clear(ConfigStore.flags)
+
+    for _, connection in ipairs(persistentConnections) do
+        pcall(function()
+            connection:Disconnect()
+        end)
+    end
+    table.clear(persistentConnections)
+
+    if YanzHubUI and YanzHubUI.Parent then
+        YanzHubUI:Destroy()
+    end
+    apiWindow = nil
+end
+
+local YanzHubLibrary = {
+    Version = "2.2.0",
+    Name = "YanzHub UI Library",
+    Flags = ConfigStore.flags,
+}
+
+function YanzHubLibrary:GetFlag(flagName)
+    return ConfigStore.flags[flagName]
+end
+
+function YanzHubLibrary:GetIcons()
+    return IconEngine.List()
+end
+
+function YanzHubLibrary:SaveSettings()
+    return SaveSettings and SaveSettings() == true or false
+end
+
+function YanzHubLibrary:ResetSettings()
+    return ResetAllSettings()
+end
+
+function YanzHubLibrary:Destroy()
+    UnloadYanzHub()
 end
 
 function YanzHubLibrary:GetSettingsStatus()
@@ -6669,8 +6847,6 @@ function YanzHubLibrary:GetSettingsStatus()
         ToggleKey = windowToggleKey.Name,
     }
 end
-
-local apiWindow = nil
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
@@ -6799,11 +6975,21 @@ function YanzHubLibrary:CreateWindow(options)
         ApplyTheme(themeName, true)
     end
 
-    function window:Notify(message, title, accentColor)
+    function window:Notify(message, title, accentColor, iconName)
+        if type(message) == "table" then
+            ShowNotification(
+                tostring(message.Content or message.Message or message.Description or ""),
+                message.Title or self.Name,
+                message.Color or message.AccentColor or THEME.Accent,
+                message.Icon or message.icon
+            )
+            return
+        end
         ShowNotification(
             tostring(message or ""),
             title or self.Name,
-            accentColor or THEME.Accent
+            accentColor or THEME.Accent,
+            iconName
         )
     end
 
@@ -6885,6 +7071,8 @@ function YanzHubLibrary:CreateWindow(options)
                 title = title,
                 description = controlOptions.Description or "",
                 buttonLabel = controlOptions.ButtonText or controlOptions.Label,
+                icon = controlOptions.Icon or controlOptions.icon,
+                danger = controlOptions.Danger == true,
                 compact = controlOptions.Compact == true,
                 onClick = function()
                     if callback then
@@ -7646,23 +7834,7 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
-        for _, fn in ipairs(unloadCallbacks) do
-            if type(fn) == "function" then
-                pcall(fn)
-            end
-        end
-        table.clear(unloadCallbacks)
-        table.clear(ConfigStore.customKeybinds)
-        table.clear(ConfigStore.flags)
-
-        for _, connection in ipairs(persistentConnections) do
-            pcall(function()
-                connection:Disconnect()
-            end)
-        end
-
-        YanzHubUI:Destroy()
-        apiWindow = nil
+        UnloadYanzHub()
     end
 
     window.Tabs = {}
