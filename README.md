@@ -4,6 +4,14 @@ A customizable Roblox UI library designed for executor-based Luau environments, 
 
 The repository contains the library implementation and a complete example script demonstrating its public API.
 
+## Welcome to **YANZ**
+
+**↓ LINK INVITE ↓**
+
+> https://discord.gg/mNGeUVcjKB
+
+Join the YANZ Discord community for updates, announcements, support, and discussions.
+
 ## Table of Contents
 
 - [Overview](#overview)
