@@ -6698,8 +6698,6 @@ end
 
 -- =============================================================
 -- [ PUBLIC UI LIBRARY API ]
--- Backward-compatible: without CreateWindow(), the original
--- YanzHub interface starts exactly as before.
 -- =============================================================
 local YanzHubLibrary = {
     Version = "2.2.0",
