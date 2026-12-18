@@ -1,4 +1,4 @@
--- Yanz Hub - (v8.3.1 - Android & PC)
+-- Yanz Hub - (v8.4 - Android & PC)
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -55,7 +55,7 @@ local function TrackConnection(connection)
     return connection
 end
 
--- [ MAIN SCREEN GUI (MOBILE) ]
+-- [ MAIN SCREEN GUI (DELTA / MOBILE) ]
 local YanzHubUI = Instance.new("ScreenGui")
 YanzHubUI.Name = "YanzHubUI"
 YanzHubUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -269,7 +269,7 @@ local Assets = (function()
         end)
     end
 
-    -- [ CUSTOM HUB LOGO ENGINE ]
+    -- [ CUSTOM HUB LOGO ENGINE) ]
     local hubLogoCache = {}
     local hubLogoTargets = {}
 
@@ -492,9 +492,7 @@ local Assets = (function()
     }
 end)()
 
--- -------------------------------------------------------------
 -- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
--- -------------------------------------------------------------
 local WINDOW_RADIUS = 12
 local SIDEBAR_WIDTH = 212
 local HEADER_HEIGHT = 54
@@ -769,9 +767,7 @@ local TWEEN_SMOOTH = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDire
 local TWEEN_SPRING = TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local TWEEN_TOGGLE = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
--- -------------------------------------------------------------
--- [ CORNER-SAFE SURFACE HELPER (ZERO CORNER BLEED) ]
--- -------------------------------------------------------------
+-- [ CORNER-SAFE SURFACE HELPER ]
 local function CreateCornerSafeSurface(parent, color, radius, roundedCorners, zIndex)
     local surface = Instance.new("Frame")
     surface.Name = "CornerSafeBg"
@@ -848,9 +844,7 @@ local function UpdateCornerSafeSurface(surface, newColor, animated, newTranspare
     end
 end
 
--- -------------------------------------------------------------
 -- [ PROCEDURAL VECTOR ICON ENGINE ]
--- -------------------------------------------------------------
 local IconEngine = {}
 
 local function AddPart(parent, props)
@@ -923,61 +917,109 @@ local IconAliases = {
     run = "play",
     start = "play",
     view = "eye",
-    speed = "bolt",
-    flash = "bolt",
-    fast = "bolt",
-    boost = "bolt",
-    vehicle = "car",
-    drive = "car",
-    auto = "car",
-    vip = "crown",
-    king = "crown",
-    premium = "crown",
-    rank = "crown",
-    health = "heart",
+    exit = "power",
+    shutdown = "power",
+    off = "power",
+    leave = "logout",
+    signout = "logout",
+    sign = "logout",
+    script = "code",
+    dev = "code",
+    developer = "code",
+    bug = "code",
+    console = "terminal",
+    cmd = "terminal",
+    shell = "terminal",
+    love = "heart",
     hp = "heart",
-    heal = "heart",
-    god = "heart",
-    kill = "skull",
-    death = "skull",
-    boss = "skull",
-    enemy = "skull",
-    loot = "chest",
-    box = "chest",
-    crate = "chest",
-    drop = "chest",
-    notify = "bell",
+    health = "heart",
+    bolt = "zap",
+    lightning = "zap",
+    energy = "zap",
+    speed = "zap",
+    banner = "flag",
+    report = "flag",
+    king = "crown",
+    queen = "crown",
+    rank = "crown",
+    vip = "crown",
+    diamond = "gem",
+    crystal = "gem",
+    present = "gift",
+    reward = "gift",
+    daily = "gift",
+    time = "timer",
+    stopwatch = "timer",
+    notif = "bell",
     notification = "bell",
-    ping = "bell",
-    timer = "clock",
-    time = "clock",
-    afk = "clock",
-    delay = "clock",
-    flame = "fire",
-    hot = "fire",
-    aura = "fire",
-    power = "fire",
-    quest = "compass",
-    nav = "compass",
-    navigate = "compass",
-    waypoint = "compass",
-    players = "users",
-    party = "users",
+    alarm = "bell",
+    import = "download",
+    export = "upload",
+    share = "upload",
+    write = "edit",
+    pencil = "edit",
+    rename = "edit",
+    add = "plus",
+    create = "plus",
+    new = "plus",
+    subtract = "minus",
+    account = "user",
+    profile = "user",
+    person = "user",
+    people = "users",
     team = "users",
     friends = "users",
-    code = "terminal",
-    console = "terminal",
-    script = "terminal",
-    dev = "terminal",
-    import = "download",
-    load = "download",
-    export = "upload",
-    open = "unlock",
+    aim = "target",
+    focus = "target",
+    scope = "crosshair",
+    dead = "skull",
+    death = "skull",
+    flame = "fire",
+    hot = "fire",
+    day = "sun",
+    light = "sun",
+    night = "moon",
+    dark = "moon",
+    weather = "cloud",
+    cold = "snowflake",
+    freeze = "snowflake",
+    winter = "snowflake",
+    block = "ban",
+    mute = "ban",
+    help = "question",
+    faq = "question",
+    guide = "book",
+    docs = "book",
+    wiki = "book",
+    stats = "chart",
+    graph = "chart",
+    analytics = "chart",
+    win = "trophy",
+    champion = "trophy",
+    award = "medal",
+    fly = "rocket",
+    launch = "rocket",
+    more = "grid",
+    tiles = "grid",
+    menu = "list",
+    rows = "list",
+    funnel = "filter",
+    location = "pin",
+    marker = "pin",
+    photo = "image",
+    picture = "image",
+    gallery = "image",
+    song = "music",
+    note = "music",
+    audio = "music",
+    sound = "volume",
+    speaker = "volume",
+    voice = "volume",
 }
 
 local IconBuilders = {}
 
--- [ ORIGINAL 18 CORE ICONS ]
+-- [ ICONS ]
 IconBuilders.hub_logo = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Rot = 45, Color = c, Stroke = 1.6, Radius = UDim.new(0, 3), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.28, 0, 0.28, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
@@ -1087,18 +1129,14 @@ IconBuilders.resize_grip = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.73, 0, 0.73, 0), Size = UDim2.new(0.40, 0, 0, 1.5), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
 end
 
--- [ NEW v8.3 — GAME & MAIN MENU ICONS ]
 IconBuilders.home = function(h, c, z)
-    -- Pitched roof
     AddPart(h, {Pos = UDim2.new(0.32, 0, 0.30, 0), Size = UDim2.new(0.50, 0, 0, 1.6), Rot = -38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.68, 0, 0.30, 0), Size = UDim2.new(0.50, 0, 0, 1.6), Rot = 38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    -- House body & door
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.60, 0, 0.44, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.72, 0), Size = UDim2.new(0.20, 0, 0.26, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
 end
 
 IconBuilders.farm = function(h, c, z)
-    -- Vertical sprout stem + angled leaves + ground bar
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.54, 0), Size = UDim2.new(0, 1.6, 0.56, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.32, 0, 0.34, 0), Size = UDim2.new(0.34, 0, 0.20, 0), Rot = 32, Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.68, 0, 0.30, 0), Size = UDim2.new(0.34, 0, 0.20, 0), Rot = -32, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
@@ -1106,7 +1144,6 @@ IconBuilders.farm = function(h, c, z)
 end
 
 IconBuilders.money = function(h, c, z)
-    -- Coin ring + stylized "$" vertical & horizontal bars
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.84, 0, 0.84, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.4, 0.54, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.30, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1115,7 +1152,6 @@ IconBuilders.money = function(h, c, z)
 end
 
 IconBuilders.combat = function(h, c, z)
-    -- Crossed blades & dual crossguards
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.46, 0), Size = UDim2.new(0.82, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.46, 0), Size = UDim2.new(0.82, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.28, 0, 0.72, 0), Size = UDim2.new(0.28, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
@@ -1123,14 +1159,12 @@ IconBuilders.combat = function(h, c, z)
 end
 
 IconBuilders.sword = function(h, c, z)
-    -- Single diagonal blade + crossguard + pommel
     AddPart(h, {Pos = UDim2.new(0.56, 0, 0.44, 0), Size = UDim2.new(0.76, 0, 0, 2.0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.34, 0, 0.66, 0), Size = UDim2.new(0.34, 0, 0, 1.8), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.22, 0, 0.78, 0), Size = UDim2.new(0.18, 0, 0.18, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
 end
 
 IconBuilders.teleport = function(h, c, z)
-    -- Warp portal ring + launch arrow
     AddPart(h, {Pos = UDim2.new(0.46, 0, 0.56, 0), Size = UDim2.new(0.64, 0, 0.64, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.62, 0, 0.38, 0), Size = UDim2.new(0.44, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.72, 0, 0.22, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1138,7 +1172,6 @@ IconBuilders.teleport = function(h, c, z)
 end
 
 IconBuilders.map = function(h, c, z)
-    -- Map pin head + pointed drop base + ground horizon
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.50, 0, 0.50, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.18, 0, 0.18, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0, 1.8, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
@@ -1146,7 +1179,6 @@ IconBuilders.map = function(h, c, z)
 end
 
 IconBuilders.server = function(h, c, z)
-    -- Two stacked server rack blades + status LEDs
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.82, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0.82, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.24, 0, 0.30, 0), Size = UDim2.new(0, 2.5, 0, 2.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1162,7 +1194,6 @@ IconBuilders.globe = function(h, c, z)
 end
 
 IconBuilders.shop = function(h, c, z)
-    -- Shopping bag handle + body + tag dot
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.28, 0), Size = UDim2.new(0.38, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.72, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.38, 0, 0.52, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
@@ -1170,7 +1201,6 @@ IconBuilders.shop = function(h, c, z)
 end
 
 IconBuilders.misc = function(h, c, z)
-    -- Rounded capsule with 3 horizontal dots
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.86, 0, 0.54, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.28, 0, 0.5, 0), Size = UDim2.new(0, 2.6, 0, 2.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.50, 0, 0.5, 0), Size = UDim2.new(0, 2.6, 0, 2.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1178,13 +1208,11 @@ IconBuilders.misc = function(h, c, z)
 end
 
 IconBuilders.wrench = function(h, c, z)
-    -- Diagonal wrench shaft + open jaw head
     AddPart(h, {Pos = UDim2.new(0.42, 0, 0.58, 0), Size = UDim2.new(0.64, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.68, 0, 0.32, 0), Size = UDim2.new(0.36, 0, 0.36, 0), Color = c, Stroke = 1.6, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.22, 0, 0.78, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
--- [ NEW v8.3 — SYSTEM & STATUS ICONS ]
 IconBuilders.info = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.84, 0, 0.84, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0, 2.4, 0, 2.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1192,7 +1220,6 @@ IconBuilders.info = function(h, c, z)
 end
 
 IconBuilders.warning = function(h, c, z)
-    -- Rotated caution diamond + exclamation mark
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.new(0, 1.8, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1212,14 +1239,12 @@ IconBuilders.key = function(h, c, z)
 end
 
 IconBuilders.lock = function(h, c, z)
-    -- Shackle + padlock body + keyhole
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.40, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.68, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0, 2.6, 0, 4.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
 end
 
 IconBuilders.save = function(h, c, z)
-    -- Floppy disk frame + top shutter + bottom label
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.76, 0, 0.76, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.46, 0, 0.25, 0), Size = UDim2.new(0.36, 0, 0.22, 0), Color = c, Stroke = 1.2, Radius = UDim.new(0, 1), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0.46, 0, 0.26, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
@@ -1249,7 +1274,6 @@ IconBuilders.link = function(h, c, z)
 end
 
 IconBuilders.discord = function(h, c, z)
-    -- Stylized headset/gamepad bubble + 2 bright eyes
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.86, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 6), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.36, 0, 0.52, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.64, 0, 0.52, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
@@ -1257,7 +1281,6 @@ IconBuilders.discord = function(h, c, z)
 end
 
 IconBuilders.play = function(h, c, z)
-    -- Clean right-pointing play triangle outline
     AddPart(h, {Pos = UDim2.new(0.30, 0, 0.50, 0), Size = UDim2.new(0, 1.8, 0.64, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.55, 0, 0.36, 0), Size = UDim2.new(0.56, 0, 0, 1.8), Rot = 30, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.55, 0, 0.64, 0), Size = UDim2.new(0.56, 0, 0, 1.8), Rot = -30, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
@@ -1279,102 +1302,285 @@ IconBuilders.star = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
--- [ NEW v8.3.1 — EXTRA HUB & UTILITY ICONS (+15) ]
-IconBuilders.bolt = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.46, 0, 0.30, 0), Size = UDim2.new(0.42, 0, 0, 2.0), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.46, 0, 0, 2.0), Rot = 0, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.54, 0, 0.70, 0), Size = UDim2.new(0.42, 0, 0, 2.0), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+IconBuilders.power = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.56, 0), Size = UDim2.new(0.70, 0, 0.70, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.26, 0), Size = UDim2.new(0, 1.8, 0.36, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
-IconBuilders.car = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.36, 0), Size = UDim2.new(0.52, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.58, 0), Size = UDim2.new(0.84, 0, 0.30, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.28, 0, 0.76, 0), Size = UDim2.new(0.20, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.76, 0), Size = UDim2.new(0.20, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+IconBuilders.logout = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.5, 0), Size = UDim2.new(0.42, 0, 0.70, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.5, 0), Size = UDim2.new(0.34, 0, 0, 1.7), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.76, 0, 0.36, 0), Size = UDim2.new(0.22, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.76, 0, 0.64, 0), Size = UDim2.new(0.22, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
-IconBuilders.crown = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.72, 0), Size = UDim2.new(0.76, 0, 0.22, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.48, 0), Size = UDim2.new(0, 1.6, 0.36, 0), Rot = -14, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.42, 0), Size = UDim2.new(0, 1.8, 0.44, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.48, 0), Size = UDim2.new(0, 1.6, 0.36, 0), Rot = 14, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.22, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-end
-
-IconBuilders.heart = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.35, 0, 0.38, 0), Size = UDim2.new(0.42, 0, 0.42, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.65, 0, 0.38, 0), Size = UDim2.new(0.42, 0, 0.42, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.56, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-end
-
-IconBuilders.skull = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.42, 0), Size = UDim2.new(0.74, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.76, 0), Size = UDim2.new(0.42, 0, 0.22, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.42, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.42, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-end
-
-IconBuilders.chest = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.54, 0), Size = UDim2.new(0.82, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.44, 0), Size = UDim2.new(0.82, 0, 0, 1.4), Color = c, Fill = true, ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.48, 0), Size = UDim2.new(0.18, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z + 2})
-end
-
-IconBuilders.bell = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.46, 0), Size = UDim2.new(0.60, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 6), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.72, 0), Size = UDim2.new(0.80, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.84, 0), Size = UDim2.new(0.20, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-end
-
-IconBuilders.clock = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.82, 0, 0.82, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.36, 0), Size = UDim2.new(0, 1.6, 0.30, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.54, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Rot = 24, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-end
-
-IconBuilders.fire = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.58, 0), Size = UDim2.new(0.64, 0, 0.64, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.32, 0), Size = UDim2.new(0.32, 0, 0.36, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 3), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0.24, 0, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-end
-
-IconBuilders.compass = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.84, 0, 0.84, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.52, 0, 0.16, 0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-end
-
-IconBuilders.users = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.32, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.74, 0), Size = UDim2.new(0.56, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.70, 0, 0.36, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.74, 0, 0.72, 0), Size = UDim2.new(0.34, 0, 0.24, 0), Color = c, Stroke = 1.2, Radius = UDim.new(1, 0), ZIndex = z})
+IconBuilders.code = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.30, 0, 0.42, 0), Size = UDim2.new(0.32, 0, 0, 1.7), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.30, 0, 0.58, 0), Size = UDim2.new(0.32, 0, 0, 1.7), Rot = 55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.70, 0, 0.42, 0), Size = UDim2.new(0.32, 0, 0, 1.7), Rot = 55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.70, 0, 0.58, 0), Size = UDim2.new(0.32, 0, 0, 1.7), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
 end
 
 IconBuilders.terminal = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.86, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0, 1.5), Rot = 38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.58, 0), Size = UDim2.new(0.24, 0, 0, 1.5), Rot = -38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.62, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.86, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.40, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Rot = -50, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.56, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Rot = 50, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.60, 0, 0.64, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.heart = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.36, 0), Size = UDim2.new(0.38, 0, 0.38, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.36, 0), Size = UDim2.new(0.38, 0, 0.38, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.56, 0, 0.56, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+end
+
+IconBuilders.zap = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.58, 0, 0.26, 0), Size = UDim2.new(0.34, 0, 0.40, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.44, 0, 0.60, 0), Size = UDim2.new(0.34, 0, 0.44, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.42, 0, 0.44, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+end
+
+IconBuilders.flag = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.26, 0, 0.52, 0), Size = UDim2.new(0, 1.7, 0.76, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.58, 0, 0.32, 0), Size = UDim2.new(0.52, 0, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z + 1})
+end
+
+IconBuilders.crown = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0.74, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.24, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.24, 0, 0.46, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.76, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = -18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+end
+
+IconBuilders.gem = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.66, 0, 0.66, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.38, 0, 0, 1.3), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.gift = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.36, 0, 0.24, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.72, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0, 1.6, 0.46, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0, 1.6, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+end
+
+IconBuilders.timer = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.58, 0), Size = UDim2.new(0.70, 0, 0.70, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.58, 0), Size = UDim2.new(0, 1.6, 0.28, 0), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.16, 0), Size = UDim2.new(0.20, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.16, 0), Size = UDim2.new(0.20, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.bell = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.58, 0, 0.60, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.18, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.84, 0), Size = UDim2.new(0.20, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
 IconBuilders.download = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.38, 0), Size = UDim2.new(0, 1.8, 0.48, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.54, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.60, 0, 0.54, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.82, 0), Size = UDim2.new(0.74, 0, 0, 1.8), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0, 1.8, 0.32, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.37, 0, 0.28, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.63, 0, 0.28, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.62, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
 end
 
 IconBuilders.upload = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.44, 0), Size = UDim2.new(0, 1.8, 0.48, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.28, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.60, 0, 0.28, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.82, 0), Size = UDim2.new(0.74, 0, 0, 1.8), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.60, 0), Size = UDim2.new(0, 1.8, 0.32, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.37, 0, 0.68, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.63, 0, 0.68, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.14, 0), Size = UDim2.new(0, 1.8, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.62, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
 end
 
-IconBuilders.unlock = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.28, 0), Size = UDim2.new(0.38, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0.68, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0, 2.6, 0, 4.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+IconBuilders.edit = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.60, 0), Size = UDim2.new(0.52, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.34, 0), Size = UDim2.new(0.34, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.24, 0, 0.76, 0), Size = UDim2.new(0.26, 0, 0.16, 0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+end
+
+IconBuilders.plus = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.70, 0, 0, 2.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 2.0, 0.70, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.minus = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.70, 0, 0, 2.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.user = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.32, 0), Size = UDim2.new(0.36, 0, 0.36, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.78, 0), Size = UDim2.new(0.70, 0, 0.36, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.users = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.34, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.76, 0), Size = UDim2.new(0.54, 0, 0.32, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.70, 0, 0.36, 0), Size = UDim2.new(0.26, 0, 0.26, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.74, 0), Size = UDim2.new(0.42, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.target = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.82, 0, 0.82, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.48, 0, 0.48, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.crosshair = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.80, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.6, 0.26, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.skull = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.new(0.64, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.42, 0), Size = UDim2.new(0.14, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.42, 0), Size = UDim2.new(0.14, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.42, 0, 0.76, 0), Size = UDim2.new(0, 1.4, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.58, 0, 0.76, 0), Size = UDim2.new(0, 1.4, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.fire = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.62, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.30, 0, 0.40, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.66, 0), Size = UDim2.new(0.20, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.sun = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.44, 0, 0.44, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    for i = 0, 7 do
+        local a = math.rad(i * 45)
+        AddPart(h, {
+            Pos = UDim2.new(0.5 + math.cos(a) * 0.34, 0, 0.5 + math.sin(a) * 0.34, 0),
+            Size = UDim2.new(0.20, 0, 0, 1.6),
+            Rot = math.deg(a),
+            Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z,
+        })
+    end
+end
+
+IconBuilders.moon = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.44, 0, 0.5, 0), Size = UDim2.new(0.72, 0, 0.72, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    local cutout = AddPart(h, {Pos = UDim2.new(0.63, 0, 0.40, 0), Size = UDim2.new(0.58, 0, 0.58, 0), Color = THEME.Canvas, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    cutout:SetAttribute("IconTintFill", nil)
+    cutout:SetAttribute("IconTintCutout", true)
+end
+
+IconBuilders.cloud = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.44, 0), Size = UDim2.new(0.40, 0, 0.40, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.52, 0), Size = UDim2.new(0.46, 0, 0.36, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.66, 0), Size = UDim2.new(0.72, 0, 0.26, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.snowflake = function(h, c, z)
+    for i = 0, 2 do
+        AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.84, 0, 0, 1.5), Rot = i * 60, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.14, 0, 0.14, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.ban = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.82, 0, 0.82, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.74, 0, 0, 1.7), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.question = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0.40, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.58, 0), Size = UDim2.new(0, 1.7, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.80, 0), Size = UDim2.new(0, 2.4, 0, 2.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.book = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.76, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.4, 0.56, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.chart = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.28, 0, 0.62, 0), Size = UDim2.new(0.14, 0, 0.36, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.14, 0, 0.56, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.40, 0), Size = UDim2.new(0.14, 0, 0.80, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.80, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.trophy = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.48, 0, 0.44, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 4), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0.14, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.46, 0, 0.12, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.medal = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.26, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.26, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = -18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+end
+
+IconBuilders.rocket = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.40, 0), Size = UDim2.new(0.42, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.72, 0), Size = UDim2.new(0.22, 0, 0.28, 0), Rot = 24, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.72, 0), Size = UDim2.new(0.22, 0, 0.28, 0), Rot = -24, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.84, 0), Size = UDim2.new(0.18, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.grid = function(h, c, z)
+    local cells = {
+        UDim2.new(0.28, 0, 0.28, 0),
+        UDim2.new(0.72, 0, 0.28, 0),
+        UDim2.new(0.28, 0, 0.72, 0),
+        UDim2.new(0.72, 0, 0.72, 0),
+    }
+    for i, pos in ipairs(cells) do
+        AddPart(h, {Pos = pos, Size = UDim2.new(0.36, 0, 0.36, 0), Color = c, Fill = (i % 2 == 0), Stroke = (i % 2 == 1) and 1.3 or nil, Radius = UDim.new(0, 2), ZIndex = z})
+    end
+end
+
+IconBuilders.list = function(h, c, z)
+    for i = 0, 2 do
+        local y = 0.28 + i * 0.22
+        AddPart(h, {Pos = UDim2.new(0.22, 0, y, 0), Size = UDim2.new(0, 2.4, 0, 2.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+        AddPart(h, {Pos = UDim2.new(0.60, 0, y, 0), Size = UDim2.new(0.52, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+end
+
+IconBuilders.filter = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0, 1.7), Rot = -38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.68, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0, 1.7), Rot = 38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.34, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z + 1})
+end
+
+IconBuilders.pin = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.72, 0), Size = UDim2.new(0, 1.8, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.camera = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.80, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 4), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.28, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.24, 0), Size = UDim2.new(0.30, 0, 0.14, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z + 1})
+end
+
+IconBuilders.image = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.34, 0), Size = UDim2.new(0.14, 0, 0.14, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.70, 0), Size = UDim2.new(0.34, 0, 0, 1.6), Rot = -32, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.56, 0), Size = UDim2.new(0.34, 0, 0, 1.6), Rot = -32, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.music = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.36, 0), Size = UDim2.new(0, 1.8, 0.44, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.28, 0), Size = UDim2.new(0.24, 0, 0.16, 0), Rot = -18, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.68, 0), Size = UDim2.new(0.24, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.volume = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.28, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.46, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.46, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.5, 0), Size = UDim2.new(0.26, 0, 0.52, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
 function IconEngine.ResolveName(iconName)
@@ -1419,7 +1625,6 @@ function IconEngine.Create(iconName, parent, sizePx, color, zIndex)
     local c = color or THEME.TextPrimary
     local z = holder.ZIndex
 
-    -- Support direct Roblox image assets (rbxassetid://, rbxthumb://, or numeric ID)
     if type(iconName) == "string" then
         local asset = nil
         if string.match(iconName, "^rbxassetid://") or string.match(iconName, "^rbxthumb://") then
@@ -1461,6 +1666,12 @@ function IconEngine.SetColor(iconHolder, newColor, animated)
             else
                 desc.BackgroundColor3 = newColor
             end
+        elseif desc:IsA("Frame") and desc:GetAttribute("IconTintCutout") then
+            if animated then
+                TweenService:Create(desc, TWEEN_FAST, {BackgroundColor3 = THEME.Canvas}):Play()
+            else
+                desc.BackgroundColor3 = THEME.Canvas
+            end
         elseif desc:IsA("UIStroke") and desc:GetAttribute("IconTintStroke") then
             if animated then
                 TweenService:Create(desc, TWEEN_FAST, {Color = newColor}):Play()
@@ -1477,9 +1688,7 @@ function IconEngine.SetColor(iconHolder, newColor, animated)
     end
 end
 
--- -------------------------------------------------------------
 -- [ STACKED TOAST NOTIFICATION SYSTEM ]
--- -------------------------------------------------------------
 local notificationsDisabled = false
 local ShowNotification
 local SetNotificationsDisabled
@@ -1643,9 +1852,7 @@ end
 -- =============================================================
 local TabModules = {}
 
--- -------------------------------------------------------------
 -- [ TAB 1: GENERAL ]
--- -------------------------------------------------------------
 function TabModules.General(ctx)
     return {
         Name = "General",
@@ -1677,9 +1884,7 @@ function TabModules.General(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 2: RAIDS ]
--- -------------------------------------------------------------
 function TabModules.Raids(ctx)
     return {
         Name = "Raids",
@@ -1696,7 +1901,7 @@ function TabModules.Raids(ctx)
                 description = "Automatically join and complete raids",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Raid ตรงนี้
+
                     ctx.Notify("Auto Raid " .. (enabled and "enabled." or "disabled."), "Raids", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1705,7 +1910,7 @@ function TabModules.Raids(ctx)
                 description = "Use conservative settings during raids",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Raid Safe Mode ตรงนี้
+
                     ctx.Notify("Safe Mode " .. (enabled and "enabled." or "disabled."), "Raids", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1714,7 +1919,7 @@ function TabModules.Raids(ctx)
                 description = "Start a raid when a party is available",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Start ตรงนี้
+
                     ctx.Notify("Auto Start " .. (enabled and "enabled." or "disabled."), "Raids", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1722,9 +1927,7 @@ function TabModules.Raids(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 3: HOGYOKU ]
--- -------------------------------------------------------------
 function TabModules.Hogyoku(ctx)
     return {
         Name = "Hogyoku",
@@ -1741,7 +1944,7 @@ function TabModules.Hogyoku(ctx)
                 description = "Collect nearby Hogyoku rewards",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Collect ตรงนี้
+  
                     ctx.Notify("Auto Collect " .. (enabled and "enabled." or "disabled."), "Hogyoku", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1750,7 +1953,7 @@ function TabModules.Hogyoku(ctx)
                 description = "Claim available Hogyoku rewards",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Claim ตรงนี้
+
                     ctx.Notify("Auto Claim " .. (enabled and "enabled." or "disabled."), "Hogyoku", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1759,7 +1962,7 @@ function TabModules.Hogyoku(ctx)
                 description = "Pause collection when the character is in danger",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Hogyoku Safe Mode ตรงนี้
+
                     ctx.Notify("Safe Mode " .. (enabled and "enabled." or "disabled."), "Hogyoku", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1767,9 +1970,7 @@ function TabModules.Hogyoku(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 4: RACES ]
--- -------------------------------------------------------------
 function TabModules.Races(ctx)
     return {
         Name = "Races",
@@ -1784,7 +1985,7 @@ function TabModules.Races(ctx)
                 compact = true,
                 buttonLabel = "Run",
                 onClick = function()
-                    -- TODO: ใส่โค้ด Unlock Fullbring ตรงนี้
+
                     ctx.Notify("Unlock Fullbring action is not connected.", "Races")
                 end,
             },
@@ -1793,7 +1994,7 @@ function TabModules.Races(ctx)
                 description = "Unlock Quincy",
                 buttonLabel = "Run",
                 onClick = function()
-                    -- TODO: ใส่โค้ด Get Quincy ตรงนี้
+
                     ctx.Notify("Get Quincy action is not connected.", "Races")
                 end,
             },
@@ -1805,7 +2006,7 @@ function TabModules.Races(ctx)
                 description = "Automatically do quincy Volt quest",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Quincy Volt Quest ตรงนี้
+                    
                     ctx.Notify("Auto Quincy Volt Quest " .. (enabled and "enabled." or "disabled."), "Races", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1814,7 +2015,7 @@ function TabModules.Races(ctx)
                 description = "Safe mode for Quincy Volt Quest",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Quincy Safe Mode ตรงนี้
+
                     ctx.Notify("Safe Mode " .. (enabled and "enabled." or "disabled."), "Races", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1823,7 +2024,7 @@ function TabModules.Races(ctx)
                 description = "Enabled switch servers",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Switch Servers ตรงนี้
+
                     ctx.Notify("Enabled Switch Servers " .. (enabled and "enabled." or "disabled."), "Races", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1832,7 +2033,7 @@ function TabModules.Races(ctx)
                 description = "Accept Schrift Quest",
                 buttonLabel = "Run",
                 onClick = function()
-                    -- TODO: ใส่โค้ด Accept Schrift Quest ตรงนี้
+
                     ctx.Notify("Accept Schrift Quest action is not connected.", "Races")
                 end,
             },
@@ -1840,9 +2041,7 @@ function TabModules.Races(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 5: VISUALS ]
--- -------------------------------------------------------------
 function TabModules.Visuals(ctx)
     return {
         Name = "Visuals",
@@ -1859,7 +2058,7 @@ function TabModules.Visuals(ctx)
                 description = "Show player indicators",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Player ESP ตรงนี้
+
                     ctx.Notify("Player ESP " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1868,7 +2067,7 @@ function TabModules.Visuals(ctx)
                 description = "Highlight nearby items",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Item ESP ตรงนี้
+
                     ctx.Notify("Item ESP " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1877,7 +2076,7 @@ function TabModules.Visuals(ctx)
                 description = "Display distance on visual markers",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Show Distance ตรงนี้
+
                     ctx.Notify("Show distance " .. (enabled and "enabled." or "disabled."), "Visuals", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1885,9 +2084,7 @@ function TabModules.Visuals(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 6: CHARACTER ]
--- -------------------------------------------------------------
 function TabModules.Character(ctx)
     return {
         Name = "Character",
@@ -1904,7 +2101,6 @@ function TabModules.Character(ctx)
                 description = "Equip the selected loadout automatically",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Equip ตรงนี้
                     ctx.Notify("Auto Equip " .. (enabled and "enabled." or "disabled."), "Character", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1913,7 +2109,6 @@ function TabModules.Character(ctx)
                 description = "Use available skills automatically",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Auto Skills ตรงนี้
                     ctx.Notify("Auto Skills " .. (enabled and "enabled." or "disabled."), "Character", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1922,7 +2117,6 @@ function TabModules.Character(ctx)
                 description = "Enable character movement assistance",
                 toggle = true,
                 onToggle = function(enabled)
-                    -- TODO: ใส่โค้ด Movement Assist ตรงนี้
                     ctx.Notify("Movement Assist " .. (enabled and "enabled." or "disabled."), "Character", enabled and THEME.Success or THEME.TextSecondary)
                 end,
             },
@@ -1930,15 +2124,13 @@ function TabModules.Character(ctx)
     }
 end
 
--- -------------------------------------------------------------
 -- [ TAB 7: SETTINGS ]
--- -------------------------------------------------------------
 function TabModules.Settings(ctx)
     return {
         Name = "Settings",
         Icon = "settings",
         Group = "System",
-        Order = 1002,
+        Order = 12,
         Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
@@ -2035,9 +2227,7 @@ local TAB_ORDER = {
 
 local UI = {}
 
--- -------------------------------------------------------------
 -- [ MAIN WINDOW CONTAINER ]
--- -------------------------------------------------------------
 local savedWindowSize = DEFAULT_SIZE
 local savedWindowPos = UDim2.new(0.5, 0, 0.5, 0)
 local UpdateResponsiveTopBar
@@ -2066,7 +2256,6 @@ UI.MainStroke.Color = THEME.Border
 UI.MainStroke.Thickness = 1
 UI.MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
--- Machined Top Edge Highlight Line (Inset safely inside rounded corners)
 UI.TopSpecular = Instance.new("Frame")
 UI.TopSpecular.Name = "TopSpecular"
 UI.TopSpecular.Parent = UI.MainFrame
@@ -2087,7 +2276,6 @@ do
     TopSpecularGrad.Parent = UI.TopSpecular
 end
 
--- Responsive Auto-Scaler
 UI.UIScale = Instance.new("UIScale")
 UI.UIScale.Parent = UI.MainFrame
 
@@ -2133,13 +2321,10 @@ do
 end
 UpdateAutoScaler()
 
--- Entrance Animation
 UI.UIScale.Scale = 0.01
 TweenService:Create(UI.UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
 
--- -------------------------------------------------------------
--- [ FLOATING MINIMIZED PILL BUTTON (TOP CENTER) ]
--- -------------------------------------------------------------
+-- [ FLOATING MINIMIZED PILL BUTTON ]
 UI.FloatingPill = Instance.new("TextButton")
 UI.FloatingPill.Name = "FloatingPill"
 UI.FloatingPill.Parent = YanzHubUI
@@ -2264,18 +2449,9 @@ end
 
 UI.FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
 
--- Unified Keybind Listener (Window Toggle + Custom Keybinds: Press / Toggle / Hold)
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if isCapturingWindowToggleKey then
         if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
-            isCapturingWindowToggleKey = false
-            if input.KeyCode == Enum.KeyCode.Escape then
-                if keybindValueLabel and keybindValueLabel.Parent then
-                    keybindValueLabel.Text = windowToggleKey.Name
-                end
-                ShowNotification("GUI toggle key change cancelled.", "Settings", THEME.TextSecondary)
-                return
-            end
             windowToggleKey = input.KeyCode
             if UI.KeybindHintLabel then
                 UI.KeybindHintLabel.Text = windowToggleKey.Name
@@ -2283,6 +2459,7 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
             if keybindValueLabel and keybindValueLabel.Parent then
                 keybindValueLabel.Text = windowToggleKey.Name
             end
+            isCapturingWindowToggleKey = false
             if SaveSettings then
                 SaveSettings()
             end
@@ -2360,9 +2537,7 @@ TrackConnection(UserInputService.InputEnded:Connect(function(input)
     end
 end))
 
--- -------------------------------------------------------------
--- [ LEFT SIDEBAR NAVIGATION (CORNER-SAFE TL & BL) ]
--- -------------------------------------------------------------
+-- [ LEFT SIDEBAR NAVIGATION ]
 UI.Sidebar = Instance.new("Frame")
 UI.Sidebar.Name = "Sidebar"
 UI.Sidebar.Parent = UI.MainFrame
@@ -2387,7 +2562,6 @@ UI.SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
 UI.SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
 UI.SidebarDivider.ZIndex = 6
 
--- Brand Header Block
 UI.BrandHeader = Instance.new("Frame")
 UI.BrandHeader.Name = "BrandHeader"
 UI.BrandHeader.Parent = UI.Sidebar
@@ -2467,7 +2641,6 @@ UI.BrandBottomLine.Position = UDim2.new(0, 14, 1, -1)
 UI.BrandBottomLine.Size = UDim2.new(1, -28, 0, 1)
 UI.BrandBottomLine.ZIndex = 6
 
--- Sidebar Scrollable Navigation List
 UI.NavScroll = Instance.new("ScrollingFrame")
 UI.NavScroll.Name = "NavScroll"
 UI.NavScroll.Parent = UI.Sidebar
@@ -2639,7 +2812,6 @@ local function CreateNavItem(name, iconName, order)
     }
 end
 
--- Sidebar Footer: LocalPlayer Profile Card
 UI.ProfileCard = Instance.new("Frame")
 UI.ProfileCard.Name = "ProfileCard"
 UI.ProfileCard.Parent = UI.Sidebar
@@ -2729,9 +2901,7 @@ UI.KeybindHintLabel.TextSize = 10
 UI.KeybindHintLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.KeybindHintLabel.ZIndex = 7
 
--- -------------------------------------------------------------
--- [ TOP HEADER BAR (CORNER-SAFE TR) ]
--- -------------------------------------------------------------
+-- [ TOP HEADER BAR ]
 UI.TopBar = Instance.new("Frame")
 UI.TopBar.Name = "TopBar"
 UI.TopBar.Parent = UI.MainFrame
@@ -2771,7 +2941,6 @@ UI.ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
 UI.ActiveTabHeaderLabel.ZIndex = 6
 
--- Search Input Pill
 UI.SearchBoxFrame = Instance.new("Frame")
 UI.SearchBoxFrame.Name = "SearchBoxFrame"
 UI.SearchBoxFrame.Parent = UI.TopBar
@@ -2821,7 +2990,6 @@ UI.SearchInput.FocusLost:Connect(function()
     IconEngine.SetColor(UI.SearchIcon, THEME.TextMuted, true)
 end)
 
--- Window Control Buttons (Minimize, Maximize, Close)
 local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     local btn = Instance.new("TextButton")
     btn.Name = name
@@ -2849,6 +3017,10 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     icon.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Position = UDim2.new(0.5, 0, 0.5, 0)
 
+    local function GetCurrentIcon()
+        return btn:FindFirstChildWhichIsA("Frame")
+    end
+
     btn.MouseEnter:Connect(function()
         TweenService:Create(btn, TWEEN_FAST, {
             BackgroundTransparency = 0,
@@ -2858,18 +3030,18 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
             Color = isDanger and THEME.Danger or THEME.BorderBright,
             Transparency = isDanger and 0.35 or 0.5
         }):Play()
-        local activeIcon = btn:FindFirstChildWhichIsA("Frame")
-        if activeIcon then
-            IconEngine.SetColor(activeIcon, isDanger and THEME.Danger or THEME.TextPrimary, true)
+        local liveIcon = GetCurrentIcon()
+        if liveIcon then
+            IconEngine.SetColor(liveIcon, isDanger and THEME.Danger or THEME.TextPrimary, true)
         end
     end)
 
     btn.MouseLeave:Connect(function()
         TweenService:Create(btn, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
         TweenService:Create(stroke, TWEEN_FAST, {Transparency = 1}):Play()
-        local activeIcon = btn:FindFirstChildWhichIsA("Frame")
-        if activeIcon then
-            IconEngine.SetColor(activeIcon, THEME.TextSecondary, true)
+        local liveIcon = GetCurrentIcon()
+        if liveIcon then
+            IconEngine.SetColor(liveIcon, THEME.TextSecondary, true)
         end
     end)
 
@@ -2924,9 +3096,7 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
     UI.MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 end)
 
--- -------------------------------------------------------------
--- [ MAIN CONTENT CANVAS (CORNER-SAFE BR) ]
--- -------------------------------------------------------------
+-- [ MAIN CONTENT CANVAS ]
 UI.ContentFrame = Instance.new("Frame")
 UI.ContentFrame.Name = "ContentFrame"
 UI.ContentFrame.Parent = UI.MainFrame
@@ -3002,9 +3172,7 @@ do
     PagePadding.PaddingRight = UDim.new(0, 10)
 end
 
--- -------------------------------------------------------------
 -- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
--- -------------------------------------------------------------
 local activePage = "Races"
 local currentSidebarTarget = "Races"
 local isGamesPanelOpen = false
@@ -3230,10 +3398,9 @@ local tabContext = {
     end,
 }
 
--- Build all tab configs from modular TabModules
 RegisteredTabs = {}
 CreateNavSectionTitle("Modules", 1)
-CreateNavSectionTitle("System", 1000)
+CreateNavSectionTitle("System", 10)
 
 local navItems = {}
 for _, tabKey in ipairs(TAB_ORDER) do
@@ -3246,7 +3413,6 @@ for _, tabKey in ipairs(TAB_ORDER) do
     end
 end
 
--- Remove legacy states belonging to built-in UI/settings toggles.
 for tabName, tabConfig in pairs(RegisteredTabs) do
     for _, item in ipairs(tabConfig.Items or {}) do
         if item.toggle == true and type(item.title) == "string" then
@@ -3257,7 +3423,7 @@ for tabName, tabConfig in pairs(RegisteredTabs) do
     end
 end
 
-local navGamesItem = CreateNavItem("Supported Games", "games", 1001)
+local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 local function ClearPageRows()
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
@@ -3265,6 +3431,7 @@ local function ClearPageRows()
             child:Destroy()
         end
     end
+    keybindValueLabel = nil
 end
 
 local function CreateSectionHeader(text, order)
@@ -3298,7 +3465,7 @@ local function CreateSectionHeader(text, order)
 end
 
 -- -------------------------------------------------------------
--- [ MODULAR CONTROL RENDERERS (LUAU 200-LOCAL SAFE DISPATCH) ]
+-- [ MODULAR CONTROL RENDERERS ]
 -- -------------------------------------------------------------
 local ControlRenderers = {}
 
@@ -3335,26 +3502,7 @@ function ControlRenderers.FormatDropdownSummary(definition)
     return definition.selectedLabel or tostring(definition.selectedValue or "Select...")
 end
 
-local function GetTextCharCount(str)
-    local s = tostring(str or "")
-    local ok, len = pcall(utf8.len, s)
-    if ok and type(len) == "number" then
-        return len
-    end
-    return #s
-end
-
-local function SnapSliderValue(rawVal, minVal, maxVal, step)
-    local clamped = math.clamp(rawVal, minVal, maxVal)
-    if type(step) == "number" and step > 0 then
-        clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
-        clamped = math.clamp(clamped, minVal, maxVal)
-        clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
-    end
-    return clamped
-end
-
--- [ 1. LABEL / PARAGRAPH RENDERER (AUTO-SIZING + LIVE IN-PLACE UPDATES) ]
+-- [ 1. LABEL / PARAGRAPH RENDERER ]
 function ControlRenderers.Paragraph(row, definition)
     row.AutomaticSize = Enum.AutomaticSize.Y
     row.Size = UDim2.new(1, 0, 0, 0)
@@ -3431,7 +3579,7 @@ function ControlRenderers.Paragraph(row, definition)
     }
 end
 
--- [ 2. SLIDER RENDERER (MOUSE + TOUCH DRAG + DIRECT NUMERIC ENTRY) ]
+-- [ 2. SLIDER RENDERER ]
 function ControlRenderers.Slider(row, definition)
     local minVal = definition.min or 0
     local maxVal = definition.max or 100
@@ -3516,7 +3664,13 @@ function ControlRenderers.Slider(row, definition)
     thumbStroke.Parent = thumb
 
     local function snapValue(rawVal)
-        return SnapSliderValue(rawVal, minVal, maxVal, step)
+        local clamped = math.clamp(rawVal, minVal, maxVal)
+        if step > 0 then
+            clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
+            clamped = math.clamp(clamped, minVal, maxVal)
+            clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
+        end
+        return clamped
     end
 
     local function renderValue(val, animated)
@@ -3692,7 +3846,7 @@ function ControlRenderers.Input(row, definition)
     end)
 end
 
--- [ 4. DROPDOWN RENDERER (SINGLE-SELECT & MULTI-SELECT) ]
+-- [ 4. DROPDOWN RENDERER ]
 function ControlRenderers.Dropdown(row, definition, rowHeight)
     local options = definition.dropdown
     local isMulti = definition.multi == true
@@ -3745,7 +3899,7 @@ function ControlRenderers.Dropdown(row, definition, rowHeight)
     optionList.BorderSizePixel = 0
     optionList.ScrollBarThickness = 3
     optionList.ScrollBarImageColor3 = THEME.BorderBright
-    optionList.CanvasSize = UDim2.new(0, 0, 0, math.max(#options * 29 + 5, 0))
+    optionList.CanvasSize = UDim2.new(0, 0, 0, #options * 30 + 6)
     optionList.AutomaticCanvasSize = Enum.AutomaticSize.None
     optionList.Visible = false
     optionList.ZIndex = 20
@@ -3954,7 +4108,7 @@ function ControlRenderers.Dropdown(row, definition, rowHeight)
     end)
 end
 
--- [ 5. COLOR PICKER RENDERER (INLINE 2D SV PAD + HUE BAR + HEX + PRESETS) ]
+-- [ 5. COLOR PICKER RENDERER ]
 function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local curColor = definition.value or Color3.fromRGB(255, 255, 255)
     local h, s, v = Color3.toHSV(curColor)
@@ -4012,7 +4166,6 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     pillHexLabel.TextXAlignment = Enum.TextXAlignment.Left
     pillHexLabel.ZIndex = 8
 
-    -- Expandable HSV Drawer
     local drawer = Instance.new("Frame")
     drawer.Name = "ColorDrawer"
     drawer.Parent = row
@@ -4033,7 +4186,6 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     drawerStroke.Thickness = 1
     drawerStroke.Parent = drawer
 
-    -- 2D Saturation / Value Pad
     local svPad = Instance.new("TextButton")
     svPad.Parent = drawer
     svPad.Position = UDim2.new(0, 10, 0, 10)
@@ -4085,7 +4237,6 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     curS.Thickness = 1.5
     curS.Parent = svCursor
 
-    -- Horizontal Hue Bar
     local hueBar = Instance.new("TextButton")
     hueBar.Parent = drawer
     hueBar.Position = UDim2.new(0, 10, 0, 120)
@@ -4126,7 +4277,6 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     htS.Thickness = 1.2
     htS.Parent = hueThumb
 
-    -- Bottom Row: Hex Input + 6 Quick Presets
     local hexInput = Instance.new("TextBox")
     hexInput.Parent = drawer
     hexInput.Position = UDim2.new(0, 10, 0, 144)
@@ -4447,7 +4597,7 @@ function ControlRenderers.Toggle(row, definition)
     knobCorner.CornerRadius = UDim.new(1, 0)
     knobCorner.Parent = knob
 
-    local stateKey = tostring(activePage or "") .. ":" .. tostring(definition.title or "")
+    local stateKey = activePage .. ":" .. definition.title
 
     local function applyState(enabled, animated)
         toggleStates[stateKey] = enabled
@@ -4528,8 +4678,6 @@ function ControlRenderers.CustomKeybind(row, definition)
         keyText.Text = kbEntry.keyCode and kbEntry.keyCode.Name or "None"
         local showActive = (kbEntry.mode == "Toggle" or kbEntry.mode == "Hold") and kbEntry.active == true
         statusDot.Visible = showActive
-        keyText.Position = UDim2.new(0, showActive and 18 or 8, 0, 0)
-        keyText.Size = UDim2.new(1, showActive and -24 or -16, 1, 0)
         pillStroke.Color = showActive and THEME.Success or THEME.Border
     end
     kbEntry.syncVisual = syncVisual
@@ -4579,10 +4727,9 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     local customIcon = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local showIcon = (not isKeybind) and (customIcon ~= nil or not hasText)
     local iconToRender = customIcon or "refresh"
-    local labelCharLen = hasText and GetTextCharCount(btnLabelText) or 0
     local pillWidth = isKeybind and 88
-        or (hasText and showIcon and math.clamp(labelCharLen * 7 + 42, 74, 146))
-        or (hasText and math.clamp(labelCharLen * 7 + 24, 54, 128))
+        or (hasText and showIcon and math.clamp(#btnLabelText * 7 + 42, 74, 146))
+        or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128))
         or 36
 
     local actionPill = Instance.new("Frame")
@@ -4884,7 +5031,6 @@ ShowPage = function(pageName)
     SetSidebarSelection(pageName)
     RenderCurrentPage(UI.SearchInput.Text)
 
-    -- Subtle upward page entrance, constrained to the visible content viewport.
     local targetPosition = UDim2.new(0, 22, 0, 72)
     UI.PageScroll.Position = UDim2.new(0, 22, 0, 82)
     TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
@@ -4900,7 +5046,7 @@ for _, item in ipairs(navItems) do
 end
 
 -- -------------------------------------------------------------
--- [ TAB: SUPPORTED GAMES (SLIDE-OVER LIVE API PANEL, CORNER-SAFE BR) ]
+-- [ TAB: SUPPORTED GAMES ]
 -- -------------------------------------------------------------
 UI.GamesPanel = Instance.new("Frame")
 UI.GamesPanel.Name = "GamesPanel"
@@ -4912,9 +5058,6 @@ UI.GamesPanel.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
 UI.GamesPanel.Visible = false
 UI.GamesPanel.ClipsDescendants = true
 UI.GamesPanel.ZIndex = 15
-
--- Uses ContentBg (ZIndex = 2) so 3D Snow Bank (ZIndex = 3) stays cleanly behind Supported Games cards
--- and Transparent Background never double-blends.
 
 UI.GamesHeader = Instance.new("Frame")
 UI.GamesHeader.Parent = UI.GamesPanel
@@ -5233,7 +5376,6 @@ navGamesItem.Button.MouseButton1Click:Connect(function()
     ToggleGamesPanel(true)
 end)
 
--- Live Search Binding
 TrackConnection(UI.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
     if isGamesPanelOpen then
         RenderGameCards(UI.SearchInput.Text)
@@ -5343,13 +5485,15 @@ do
 
     TrackConnection(UI.ResizeHandle.InputBegan:Connect(BeginResize))
 
+    local dragPending = false
+
     local function BeginDrag(input)
         if isWindowMaximized or isResizing then return end
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            isDragging = true
+            dragPending = true
+            isDragging = false
             dragStartMouse = Vector2.new(input.Position.X, input.Position.Y)
             dragStartFramePos = UI.MainFrame.Position
-            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
         end
     end
 
@@ -5393,9 +5537,23 @@ do
                 UI.ResizeSizePill.Text = tostring(newW) .. " × " .. tostring(newH)
                 UpdateResponsiveTopBar()
             end
-        elseif isDragging then
+        elseif isDragging or dragPending then
             local currentMouse = Vector2.new(input.Position.X, input.Position.Y)
             local delta = currentMouse - dragStartMouse
+
+            if dragPending then
+                if UserInputService:GetFocusedTextBox() then
+                    dragPending = false
+                    return
+                end
+                if delta.Magnitude < 4 then
+                    return
+                end
+                dragPending = false
+                isDragging = true
+                TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+            end
+
             local currentScale = math.max(UI.UIScale.Scale, 0.01)
 
             if isGuiVisible then
@@ -5446,9 +5604,12 @@ do
                     lastResizeClickTime = now
                 end
             end
-        elseif isDragging then
-            isDragging = false
-            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+        elseif isDragging or dragPending then
+            dragPending = false
+            if isDragging then
+                isDragging = false
+                TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+            end
         end
     end))
 end
@@ -5456,11 +5617,6 @@ end
 -- -------------------------------------------------------------
 -- [ 3D UI-ONLY WINTER ENGINE: 4 SEPARATE LAYERED 3D SYSTEMS ]
 -- -------------------------------------------------------------
--- Layer 1 (ZIndex = 3)  : SnowBankViewport   -> STRICTLY BEHIND all UI cards, ProfileCard & text!
--- Layer 2 (ZIndex = 21) : SnowmanViewport    -> Animated 3D snowman (click-through)
--- Layer 3 (ZIndex = 22) : SnowflakesViewport -> True 3D 6-pointed star snowflakes (click-through)
--- Layer 4 (ZIndex = 24) : SnowBorderViewport -> 3D snow caps, frost & icicles clinging along all GUI borders
--- Zero objects are ever added to Workspace; each system toggles independently.
 Winter3D = (function()
     local CAM_Z = 18
     local CAM_FOV = 42
@@ -5501,11 +5657,10 @@ Winter3D = (function()
         return vp
     end
 
-    -- 4 Independent ViewportFrames with strict Z-ordering
-    local snowBankViewport = createLayerViewport("WinterSnowBank3D", 3)      -- BEHIND all UI content
-    local snowmanViewport = createLayerViewport("WinterSnowman3D", 21)       -- Animated snowman
-    local snowflakesViewport = createLayerViewport("WinterSnowflakes3D", 22) -- 3D crystal snowflakes
-    local snowBorderViewport = createLayerViewport("WinterSnowBorder3D", 24) -- 3D snow clinging to GUI border
+    local snowBankViewport = createLayerViewport("WinterSnowBank3D", 3)
+    local snowmanViewport = createLayerViewport("WinterSnowman3D", 21)
+    local snowflakesViewport = createLayerViewport("WinterSnowflakes3D", 22)
+    local snowBorderViewport = createLayerViewport("WinterSnowBorder3D", 24)
 
     local allViewports = {snowBankViewport, snowmanViewport, snowflakesViewport, snowBorderViewport}
 
@@ -5547,9 +5702,7 @@ Winter3D = (function()
         return p
     end
 
-    -- ---------------------------------------------------------
-    -- [ 1. SCULPTED 3D BOTTOM SNOW BANK (STRICTLY IN BACK LAYER Z=3) ]
-    -- ---------------------------------------------------------
+    -- [ 1. SCULPTED 3D BOTTOM SNOW BANK ]
     local backDriftDefs = {
         {normX = -0.96, widthFrac = 0.42, height = 2.25, depth = 2.6, yLift = 0.34, z = 0.95},
         {normX = -0.64, widthFrac = 0.40, height = 1.90, depth = 2.4, yLift = 0.22, z = 0.85},
@@ -5598,9 +5751,7 @@ Winter3D = (function()
         table.insert(bankSparkles, {part = sp, def = sd})
     end
 
-    -- ---------------------------------------------------------
-    -- [ 2. ANIMATED 3D SNOWMAN (INDEPENDENT LAYER Z=21) ]
-    -- ---------------------------------------------------------
+    -- [ 2. ANIMATED 3D SNOWMAN ]
     local S = SNOWMAN_SCALE
     local snowParts = {}
 
@@ -5610,7 +5761,6 @@ Winter3D = (function()
         return p
     end
 
-    -- Compact snow cushion under the snowman's base + 3-tier sculpted snow body
     local snowMound = makeSnowBall("SnowMound", Vector3.new(2.35, 0.52, 2.15))
     local lowerBody = makeSnowBall("LowerBody", Vector3.new(2.08, 1.84, 2.08))
     local midBody = makeSnowBall("MidBody", Vector3.new(1.54, 1.40, 1.54))
@@ -5677,9 +5827,7 @@ Winter3D = (function()
     local rightTwigA = makePart(snowmanModel, "RightTwigA", Enum.PartType.Cylinder, Vector3.new(0.32, 0.06, 0.06) * S, woodColor)
     local rightTwigB = makePart(snowmanModel, "RightTwigB", Enum.PartType.Cylinder, Vector3.new(0.28, 0.06, 0.06) * S, woodColor)
 
-    -- ---------------------------------------------------------
-    -- [ 3. TRUE 3D 6-POINTED STAR SNOWFLAKES (INDEPENDENT LAYER Z=22) ]
-    -- ---------------------------------------------------------
+    -- [ 3. TRUE 3D 6-POINTED STAR SNOWFLAKES ]
     local rng = Random.new(202612)
     local crystalFlakes = {}
     local powderFlakes = {}
@@ -5841,9 +5989,7 @@ Winter3D = (function()
         }
     end
 
-    -- ---------------------------------------------------------
-    -- [ 4. 3D SNOW BORDER & ICICLES CLINGING TO GUI EDGES (Z=24) ]
-    -- ---------------------------------------------------------
+    -- [ 4. 3D SNOW BORDER & ICICLES CLINGING TO GUI EDGES ]
     local snowBorder = (function()
         local BORDER_Z = 2.65
         local borderModel = Instance.new("Model")
@@ -5864,7 +6010,6 @@ Winter3D = (function()
             return p
         end
 
-        -- Top rim snow puffs (fluffy 3D snow piled continuously along the top GUI border)
         local topDefs = {
             {nx = -0.96, wf = 0.14, h = 0.56, d = 0.72, yIn = 0.04},
             {nx = -0.82, wf = 0.16, h = 0.44, d = 0.62, yIn = 0.03},
@@ -5889,7 +6034,6 @@ Winter3D = (function()
             table.insert(topNodes, {back = backP, front = frontP, def = d})
         end
 
-        -- Hanging translucent 3D icicles tucked neatly beneath the top border snow
         local icicleDefs = {
             {nx = -0.90, w = 0.10, len = 0.46, rotY =  18},
             {nx = -0.74, w = 0.08, len = 0.32, rotY = -22},
@@ -5910,7 +6054,6 @@ Winter3D = (function()
             table.insert(icicleNodes, {part = ic, def = d})
         end
 
-        -- Bottom rim snow puffs (clinging along the bottom GUI edge)
         local bottomDefs = {
             {nx = -0.95, wf = 0.16, h = 0.50, d = 0.66, yIn = 0.04},
             {nx = -0.78, wf = 0.18, h = 0.38, d = 0.56, yIn = 0.02},
@@ -5933,7 +6076,6 @@ Winter3D = (function()
             table.insert(bottomNodes, {back = backP, front = frontP, def = d})
         end
 
-        -- Left & Right vertical frost ridges (thin along middle so Sidebar/Scrollbar remain clear)
         local sideDefs = {
             {ny =  0.80, hf = 0.24, w = 0.38, d = 0.56},
             {ny =  0.54, hf = 0.24, w = 0.28, d = 0.48},
@@ -5955,7 +6097,6 @@ Winter3D = (function()
             end
         end
 
-        -- 4 Sculpted Corner Snow Cushions (TL, TR, BL, BR)
         local cornerDefs = {
             {sx = -1, sy =  1, rx = 0.72, ry = 0.64},
             {sx =  1, sy =  1, rx = 0.68, ry = 0.60},
@@ -5971,7 +6112,6 @@ Winter3D = (function()
             table.insert(cornerNodes, {back = backP, front = frontP, def = d})
         end
 
-        -- Twinkling Frost Sparkles along the GUI border
         local spDefs = {
             {nx = -0.92, ny =  0.96, phase = 0.2, speed = 2.6},
             {nx = -0.54, ny =  0.97, phase = 1.4, speed = 3.1},
@@ -6083,7 +6223,6 @@ Winter3D = (function()
         }
     end)()
 
-    -- Independent toggle states
     local snowBankEnabled = false
     local snowfallEnabled = false
     local snowmanEnabled = false
@@ -6133,7 +6272,6 @@ Winter3D = (function()
         local absSize = UI.MainFrame.AbsoluteSize
         local aspect = (absSize.Y > 1) and (absSize.X / absSize.Y) or (DEFAULT_WIDTH / DEFAULT_HEIGHT)
 
-        -- 1. Update 3D Bottom Snow Bank (Back Layer Z=3)
         if snowBankEnabled then
             layoutSnowBank(aspect)
             local spHalfW, spHalfH = getHalfBoundsAtZ(3.15, aspect)
@@ -6145,7 +6283,6 @@ Winter3D = (function()
             end
         end
 
-        -- 2. Update Animated 3D Snowman (Layer Z=21)
         if snowmanEnabled then
             local smHalfW, smHalfH = getHalfBoundsAtZ(SNOWMAN_Z, aspect)
             local anchorX = smHalfW - (2.05 * S)
@@ -6202,7 +6339,6 @@ Winter3D = (function()
             rightTwigB.CFrame = rightShoulder * CFrame.new(1.00 * S, -0.10 * S, 0.04 * S) * CFrame.Angles(0, 0, math.rad(-26))
         end
 
-        -- 3. Update True 3D Falling Snowflakes & Powder Snow (Layer Z=22)
         if snowfallEnabled then
             for _, cf in ipairs(crystalFlakes) do
                 cf.normY = cf.normY - cf.fallSpeed * dt
@@ -6253,7 +6389,6 @@ Winter3D = (function()
             end
         end
 
-        -- 4. Update 3D Snow Border Clinging to All GUI Edges (Layer Z=24)
         if snowBorderEnabled then
             snowBorder.Layout(aspect, false)
             snowBorder.UpdateSparkles(elapsed, aspect)
@@ -6431,9 +6566,7 @@ Winter3D = (function()
     }
 end)()
 
--- -------------------------------------------------------------
 -- [ LIVE THEME & TRANSPARENT BACKGROUND ENGINE ]
--- -------------------------------------------------------------
 local function SyncWindowSurfaces(animated)
     local isGlass = transparentBgEnabled
     local cardAlpha = GetCardTransparency(false)
@@ -6451,7 +6584,6 @@ local function SyncWindowSurfaces(animated)
         end
     end
 
-    -- Unified Window Glass vs Corner-Safe Opaque Layers
     applyProp(UI.MainFrame, {
         BackgroundColor3 = mainColor,
         BackgroundTransparency = mainAlpha
@@ -6466,7 +6598,6 @@ local function SyncWindowSurfaces(animated)
     UpdateCornerSafeSurface(UI.TopBarBg, THEME.TopBar, animated, surfaceAlpha)
     UpdateCornerSafeSurface(UI.ContentBg, THEME.Canvas, animated, surfaceAlpha)
 
-    -- Floating Minimized Pill
     applyProp(UI.FloatingPill, {
         BackgroundColor3 = THEME.Void,
         BackgroundTransparency = isGlass and 0.22 or 0
@@ -6475,7 +6606,6 @@ local function SyncWindowSurfaces(animated)
     applyProp(UI.PillText, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.PillDot, {BackgroundColor3 = THEME.Success})
 
-    -- Sidebar & Brand Header
     applyProp(UI.SidebarDivider, {BackgroundColor3 = THEME.Border})
     applyProp(UI.LogoBox, {
         BackgroundColor3 = THEME.Card,
@@ -6491,7 +6621,6 @@ local function SyncWindowSurfaces(animated)
         applyProp(lbl, {TextColor3 = THEME.TextMuted})
     end
 
-    -- Profile Card
     applyProp(UI.ProfileCard, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
@@ -6503,7 +6632,6 @@ local function SyncWindowSurfaces(animated)
     applyProp(UI.PlayerNameLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.KeybindHintLabel, {TextColor3 = THEME.TextMuted})
 
-    -- Top Bar & Controls
     applyProp(UI.TopBarDivider, {BackgroundColor3 = THEME.Border})
     applyProp(UI.ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.SearchBoxFrame, {
@@ -6522,12 +6650,10 @@ local function SyncWindowSurfaces(animated)
     UI.MaximizeStroke.Color = THEME.BorderBright
     UI.CloseStroke.Color = THEME.Danger
 
-    -- Content Canvas
     applyProp(UI.PageTitleLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.PageSubLabel, {TextColor3 = THEME.TextSecondary})
     UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
 
-    -- Supported Games Panel
     applyProp(UI.GamesTitle, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.GamesSub, {TextColor3 = THEME.TextSecondary})
     applyProp(UI.RefreshBtn, {
@@ -6539,14 +6665,12 @@ local function SyncWindowSurfaces(animated)
     UI.GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
     UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
 
-    -- Resize Handle & Size Pill
     UI.ResizeHandle.BackgroundColor3 = THEME.CardHover
     IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, animated)
     UI.ResizeSizePill.BackgroundColor3 = THEME.Void
     UI.ResizeSizePill.TextColor3 = THEME.TextPrimary
     UI.ResizePillStroke.Color = THEME.BorderBright
 
-    -- Update Active Row Cards & Game Cards without re-creating them unnecessarily
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if (child:IsA("TextButton") or child:IsA("Frame")) and child.Name:sub(1, 4) == "Row_" then
             applyProp(child, {
@@ -6597,9 +6721,12 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
         Winter3D.UpdateTheme(themeName)
     end
 
-    RenderCurrentPage(UI.SearchInput.Text)
-    if apiLoaded then
-        RenderGameCards(UI.SearchInput.Text)
+    if isGamesPanelOpen then
+        if apiLoaded then
+            RenderGameCards(UI.SearchInput.Text)
+        end
+    else
+        RenderCurrentPage(UI.SearchInput.Text)
     end
 
     if not skipSave and SaveSettings then
@@ -6611,9 +6738,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
     end
 end
 
--- -------------------------------------------------------------
 -- [ RESTORE SAVED UI PREFERENCES & INITIALIZE DEFAULT VIEW ]
--- -------------------------------------------------------------
 do
     local ui = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
 
@@ -6664,14 +6789,10 @@ do
 end
 
 ShowPage("Races")
--- Supported Games API is intentionally not prefetched here.
--- It loads only when the user opens Supported Games or presses Refresh.
 ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)
 
 
--- -------------------------------------------------------------
 -- [ MODAL / CONFIRMATION DIALOG SYSTEM ]
--- -------------------------------------------------------------
 local function ShowModalDialog(options)
     options = type(options) == "table" and options or {}
 
@@ -6804,7 +6925,7 @@ local function ShowModalDialog(options)
         local btn = Instance.new("TextButton")
         btn.LayoutOrder = idx
         btn.Parent = btnRow
-        btn.Size = UDim2.new(0, math.max(GetTextCharCount(bDef.Title or "OK") * 8 + 26, 76), 0, 30)
+        btn.Size = UDim2.new(0, math.max(#tostring(bDef.Title or "OK") * 8 + 26, 76), 0, 30)
         btn.BackgroundColor3 = bgCol
         btn.BorderSizePixel = 0
         btn.Font = Enum.Font.GothamBold
@@ -6846,12 +6967,10 @@ local function ShowModalDialog(options)
     }
 end
 
--- =============================================================
 -- [ PUBLIC UI LIBRARY API ]
--- =============================================================
 local YanzHubLibrary = {
-    Version = "2.2.1",
-    Name = "YanzHub UI Library",
+    Version = "2.3.0",
+    Name = "Yanz Hub UI Library",
     Flags = ConfigStore.flags,
 }
 
@@ -6883,16 +7002,6 @@ function YanzHubLibrary:ResetSettings()
 
     windowToggleKey = Enum.KeyCode.RightShift
     if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = windowToggleKey.Name end
-    if keybindValueLabel and keybindValueLabel.Parent then
-        keybindValueLabel.Text = windowToggleKey.Name
-    end
-    for _, kb in ipairs(ConfigStore.customKeybinds) do
-        kb.keyCode = nil
-        kb.active = false
-        if type(kb.syncVisual) == "function" then
-            kb.syncVisual()
-        end
-    end
     SetTransparentBackground(false, true)
     SetNotificationsDisabled(false, true)
     if Winter3D then
@@ -6934,12 +7043,9 @@ function YanzHubLibrary:CreateWindow(options)
         return apiWindow
     end
 
-    -- Keep the original YanzHub modules visible unless the caller explicitly opts out.
     local clearDefaultTabs = options.ClearDefaultTabs == true
 
     if clearDefaultTabs then
-        -- Keep the built-in Settings page so users can configure the library
-        -- from the GUI instead of passing theme/keybind options in code.
         local retainedSettingsNavItem = nil
         for index = #navItems, 1, -1 do
             local navItem = navItems[index]
@@ -7003,7 +7109,6 @@ function YanzHubLibrary:CreateWindow(options)
     if typeof(options.Size) == "UDim2" then
         savedWindowSize = options.Size
         UI.MainFrame.Size = options.Size
-        UpdateAutoScaler()
     end
 
     local savedUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
@@ -7103,12 +7208,6 @@ function YanzHubLibrary:CreateWindow(options)
         }
 
         RegisteredTabs[tabName] = tabConfig
-
-        for _, sectionLabel in ipairs(navSectionLabels) do
-            if sectionLabel.Name == "NavGroup_Modules" then
-                sectionLabel.Visible = true
-            end
-        end
 
         local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
@@ -7436,7 +7535,7 @@ function YanzHubLibrary:CreateWindow(options)
                 initialVal = savedVal
                 restored = true
             end
-            initialVal = SnapSliderValue(initialVal, minVal, maxVal, step)
+            initialVal = math.clamp(initialVal, minVal, maxVal)
 
             if controlOptions.Save ~= false then
                 ConfigStore.sliders[stateKey] = initialVal
@@ -7475,7 +7574,7 @@ function YanzHubLibrary:CreateWindow(options)
             function control:SetValue(newVal, silent)
                 local num = tonumber(newVal)
                 if not num then return false end
-                num = SnapSliderValue(num, item.min, item.max, item.increment)
+                num = math.clamp(num, item.min, item.max)
                 item.value = num
                 if item.save then
                     ConfigStore.sliders[stateKey] = num
@@ -7492,7 +7591,7 @@ function YanzHubLibrary:CreateWindow(options)
                 assert(type(newMin) == "number" and type(newMax) == "number" and newMax > newMin, "Invalid slider range")
                 item.min = newMin
                 item.max = newMax
-                item.value = SnapSliderValue(item.value, newMin, newMax, item.increment)
+                item.value = math.clamp(item.value, newMin, newMax)
                 refreshApiTab(tabName)
             end
             return control
@@ -7914,8 +8013,6 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
-        isCapturingWindowToggleKey = false
-        ConfigStore.capturingKeybind = nil
         for _, fn in ipairs(unloadCallbacks) do
             if type(fn) == "function" then
                 pcall(fn)
