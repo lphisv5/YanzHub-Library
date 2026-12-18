@@ -13,6 +13,12 @@ local LibraryUrl = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/ma
 local LibrarySource = game:HttpGet(LibraryUrl)
 local Library = assert(loadstring(LibrarySource), "Unable to compile YanzHub Library")()
 
+-- Inspect the public library metadata and available icon names.
+assert(type(Library.GetIcons) == "function", "GetIcons is not available in this library build")
+local AvailableIcons = Library:GetIcons()
+print("[YanzHub Example] Library API version:", Library.Version)
+print("[YanzHub Example] Available icon count:", #AvailableIcons)
+
 -- Create the main window.
 -- ClearDefaultTabs removes the built-in module tabs while retaining Settings.
 local Window = Library:CreateWindow({
@@ -450,6 +456,24 @@ SettingsTab:CreateButton({
 
 SettingsTab:CreateDivider()
 SettingsTab:CreateSection("Flags")
+
+SettingsTab:CreateButton({
+    Name = "Read Toggle Through Tab",
+    Description = "Read the current toggle state through Tab:GetToggle.",
+    Callback = function()
+        local enabled = ControlsTab:GetToggle("Demo Toggle")
+        Window:Notify("Demo Toggle: " .. tostring(enabled), "Tab API")
+    end,
+})
+
+SettingsTab:CreateButton({
+    Name = "Get Available Icons",
+    Description = "Inspect the icon names exposed by Library:GetIcons.",
+    Callback = function()
+        Window:Notify("Available icons: " .. tostring(#AvailableIcons), "Library API")
+        print("[YanzHub Example] Icon names:", table.concat(AvailableIcons, ", "))
+    end,
+})
 
 SettingsTab:CreateButton({
     Name = "Get Demo Toggle Flag",
