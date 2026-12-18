@@ -1,75 +1,66 @@
 # YanzHub UI Library
 
-A customizable Roblox UI library designed for executor-based Luau environments, with a responsive interface for desktop and mobile use.
+**Current library build: 8.4 (Android & PC)**
 
-The repository contains the library implementation and a complete example script demonstrating its public API.
+A customizable Roblox Luau UI library with a responsive desktop/mobile interface, configurable themes, tab navigation, interactive controls, settings persistence, notifications, dialogs, and lifecycle cleanup.
 
-## Welcome to **YANZ**
+The implementation in [library.lua](library.lua) is the source of truth for the public API. [examples.lua](examples.lua) demonstrates the supported API in an executable example.
 
-**↓ LINK INVITE ↓**
+## Welcome to YANZ
 
-> https://discord.gg/mNGeUVcjKB
+**Discord invite:** https://discord.gg/mNGeUVcjKB
 
 Join the YANZ Discord community for updates, announcements, support, and discussions.
 
 ## Table of Contents
 
-- [Overview](#overview)
+- [Version](#version)
 - [Features](#features)
 - [Repository Structure](#repository-structure)
-- [Requirements](#requirements)
+- [Requirements and Compatibility](#requirements-and-compatibility)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Window Configuration](#window-configuration)
 - [Tabs and Navigation](#tabs-and-navigation)
-- [UI Components](#ui-components)
-  - [Section](#section)
-  - [Divider](#divider)
-  - [Button](#button)
-  - [Toggle](#toggle)
-  - [Dropdown](#dropdown)
-  - [Slider](#slider)
-  - [Input](#input)
-  - [Keybind](#keybind)
-  - [Color Picker](#color-picker)
-  - [Paragraph](#paragraph)
-  - [Label](#label)
-- [Control Methods](#control-methods)
+- [Components](#components)
+- [Control Object Methods](#control-object-methods)
 - [Window Methods](#window-methods)
+- [Library Methods](#library-methods)
 - [Notifications and Dialogs](#notifications-and-dialogs)
-- [Themes](#themes)
-- [Settings and Persistence](#settings-and-persistence)
+- [Themes and Built-in Settings](#themes-and-built-in-settings)
+- [Settings Persistence](#settings-persistence)
 - [Flags](#flags)
-- [Lifecycle Management](#lifecycle-management)
-- [Mobile and Desktop Support](#mobile-and-desktop-support)
-- [Complete Example](#complete-example)
+- [Lifecycle and Cleanup](#lifecycle-and-cleanup)
+- [Mobile and Desktop](#mobile-and-desktop)
+- [Examples](#examples)
 - [Troubleshooting](#troubleshooting)
 - [API Notes and Limitations](#api-notes-and-limitations)
 
-## Overview
+## Version
 
-YanzHub UI Library provides a window-based interface for organizing Roblox Luau scripts into tabs and interactive controls.
+- **Library build:** 8.4 (Android & PC), as identified by the header in `library.lua`.
+- **Public API version field:** `Library.Version` currently reports `2.3.0`. This is the API's internal version value; it is not the 8.4 build label.
+- **Settings schema version:** `Library:GetSettingsStatus().Version` currently reports `4`.
 
-The public API supports common interface elements, callbacks, saved control values, theme customization, notifications, dialogs, and lifecycle cleanup.
-
-The library is implemented in `library.lua`. The `examples.lua` file demonstrates how to initialize the library and use its available components.
+Check the source file when upgrading because the implementation is authoritative if documentation and source ever differ.
 
 ## Features
 
-- Responsive window interface for desktop and mobile layouts.
+- Responsive window interface for desktop and mobile.
 - Black and White themes.
-- Configurable window title, subtitle, logo, size, and toggle key.
-- Tab navigation with icons, ordering, and subtitles.
-- Buttons and interactive controls.
-- Single-selection and multi-selection dropdowns.
-- Numeric sliders with configurable ranges and increments.
-- Text input controls.
-- Keybind controls with change callbacks.
-- Color picker controls.
-- Notifications and confirmation dialogs.
-- Control flags for retrieving registered controls.
-- Saved settings and settings status inspection.
-- Window cleanup and unload callbacks.
+- Configurable window name, author/subtitle, logo, size, and toggle key.
+- Optional removal of built-in module tabs while retaining Settings.
+- Optional visibility control for Supported Games.
+- Optional player profile visibility.
+- Custom tabs with icons, ordering, subtitles, and selection.
+- Sections, dividers, buttons, paragraphs, and labels.
+- Toggle, single-select dropdown, multi-select dropdown, slider, text input, keybind, and color picker controls.
+- Control callbacks, flags, and programmatic value updates.
+- Window notifications and modal confirmation dialogs.
+- Settings inspection, saving, and reset.
+- Icon-name enumeration through `Library:GetIcons()`.
+- Unload callbacks, connection cleanup, and window destruction.
+- Built-in Settings controls for UI preferences, including theme, transparency, notification behavior, and available 3D winter effects.
 
 ## Repository Structure
 
@@ -80,45 +71,39 @@ YanzHub-Library/
 └── README.md
 ```
 
-| File | Description |
+| File | Purpose |
 |---|---|
-| `library.lua` | Core UI library implementation. |
-| `examples.lua` | Complete examples for the public API. |
-| `README.md` | Documentation and usage reference. |
+| `library.lua` | Core UI implementation and public API. |
+| `examples.lua` | Executable examples for the public API. |
+| `README.md` | Installation and API documentation. |
 
-## Requirements
+## Requirements and Compatibility
 
-- A Roblox Luau execution environment.
-- An environment capable of loading the library source.
-- The executor capabilities required by the features being used.
+- Roblox Luau execution environment.
+- A supported way to retrieve and execute the library source.
+- Executor capabilities required by the features in use.
 
-Some optional features depend on executor-provided functions, such as HTTP requests and local file operations. Availability differs between executors.
-
-The library includes fallback paths for several operations, but no executor-specific capability should be assumed to exist universally.
+Optional functionality can depend on executor-provided functions, including HTTP requests and local file operations. Function availability and behavior vary by executor. The library includes fallback paths for selected operations, but compatibility with every executor is not guaranteed.
 
 ## Installation
 
-### Method 1: Load from GitHub
-
-Load the current library source directly:
+### Load from GitHub
 
 ```lua
 local Source = game:HttpGet(
     "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
 )
 
-local Library = assert(loadstring(Source))()
+local Library = assert(loadstring(Source), "Unable to compile YanzHub Library")()
 ```
 
-### Method 2: Execute a Local Copy
+### Use a local copy
 
-1. Download `library.lua` from this repository.
-2. Load the file using the loading mechanism supported by your environment.
-3. Call `CreateWindow` to create your interface.
+1. Download `library.lua`.
+2. Load it using the execution method supported by your environment.
+3. Call `Library:CreateWindow(options)` to obtain the active window API.
 
-### Example File
-
-See [examples.lua](examples.lua) for a complete implementation containing all documented component types and their main methods.
+See [examples.lua](examples.lua) for a complete runnable demonstration.
 
 ## Quick Start
 
@@ -126,21 +111,23 @@ See [examples.lua](examples.lua) for a complete implementation containing all do
 local Source = game:HttpGet(
     "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
 )
-local Library = assert(loadstring(Source))()
+local Library = assert(loadstring(Source), "Unable to compile YanzHub Library")()
 
 local Window = Library:CreateWindow({
     Name = "My Hub",
-    Author = "My Name",
+    Author = "Developer",
     Subtitle = "My custom interface",
     Theme = "Black",
     Keybind = Enum.KeyCode.RightShift,
     ClearDefaultTabs = true,
+    ShowSupportedGames = false,
 })
 
 local MainTab = Window:CreateTab("Main", {
     Icon = "general",
     Order = 1,
     Subtitle = "Main controls",
+    Select = true,
 })
 
 MainTab:CreateSection("General")
@@ -148,23 +135,24 @@ MainTab:CreateSection("General")
 MainTab:CreateButton({
     Name = "Example Button",
     Description = "Runs a callback when clicked.",
+    ButtonText = "Execute",
     Callback = function()
-        Window:Notify("Button clicked!", "My Hub")
+        Window:Notify("Button clicked.", "My Hub")
     end,
 })
 
-MainTab:CreateToggle({
+local Enabled = MainTab:CreateToggle({
     Name = "Example Toggle",
     Default = false,
-    Callback = function(enabled)
-        print("Toggle:", enabled)
+    Callback = function(value)
+        print("Enabled:", value)
     end,
 })
 ```
 
 ## Window Configuration
 
-Create the main interface with:
+Create or retrieve the active window:
 
 ```lua
 local Window = Library:CreateWindow(options)
@@ -175,23 +163,24 @@ Supported options:
 | Option | Type | Description |
 |---|---|---|
 | `Name` | string | Window and hub title. |
-| `Author` | string | Author text displayed in the interface. |
-| `Subtitle` | string | Subtitle or author fallback text. |
-| `Logo` | string | Logo asset ID or supported URL. |
-| `Theme` | string | Initial theme: `Black` or `White`. |
-| `Keybind` | EnumItem | Initial window toggle key. |
+| `Author` | string | Author text displayed in the brand area. |
+| `Subtitle` | string | Subtitle/author fallback text; also used for the initial page subtitle when clearing default tabs. |
+| `Logo` | string | Roblox asset ID or supported image URL. |
+| `Theme` | string | Initial theme: `Black` or `White`, unless a saved theme takes precedence. |
+| `Keybind` | Enum.KeyCode | Initial window toggle key, unless a saved key takes precedence. |
 | `Size` | UDim2 | Initial window size. |
-| `ClearDefaultTabs` | boolean | Removes built-in module tabs while retaining Settings. |
-| `ShowSupportedGames` | boolean | Controls visibility of the Supported Games navigation item when clearing default tabs. |
-| `HidePlayerProfile` | boolean | Hides the player profile card. |
+| `ClearDefaultTabs` | boolean | Removes built-in module tabs while retaining the built-in Settings page. |
+| `ShowSupportedGames` | boolean | With `ClearDefaultTabs = true`, controls visibility of Supported Games. Without clearing defaults, defaults to visible unless explicitly false. |
+| `HidePlayerProfile` | boolean | Hides the player profile card when true. |
 
 Example:
 
 ```lua
 local Window = Library:CreateWindow({
-    Name = "My Hub",
+    Name = "YanzHub",
     Author = "Developer",
-    Subtitle = "Custom UI",
+    Subtitle = "Custom interface",
+    Logo = "rbxassetid://124040918845222",
     Theme = "White",
     Keybind = Enum.KeyCode.RightControl,
     Size = UDim2.fromOffset(780, 540),
@@ -201,7 +190,7 @@ local Window = Library:CreateWindow({
 })
 ```
 
-The library returns the existing window if `CreateWindow` is called again while its API window is active. Treat the library as a single-window interface.
+The library uses a single active API window. Calling `CreateWindow` again while that window is active returns the existing window instead of creating another one.
 
 ## Tabs and Navigation
 
@@ -223,35 +212,27 @@ local Tab = Window:CreateTab("Main", {
 | `Subtitle` | string | Page subtitle. |
 | `Select` | boolean | Requests selection when the tab is created. |
 
-Available tab methods:
+Tab names must be unique. Creating a duplicate name raises an error.
+
+Available navigation methods:
 
 ```lua
 Window:SelectTab("Main")
 
 local ExistingTab = Window:GetTab("Main")
+local Enabled = ExistingTab:GetToggle("Example Toggle")
 ```
 
-A tab name must be unique. Creating a tab with an already registered name raises an error.
+## Components
 
-## UI Components
+All component creation methods are called on a tab.
 
-All component creation methods below are called on a tab.
-
-### Section
+### Section and Divider
 
 ```lua
 Tab:CreateSection("General")
-```
-
-Adds a section heading to organize related controls.
-
-### Divider
-
-```lua
 Tab:CreateDivider()
 ```
-
-Adds a visual divider between components.
 
 ### Button
 
@@ -275,7 +256,7 @@ Tab:CreateButton({
 | `ButtonText` / `Label` | string | Optional button label. |
 | `Icon` | string | Optional icon name. |
 | `Compact` | boolean | Enables compact presentation. |
-| `Callback` | function | Function called when clicked. |
+| `Callback` | function | Invoked when clicked. |
 
 ### Toggle
 
@@ -295,21 +276,21 @@ local Toggle = Tab:CreateToggle({
 |---|---|---|
 | `Name` / `Title` | string | Required title. |
 | `Description` | string | Optional description. |
-| `Default` | boolean | Initial state. |
+| `Default` | boolean | Initial state when no saved state overrides it. |
 | `Flag` | string | Optional control lookup identifier. |
 | `Callback` | function | Receives the new boolean state. |
 
-The callback is also scheduled when a toggle is restored in the enabled state.
+The callback is also scheduled when the saved toggle state is enabled during initialization.
 
 ### Dropdown
 
-Single-selection example:
+Single-selection:
 
 ```lua
 local Dropdown = Tab:CreateDropdown({
     Name = "Select Mode",
-    Options = {"Default", "Fast", "Quality"},
-    Default = "Default",
+    Options = {"Balanced", "Performance", "Quality"},
+    Default = "Balanced",
     Flag = "ModeDropdown",
     Callback = function(value)
         print("Selected:", value)
@@ -317,7 +298,7 @@ local Dropdown = Tab:CreateDropdown({
 })
 ```
 
-Options can also use separate labels and values:
+Dropdown entries can also define separate labels and values:
 
 ```lua
 Options = {
@@ -326,9 +307,9 @@ Options = {
 }
 ```
 
-For table entries, the label can be supplied through `Name`, `Label`, `label`, or `Value`; the value can be supplied through `Value`, `value`, or the label/name fields.
+For table entries, the label accepts `Name`, `Label`, `label`, or `Value`; the value accepts `Value`, `value`, or the name/label fields.
 
-#### Multi-Selection
+Multi-selection:
 
 ```lua
 local MultiDropdown = Tab:CreateDropdown({
@@ -343,8 +324,8 @@ local MultiDropdown = Tab:CreateDropdown({
 ```
 
 The multi-selection callback receives:
-- `selectedMap`: a lookup table keyed by selected values.
-- `selectedList`: an array of selected values in option order.
+- `selectedMap`: lookup table keyed by selected values.
+- `selectedList`: array of selected values in option order.
 
 ### Slider
 
@@ -368,13 +349,13 @@ local Slider = Tab:CreateSlider({
 
 | Option | Type | Description |
 |---|---|---|
-| `Min` | number | Minimum value. |
-| `Max` | number | Maximum value. |
-| `Default` | number | Initial value. |
-| `Increment` / `Step` | number | Slider increment. |
+| `Min` / `Max` | number | Minimum and maximum values. |
+| `Default` | number | Initial value, clamped to the range. |
+| `Increment` / `Step` | number | Slider increment; values less than or equal to zero use 1. |
 | `Suffix` | string | Text displayed after the value. |
-| `Live` | boolean | Enables live value updates. |
+| `Live` | boolean | Enables live value updates; defaults to true. |
 | `Save` | boolean | Enables persistence; defaults to true. |
+| `Flag` | string | Optional control lookup identifier. |
 | `Callback` | function | Receives the numeric value. |
 
 ### Input
@@ -404,6 +385,7 @@ local Input = Tab:CreateInput({
 | `ClearOnFocus` | boolean | Clears the field on focus. |
 | `TriggerOnChanged` | boolean | Configures change-trigger behavior. |
 | `Save` | boolean | Enables persistence; defaults to true. |
+| `Flag` | string | Optional control lookup identifier. |
 | `Callback` | function | Receives the input value and enter state. |
 
 ### Keybind
@@ -425,7 +407,7 @@ local Keybind = Tab:CreateKeybind({
 })
 ```
 
-The current implementation accepts an Enum.KeyCode or a resolvable key name as the default. The callback is invoked when the keybind triggers. `OnChanged` receives the newly assigned key code.
+The default accepts an `Enum.KeyCode` or a resolvable key-name string. `Callback` runs when the keybind triggers. `OnChanged` receives the newly assigned key code.
 
 ### Color Picker
 
@@ -441,7 +423,7 @@ local ColorPicker = Tab:CreateColorPicker({
 })
 ```
 
-The default can be a Color3 value or a supported hexadecimal color string.
+The default accepts a `Color3` value or a supported hexadecimal color string.
 
 ### Paragraph
 
@@ -452,7 +434,7 @@ local Paragraph = Tab:CreateParagraph({
 })
 ```
 
-The returned object supports:
+Methods on the returned object:
 
 ```lua
 Paragraph:SetTitle("Updated Title")
@@ -468,24 +450,21 @@ local Label = Tab:CreateLabel({
     Text = "Status",
     Description = "Waiting for an action.",
 })
-```
 
-A string can also be passed directly:
-
-```lua
+-- A string can also be passed directly.
 Tab:CreateLabel("Status")
 ```
 
-The returned object supports:
+Methods on the returned object:
 
 ```lua
 Label:SetText("Ready", "System initialized.")
 Label:SetColor(Color3.fromRGB(100, 220, 140))
 ```
 
-## Control Methods
+## Control Object Methods
 
-Control objects expose methods depending on their component type.
+Methods depend on the component type.
 
 | Component | Methods |
 |---|---|
@@ -499,9 +478,7 @@ Control objects expose methods depending on their component type.
 | Paragraph | `SetTitle()`, `SetDescription()`, `SetText()`, `SetColor()` |
 | Label | `SetText()`, `SetColor()` |
 
-### Silent Updates
-
-Where supported, the `silent` argument prevents the control callback from being invoked.
+Where supported, the `silent` argument updates a control without invoking its callback:
 
 ```lua
 Toggle:SetValue(true, true)
@@ -510,7 +487,7 @@ Input:SetValue("Updated", true)
 ColorPicker:SetValue(Color3.fromRGB(255, 0, 0), true)
 ```
 
-Use the methods documented for each component. Not every control implements every method.
+Use only methods implemented by the specific control type. For example, a Button returns its item record, not the same control interface as a Toggle or Slider.
 
 ## Window Methods
 
@@ -518,25 +495,53 @@ Use the methods documented for each component. Not every control implements ever
 |---|---|
 | `SetTitle(title)` | Changes the window title. |
 | `SetLogo(assetOrUrl)` | Changes the window logo source. |
-| `SetSubtitle(subtitle)` | Updates the subtitle text. |
+| `SetSubtitle(subtitle)` | Updates the brand and page subtitle text. |
 | `SetTheme(themeName)` | Changes the theme to Black or White. |
-| `Notify(message, title, accentColor, iconName)` | Displays a notification. |
-| `Dialog(options)` | Opens a modal dialog. |
+| `Notify(message, title, accentColor, iconName)` | Displays a notification; also accepts an options table. |
+| `Dialog(options)` | Opens a modal dialog and returns an object with `Close()`. |
 | `OnUnload(callback)` | Registers a cleanup callback. |
 | `SelectTab(tabName)` | Selects an existing tab. |
-| `GetTab(tabName)` | Returns an existing tab. |
-| `CreateTab(name, options)` | Creates a new tab. |
-| `Destroy()` | Destroys the window and cleans up tracked resources. |
+| `GetTab(tabName)` | Returns an existing tab or nil. |
+| `CreateTab(name, options)` | Creates a custom tab. |
+| `Destroy()` | Runs cleanup and destroys the window. |
+
+## Library Methods
+
+| Method / Field | Description |
+|---|---|
+| `Library.Version` | Current public API version field (currently `2.3.0` in build 8.4). |
+| `Library.Name` | Library name. |
+| `Library.Flags` | Flag registry table. |
+| `GetFlag(flagName)` | Returns the registered control for a flag, or nil. |
+| `GetIcons()` | Returns the icon names exposed by the icon engine. |
+| `SaveSettings()` | Saves settings and returns a boolean success value. |
+| `ResetSettings()` | Clears saved settings and restores defaults. |
+| `GetSettingsStatus()` | Returns storage capability and current UI preference information. |
+| `CreateWindow(options)` | Returns the active window API, creating it if needed. |
+
+Example:
+
+```lua
+local icons = Library:GetIcons()
+print("Available icons:", #icons)
+
+local control = Library:GetFlag("WalkSpeed")
+if control then
+    print("Registered control:", control.Name)
+end
+```
 
 ## Notifications and Dialogs
 
 ### Notifications
 
+Positional form:
+
 ```lua
 Window:Notify("Operation completed.", "My Hub")
 ```
 
-The notification method also accepts an options table:
+Options-table form:
 
 ```lua
 Window:Notify({
@@ -552,7 +557,7 @@ The positional form accepts a message, title, accent color, and icon name.
 ### Dialogs
 
 ```lua
-Window:Dialog({
+local Dialog = Window:Dialog({
     Title = "Confirm Action",
     Content = "Do you want to continue?",
     DismissOnBackdrop = true,
@@ -572,38 +577,35 @@ Window:Dialog({
         },
     },
 })
+
+-- Close the dialog programmatically if required.
+-- Dialog:Close()
 ```
 
-Each button can define:
-- `Title`: button text.
-- `Primary`: primary visual style.
-- `Danger`: danger visual style.
-- `Callback` or `callback`: action invoked when selected.
+Each button supports `Title`, `Primary`, `Danger`, and `Callback` (or lowercase `callback`). If no button list is supplied, the dialog creates default Cancel and Confirm buttons. The dialog closes before its selected callback runs.
 
-The dialog returns an object with a `Close()` method.
+## Themes and Built-in Settings
 
-## Themes
-
-Two theme names are supported:
+The supported theme names are:
 
 ```lua
 Window:SetTheme("Black")
 Window:SetTheme("White")
 ```
 
-The initial theme can also be passed through the `Theme` window option.
+The built-in Settings page also exposes UI preferences. The current implementation includes transparent background, notification disabling, and 3D winter visual options (snow bank, falling snow, snowman, and snow border). These are built-in UI settings, not methods on the custom Window API.
 
-## Settings and Persistence
+## Settings Persistence
 
-The library provides settings methods:
+The library provides:
 
 ```lua
 local saved = Library:SaveSettings()
 local status = Library:GetSettingsStatus()
-Library:ResetSettings()
+local reset = Library:ResetSettings()
 ```
 
-The settings status table contains:
+The status table includes:
 
 | Field | Description |
 |---|---|
@@ -615,15 +617,13 @@ The settings status table contains:
 | `Theme` | Current theme name. |
 | `ToggleKey` | Current window toggle key name. |
 
-The current implementation uses the settings file name `YanzHub_Settings.json` and an executor/session cache fallback.
+The current settings file is `YanzHub_Settings.json`. Persistence uses executor file functions when available and a session-cache fallback where supported. A session cache is not equivalent to permanent file storage.
 
-Persistence depends on the capabilities exposed by the execution environment. If local file functions are unavailable, persistent storage may be limited to the current session.
-
-`ResetSettings()` clears saved control state and restores library defaults. It also displays a notification.
+`ResetSettings()` clears saved control and UI preference state, restores defaults, saves the reset state when possible, and displays a notification.
 
 ## Flags
 
-A control can be registered with a unique flag:
+Register a control with a unique flag:
 
 ```lua
 local Toggle = Tab:CreateToggle({
@@ -635,17 +635,21 @@ local Toggle = Tab:CreateToggle({
 local RegisteredControl = Library:GetFlag("ExampleToggle")
 ```
 
-The library also exposes its flag registry through `Library.Flags`.
+The flag registry is also exposed through `Library.Flags`. Use unique flag names to avoid collisions. Only controls that implement flag registration are retrievable through this registry.
 
-Flags are identifiers for retrieving registered control objects. Use unique names to avoid collisions.
+## Lifecycle and Cleanup
 
-## Lifecycle Management
-
-Register cleanup callbacks:
+Register cleanup callbacks for resources created by your script:
 
 ```lua
+local connection = SomeEvent:Connect(function()
+    print("Event fired")
+end)
+
 Window:OnUnload(function()
-    print("Perform custom cleanup here.")
+    if connection and connection.Connected then
+        connection:Disconnect()
+    end
 end)
 ```
 
@@ -655,50 +659,29 @@ Destroy the interface:
 Window:Destroy()
 ```
 
-The library runs registered unload callbacks, disconnects tracked library connections, destroys the UI, and clears its active API window reference.
+Destroying the window runs registered unload callbacks, disconnects tracked library connections, destroys the UI, clears the flag registry, and releases the active API window reference. Register your own event connections with `OnUnload` so they are cleaned up too.
 
-If your own code creates event connections, register their cleanup through `OnUnload`:
+## Mobile and Desktop
 
-```lua
-local connection = SomeEvent:Connect(function()
-    print("Event fired")
-end)
+The library includes responsive layout behavior and a GUI mounting fallback strategy for desktop and mobile environments. It attempts to use available Roblox or executor GUI containers. Input behavior, GUI permissions, and executor functions vary between environments, so test the exact features required by your script on the target executor/device.
 
-Window:OnUnload(function()
-    if connection.Connected then
-        connection:Disconnect()
-    end
-end)
-```
+## Examples
 
-## Mobile and Desktop Support
+[examples.lua](examples.lua) is the complete runnable reference. It demonstrates:
 
-The library contains responsive UI behavior and a mobile-safe GUI mounting strategy.
-
-The interface attempts to mount through available Roblox or executor GUI containers, with fallback behavior. Input handling and executor capabilities can differ across environments.
-
-Compatibility is not identical across all executors. Test the exact features your script depends on in the target environment.
-
-## Complete Example
-
-The repository's [examples.lua](examples.lua) file is the complete reference implementation.
-
-It demonstrates:
-
-- Window creation and configuration.
-- Multiple tabs and sections.
-- Every public component creation method.
-- Component callbacks.
+- Library loading and metadata inspection.
+- Window configuration and custom tab creation.
+- Sections, dividers, buttons, paragraphs, and labels.
+- Toggle, dropdown, multi-dropdown, slider, input, keybind, and color picker.
 - Reading and changing control values.
-- Dropdown option updates.
-- Multi-selection handling.
-- Keybind and color picker configuration.
-- Theme switching and window branding.
-- Notifications and dialogs.
-- Settings inspection, saving, and resetting.
-- Flag lookup and lifecycle cleanup.
+- Dropdown option updates and slider range changes.
+- Tab selection and toggle-state inspection.
+- Theme and window branding changes.
+- Notifications and confirmation dialogs.
+- Settings status, saving, reset, and flag lookup.
+- Icon enumeration and unload cleanup.
 
-Run the example only after reviewing its contents and confirming that the required execution environment capabilities are available.
+Review the example before execution and confirm that the required executor capabilities are available.
 
 ## Troubleshooting
 
@@ -706,46 +689,46 @@ Run the example only after reviewing its contents and confirming that the requir
 
 - Confirm that the raw GitHub URL is correct.
 - Check whether HTTP requests are supported by the environment.
-- Confirm that the returned source is valid Lua text.
+- Confirm that the response contains Lua source rather than an error page.
 - Check executor output for compilation or runtime errors.
 
 ### A control callback does not run
 
 - Confirm that the callback is a function.
 - Check whether the control was restored from saved settings.
-- Check whether the update used a supported silent argument.
-- Confirm that the control method matches the component type.
+- Check whether a silent update was used.
+- Confirm that the method and callback signature match the component type.
 
 ### Settings are not persistent
 
-- Check `GetSettingsStatus()`.
+- Check the result of `GetSettingsStatus()`.
 - Confirm that the environment provides the required file functions.
-- Check whether the executor permits file access.
-- Remember that session-cache fallback is not equivalent to permanent file storage.
+- Check whether the executor permits local file access.
+- Remember that session-cache fallback is not permanent file storage.
 
 ### A tab cannot be created
 
-- Tab names must be unique.
-- Confirm that the name is a non-empty string.
-- Check whether `ClearDefaultTabs` was used and whether the tab already exists.
+- Tab names must be unique and non-empty.
+- Check whether the requested tab already exists.
+- Check whether `ClearDefaultTabs` removed a built-in tab you expected to use.
 
 ### The UI does not appear
 
-- Check executor GUI mounting support.
+- Check executor GUI mounting support and permissions.
 - Confirm that the player and GUI containers are available.
 - Review runtime errors and test with a minimal window configuration.
 
 ## API Notes and Limitations
 
-- The documented API is based on the implementation in the repository's current `library.lua`.
-- The library currently exposes a single active API window.
-- `CreateWindow` returns the active window when one already exists.
+- Documentation is based on the public methods and implementation in the repository's current `library.lua`.
+- Build 8.4 is the file's release/build label; `Library.Version` is a separate API version field.
+- The library supports one active API window. A repeated `CreateWindow` call returns that active window.
 - `ClearDefaultTabs` retains the built-in Settings page.
 - Component methods and callback signatures differ by component type.
 - Persistence depends on executor file capabilities.
-- The library's internal implementation may change. Re-check the source when upgrading.
-- This documentation does not claim universal compatibility with every executor or Roblox environment.
+- Executor compatibility is not universal.
+- Re-check `library.lua` when upgrading; source behavior takes precedence over this document.
 
 ## License
 
-No license file was present in the repository when this documentation was prepared. Unless the repository owner adds a license, the source should not be treated as having an open-source license grant. See [Choose a License](https://choosealicense.com/) for information about selecting and adding a license.
+No license file was present in the repository when this documentation was prepared. Unless a license is added, do not assume the source has an open-source license grant. See [Choose a License](https://choosealicense.com/) for information about selecting and adding a license.
