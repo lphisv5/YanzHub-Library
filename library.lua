@@ -1,6 +1,4 @@
--- =============================================================
--- Yanz Hub - (v8.3 - Android & PC)
--- =============================================================
+-- Yanz Hub - (v8.3.1 - Android & PC)
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -18,9 +16,7 @@ local function GetViewportSize()
     return Vector2.new(1280, 720)
 end
 
--- -------------------------------------------------------------
 -- [ PERSISTENT CONNECTION CLEANUP ]
--- -------------------------------------------------------------
 local executionEnv = _G
 pcall(function()
     if typeof(getgenv) == "function" then
@@ -59,9 +55,7 @@ local function TrackConnection(connection)
     return connection
 end
 
--- -------------------------------------------------------------
--- [ MAIN SCREEN GUI (DELTA / MOBILE SAFE MOUNT) ]
--- -------------------------------------------------------------
+-- [ MAIN SCREEN GUI (MOBILE) ]
 local YanzHubUI = Instance.new("ScreenGui")
 YanzHubUI.Name = "YanzHubUI"
 YanzHubUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -108,9 +102,7 @@ local SaveSettings
 local RegisteredTabs
 
 local Assets = (function()
-    -- -------------------------------------------------------------
     -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
-    -- -------------------------------------------------------------
     local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
     local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
     local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
@@ -206,7 +198,6 @@ local Assets = (function()
         end
 
         task.spawn(function()
-            -- Tier 1: Native MarketplaceService Product Info
             if not productInfoCache[placeId] then
                 local ok, info = pcall(function()
                     return MarketplaceService:GetProductInfo(placeId)
@@ -221,7 +212,6 @@ local Assets = (function()
                 return
             end
 
-            -- Tier 2: Executor Local File Cache
             local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
             if isfile and isfile(filename) and getcustomasset then
                 local ok, asset = pcall(function()
@@ -233,7 +223,6 @@ local Assets = (function()
                 end
             end
 
-            -- Tier 3: Universe ID -> rbxthumb://type=GameIcon
             if not universeIdCache[placeId] then
                 local raw = FetchAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(placeId))
                 if raw then
@@ -251,7 +240,6 @@ local Assets = (function()
                 return
             end
 
-            -- Tier 4: Direct CDN Download & Local Cache
             if writefile and getcustomasset then
                 local cdnUrl = nil
                 if iconUrl and iconUrl:find("http") then
@@ -281,12 +269,7 @@ local Assets = (function()
         end)
     end
 
-    -- -------------------------------------------------------------
-    -- [ CUSTOM HUB LOGO ENGINE (GIST URL + RBXASSETID FALLBACK) ]
-    -- -------------------------------------------------------------
-    -- Supports: rbxassetid://, rbxthumb://, numeric ID, direct image URL,
-    -- Base64 / data:image URI, or raw PNG/JPG bytes inside the Gist.
-    -- Immediately displays HUB_LOGO_FALLBACK_ASSET so the UI never flickers.
+    -- [ CUSTOM HUB LOGO ENGINE ]
     local hubLogoCache = {}
     local hubLogoTargets = {}
 
@@ -295,7 +278,6 @@ local Assets = (function()
             return nil
         end
 
-        -- Fast path: use native executor Base64 decoder when available
         local okNative, nativeDecoded = pcall(function()
             if crypt and type(crypt.base64decode) == "function" then
                 return crypt.base64decode(data)
@@ -312,7 +294,6 @@ local Assets = (function()
             return nativeDecoded
         end
 
-        -- Pure-Lua fallback Base64 decoder
         local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         local lookup = {}
         for i = 1, #alphabet do
@@ -399,24 +380,20 @@ local Assets = (function()
             return hubLogoCache[trimmed]
         end
 
-        -- Direct Roblox Asset / Thumbnail URI
         if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
             hubLogoCache[trimmed] = trimmed
             return trimmed
         end
 
-        -- Pure numeric Asset ID
         if string.match(trimmed, "^%d+$") then
             local asset = "rbxassetid://" .. trimmed
             hubLogoCache[trimmed] = asset
             return asset
         end
 
-        -- Remote URL (Gist text, direct image URL, etc.)
         if string.match(trimmed, "^https?://") then
             local raw = FetchAsync(trimmed)
             if type(raw) == "string" and #raw > 0 then
-                -- Case 1: Raw binary image returned directly
                 if DetectImageExtension(raw) then
                     local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
                     if asset then
@@ -427,21 +404,18 @@ local Assets = (function()
 
                 local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
 
-                -- Case 2: Text containing rbxassetid:// or rbxthumb://
                 local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
                 if rbxAsset then
                     hubLogoCache[trimmed] = rbxAsset
                     return rbxAsset
                 end
 
-                -- Case 3: Pure numeric ID inside text
                 if string.match(body, "^%d+$") then
                     local asset = "rbxassetid://" .. body
                     hubLogoCache[trimmed] = asset
                     return asset
                 end
 
-                -- Case 4: Text containing another http(s) image URL
                 local nestedUrl = string.match(body, "^(https?://%S+)$")
                 if nestedUrl and nestedUrl ~= trimmed then
                     local imgBytes = FetchAsync(nestedUrl)
@@ -454,7 +428,6 @@ local Assets = (function()
                     end
                 end
 
-                -- Case 5: Data URI or raw Base64-encoded image inside the Gist
                 local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
                 b64Payload = string.gsub(b64Payload, "%s+", "")
                 if #b64Payload > 64 then
@@ -876,7 +849,7 @@ local function UpdateCornerSafeSurface(surface, newColor, animated, newTranspare
 end
 
 -- -------------------------------------------------------------
--- [ PROCEDURAL VECTOR ICON ENGINE (ZERO EXTERNAL DEPENDENCIES) ]
+-- [ PROCEDURAL VECTOR ICON ENGINE ]
 -- -------------------------------------------------------------
 local IconEngine = {}
 
@@ -950,6 +923,56 @@ local IconAliases = {
     run = "play",
     start = "play",
     view = "eye",
+    speed = "bolt",
+    flash = "bolt",
+    fast = "bolt",
+    boost = "bolt",
+    vehicle = "car",
+    drive = "car",
+    auto = "car",
+    vip = "crown",
+    king = "crown",
+    premium = "crown",
+    rank = "crown",
+    health = "heart",
+    hp = "heart",
+    heal = "heart",
+    god = "heart",
+    kill = "skull",
+    death = "skull",
+    boss = "skull",
+    enemy = "skull",
+    loot = "chest",
+    box = "chest",
+    crate = "chest",
+    drop = "chest",
+    notify = "bell",
+    notification = "bell",
+    ping = "bell",
+    timer = "clock",
+    time = "clock",
+    afk = "clock",
+    delay = "clock",
+    flame = "fire",
+    hot = "fire",
+    aura = "fire",
+    power = "fire",
+    quest = "compass",
+    nav = "compass",
+    navigate = "compass",
+    waypoint = "compass",
+    players = "users",
+    party = "users",
+    team = "users",
+    friends = "users",
+    code = "terminal",
+    console = "terminal",
+    script = "terminal",
+    dev = "terminal",
+    import = "download",
+    load = "download",
+    export = "upload",
+    open = "unlock",
 }
 
 local IconBuilders = {}
@@ -1254,6 +1277,104 @@ IconBuilders.star = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Rot = 45, Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+-- [ NEW v8.3.1 — EXTRA HUB & UTILITY ICONS (+15) ]
+IconBuilders.bolt = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.46, 0, 0.30, 0), Size = UDim2.new(0.42, 0, 0, 2.0), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.46, 0, 0, 2.0), Rot = 0, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.54, 0, 0.70, 0), Size = UDim2.new(0.42, 0, 0, 2.0), Rot = -55, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.car = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.36, 0), Size = UDim2.new(0.52, 0, 0.28, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.58, 0), Size = UDim2.new(0.84, 0, 0.30, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.28, 0, 0.76, 0), Size = UDim2.new(0.20, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.76, 0), Size = UDim2.new(0.20, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+end
+
+IconBuilders.crown = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.72, 0), Size = UDim2.new(0.76, 0, 0.22, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.48, 0), Size = UDim2.new(0, 1.6, 0.36, 0), Rot = -14, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.42, 0), Size = UDim2.new(0, 1.8, 0.44, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.48, 0), Size = UDim2.new(0, 1.6, 0.36, 0), Rot = 14, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.22, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+end
+
+IconBuilders.heart = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.35, 0, 0.38, 0), Size = UDim2.new(0.42, 0, 0.42, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.65, 0, 0.38, 0), Size = UDim2.new(0.42, 0, 0.42, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.56, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+end
+
+IconBuilders.skull = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.42, 0), Size = UDim2.new(0.74, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.76, 0), Size = UDim2.new(0.42, 0, 0.22, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.42, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.42, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.chest = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.54, 0), Size = UDim2.new(0.82, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.44, 0), Size = UDim2.new(0.82, 0, 0, 1.4), Color = c, Fill = true, ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.48, 0), Size = UDim2.new(0.18, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z + 2})
+end
+
+IconBuilders.bell = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.46, 0), Size = UDim2.new(0.60, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 6), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.72, 0), Size = UDim2.new(0.80, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.84, 0), Size = UDim2.new(0.20, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.clock = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.82, 0, 0.82, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.36, 0), Size = UDim2.new(0, 1.6, 0.30, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.54, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Rot = 24, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.fire = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.58, 0), Size = UDim2.new(0.64, 0, 0.64, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.32, 0), Size = UDim2.new(0.32, 0, 0.36, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0.24, 0, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.compass = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.84, 0, 0.84, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.52, 0, 0.16, 0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.users = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.32, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.74, 0), Size = UDim2.new(0.56, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.70, 0, 0.36, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.74, 0, 0.72, 0), Size = UDim2.new(0.34, 0, 0.24, 0), Color = c, Stroke = 1.2, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.terminal = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.50, 0), Size = UDim2.new(0.86, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0, 1.5), Rot = 38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.58, 0), Size = UDim2.new(0.24, 0, 0, 1.5), Rot = -38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.62, 0), Size = UDim2.new(0.26, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.download = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.38, 0), Size = UDim2.new(0, 1.8, 0.48, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.54, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.60, 0, 0.54, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.82, 0), Size = UDim2.new(0.74, 0, 0, 1.8), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.upload = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.44, 0), Size = UDim2.new(0, 1.8, 0.48, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.28, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = -42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.60, 0, 0.28, 0), Size = UDim2.new(0.28, 0, 0, 1.7), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.82, 0), Size = UDim2.new(0.74, 0, 0, 1.8), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.unlock = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.28, 0), Size = UDim2.new(0.38, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0.68, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.50, 0, 0.64, 0), Size = UDim2.new(0, 2.6, 0, 4.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
 end
 
 function IconEngine.ResolveName(iconName)
@@ -1817,7 +1938,7 @@ function TabModules.Settings(ctx)
         Name = "Settings",
         Icon = "settings",
         Group = "System",
-        Order = 12,
+        Order = 1002,
         Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
@@ -2147,6 +2268,14 @@ UI.FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if isCapturingWindowToggleKey then
         if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
+            isCapturingWindowToggleKey = false
+            if input.KeyCode == Enum.KeyCode.Escape then
+                if keybindValueLabel and keybindValueLabel.Parent then
+                    keybindValueLabel.Text = windowToggleKey.Name
+                end
+                ShowNotification("GUI toggle key change cancelled.", "Settings", THEME.TextSecondary)
+                return
+            end
             windowToggleKey = input.KeyCode
             if UI.KeybindHintLabel then
                 UI.KeybindHintLabel.Text = windowToggleKey.Name
@@ -2154,7 +2283,6 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
             if keybindValueLabel and keybindValueLabel.Parent then
                 keybindValueLabel.Text = windowToggleKey.Name
             end
-            isCapturingWindowToggleKey = false
             if SaveSettings then
                 SaveSettings()
             end
@@ -2730,13 +2858,19 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
             Color = isDanger and THEME.Danger or THEME.BorderBright,
             Transparency = isDanger and 0.35 or 0.5
         }):Play()
-        IconEngine.SetColor(icon, isDanger and THEME.Danger or THEME.TextPrimary, true)
+        local activeIcon = btn:FindFirstChildWhichIsA("Frame")
+        if activeIcon then
+            IconEngine.SetColor(activeIcon, isDanger and THEME.Danger or THEME.TextPrimary, true)
+        end
     end)
 
     btn.MouseLeave:Connect(function()
         TweenService:Create(btn, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
         TweenService:Create(stroke, TWEEN_FAST, {Transparency = 1}):Play()
-        IconEngine.SetColor(icon, THEME.TextSecondary, true)
+        local activeIcon = btn:FindFirstChildWhichIsA("Frame")
+        if activeIcon then
+            IconEngine.SetColor(activeIcon, THEME.TextSecondary, true)
+        end
     end)
 
     return btn, icon, stroke
@@ -3099,7 +3233,7 @@ local tabContext = {
 -- Build all tab configs from modular TabModules
 RegisteredTabs = {}
 CreateNavSectionTitle("Modules", 1)
-CreateNavSectionTitle("System", 10)
+CreateNavSectionTitle("System", 1000)
 
 local navItems = {}
 for _, tabKey in ipairs(TAB_ORDER) do
@@ -3123,7 +3257,7 @@ for tabName, tabConfig in pairs(RegisteredTabs) do
     end
 end
 
-local navGamesItem = CreateNavItem("Supported Games", "games", 11)
+local navGamesItem = CreateNavItem("Supported Games", "games", 1001)
 
 local function ClearPageRows()
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
@@ -3199,6 +3333,25 @@ function ControlRenderers.FormatDropdownSummary(definition)
         return tostring(#labels) .. " selected"
     end
     return definition.selectedLabel or tostring(definition.selectedValue or "Select...")
+end
+
+local function GetTextCharCount(str)
+    local s = tostring(str or "")
+    local ok, len = pcall(utf8.len, s)
+    if ok and type(len) == "number" then
+        return len
+    end
+    return #s
+end
+
+local function SnapSliderValue(rawVal, minVal, maxVal, step)
+    local clamped = math.clamp(rawVal, minVal, maxVal)
+    if type(step) == "number" and step > 0 then
+        clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
+        clamped = math.clamp(clamped, minVal, maxVal)
+        clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
+    end
+    return clamped
 end
 
 -- [ 1. LABEL / PARAGRAPH RENDERER (AUTO-SIZING + LIVE IN-PLACE UPDATES) ]
@@ -3363,13 +3516,7 @@ function ControlRenderers.Slider(row, definition)
     thumbStroke.Parent = thumb
 
     local function snapValue(rawVal)
-        local clamped = math.clamp(rawVal, minVal, maxVal)
-        if step > 0 then
-            clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
-            clamped = math.clamp(clamped, minVal, maxVal)
-            clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
-        end
-        return clamped
+        return SnapSliderValue(rawVal, minVal, maxVal, step)
     end
 
     local function renderValue(val, animated)
@@ -3598,7 +3745,7 @@ function ControlRenderers.Dropdown(row, definition, rowHeight)
     optionList.BorderSizePixel = 0
     optionList.ScrollBarThickness = 3
     optionList.ScrollBarImageColor3 = THEME.BorderBright
-    optionList.CanvasSize = UDim2.new(0, 0, 0, #options * 30 + 6)
+    optionList.CanvasSize = UDim2.new(0, 0, 0, math.max(#options * 29 + 5, 0))
     optionList.AutomaticCanvasSize = Enum.AutomaticSize.None
     optionList.Visible = false
     optionList.ZIndex = 20
@@ -4300,7 +4447,7 @@ function ControlRenderers.Toggle(row, definition)
     knobCorner.CornerRadius = UDim.new(1, 0)
     knobCorner.Parent = knob
 
-    local stateKey = activePage .. ":" .. definition.title
+    local stateKey = tostring(activePage or "") .. ":" .. tostring(definition.title or "")
 
     local function applyState(enabled, animated)
         toggleStates[stateKey] = enabled
@@ -4381,6 +4528,8 @@ function ControlRenderers.CustomKeybind(row, definition)
         keyText.Text = kbEntry.keyCode and kbEntry.keyCode.Name or "None"
         local showActive = (kbEntry.mode == "Toggle" or kbEntry.mode == "Hold") and kbEntry.active == true
         statusDot.Visible = showActive
+        keyText.Position = UDim2.new(0, showActive and 18 or 8, 0, 0)
+        keyText.Size = UDim2.new(1, showActive and -24 or -16, 1, 0)
         pillStroke.Color = showActive and THEME.Success or THEME.Border
     end
     kbEntry.syncVisual = syncVisual
@@ -4430,9 +4579,10 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     local customIcon = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local showIcon = (not isKeybind) and (customIcon ~= nil or not hasText)
     local iconToRender = customIcon or "refresh"
+    local labelCharLen = hasText and GetTextCharCount(btnLabelText) or 0
     local pillWidth = isKeybind and 88
-        or (hasText and showIcon and math.clamp(#btnLabelText * 7 + 42, 74, 146))
-        or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128))
+        or (hasText and showIcon and math.clamp(labelCharLen * 7 + 42, 74, 146))
+        or (hasText and math.clamp(labelCharLen * 7 + 24, 54, 128))
         or 36
 
     local actionPill = Instance.new("Frame")
@@ -6654,7 +6804,7 @@ local function ShowModalDialog(options)
         local btn = Instance.new("TextButton")
         btn.LayoutOrder = idx
         btn.Parent = btnRow
-        btn.Size = UDim2.new(0, math.max(#tostring(bDef.Title or "OK") * 8 + 26, 76), 0, 30)
+        btn.Size = UDim2.new(0, math.max(GetTextCharCount(bDef.Title or "OK") * 8 + 26, 76), 0, 30)
         btn.BackgroundColor3 = bgCol
         btn.BorderSizePixel = 0
         btn.Font = Enum.Font.GothamBold
@@ -6700,7 +6850,7 @@ end
 -- [ PUBLIC UI LIBRARY API ]
 -- =============================================================
 local YanzHubLibrary = {
-    Version = "2.2.0",
+    Version = "2.2.1",
     Name = "YanzHub UI Library",
     Flags = ConfigStore.flags,
 }
@@ -6733,6 +6883,16 @@ function YanzHubLibrary:ResetSettings()
 
     windowToggleKey = Enum.KeyCode.RightShift
     if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = windowToggleKey.Name end
+    if keybindValueLabel and keybindValueLabel.Parent then
+        keybindValueLabel.Text = windowToggleKey.Name
+    end
+    for _, kb in ipairs(ConfigStore.customKeybinds) do
+        kb.keyCode = nil
+        kb.active = false
+        if type(kb.syncVisual) == "function" then
+            kb.syncVisual()
+        end
+    end
     SetTransparentBackground(false, true)
     SetNotificationsDisabled(false, true)
     if Winter3D then
@@ -6843,6 +7003,7 @@ function YanzHubLibrary:CreateWindow(options)
     if typeof(options.Size) == "UDim2" then
         savedWindowSize = options.Size
         UI.MainFrame.Size = options.Size
+        UpdateAutoScaler()
     end
 
     local savedUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
@@ -6942,6 +7103,12 @@ function YanzHubLibrary:CreateWindow(options)
         }
 
         RegisteredTabs[tabName] = tabConfig
+
+        for _, sectionLabel in ipairs(navSectionLabels) do
+            if sectionLabel.Name == "NavGroup_Modules" then
+                sectionLabel.Visible = true
+            end
+        end
 
         local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
@@ -7269,7 +7436,7 @@ function YanzHubLibrary:CreateWindow(options)
                 initialVal = savedVal
                 restored = true
             end
-            initialVal = math.clamp(initialVal, minVal, maxVal)
+            initialVal = SnapSliderValue(initialVal, minVal, maxVal, step)
 
             if controlOptions.Save ~= false then
                 ConfigStore.sliders[stateKey] = initialVal
@@ -7308,7 +7475,7 @@ function YanzHubLibrary:CreateWindow(options)
             function control:SetValue(newVal, silent)
                 local num = tonumber(newVal)
                 if not num then return false end
-                num = math.clamp(num, item.min, item.max)
+                num = SnapSliderValue(num, item.min, item.max, item.increment)
                 item.value = num
                 if item.save then
                     ConfigStore.sliders[stateKey] = num
@@ -7325,7 +7492,7 @@ function YanzHubLibrary:CreateWindow(options)
                 assert(type(newMin) == "number" and type(newMax) == "number" and newMax > newMin, "Invalid slider range")
                 item.min = newMin
                 item.max = newMax
-                item.value = math.clamp(item.value, newMin, newMax)
+                item.value = SnapSliderValue(item.value, newMin, newMax, item.increment)
                 refreshApiTab(tabName)
             end
             return control
@@ -7747,6 +7914,8 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
+        isCapturingWindowToggleKey = false
+        ConfigStore.capturingKeybind = nil
         for _, fn in ipairs(unloadCallbacks) do
             if type(fn) == "function" then
                 pcall(fn)
