@@ -1,5 +1,6 @@
 --[[
     YanzHub UI Library - Complete API Examples
+    Updated for library build: 8.4 (Android & PC)
     Repository: https://github.com/lphisv5/YanzHub-Library
     Core file:  library.lua
 
