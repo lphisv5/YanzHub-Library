@@ -493,58 +493,57 @@ local Assets = (function()
 end)()
 
 -- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
-local WINDOW_RADIUS = 4
-local SIDEBAR_WIDTH = 176
-local HEADER_HEIGHT = 38
-local STATUSBAR_HEIGHT = 24
-local DEFAULT_WIDTH = 760
-local DEFAULT_HEIGHT = 500
-local MIN_WINDOW_WIDTH = 520
-local MIN_WINDOW_HEIGHT = 360
+local WINDOW_RADIUS = 12
+local SIDEBAR_WIDTH = 212
+local HEADER_HEIGHT = 54
+local DEFAULT_WIDTH = 780
+local DEFAULT_HEIGHT = 540
+local MIN_WINDOW_WIDTH = 560
+local MIN_WINDOW_HEIGHT = 380
 local DEFAULT_SIZE = UDim2.new(0, DEFAULT_WIDTH, 0, DEFAULT_HEIGHT)
 
 local THEMES = {
     Black = {
-        Void = Color3.fromRGB(5, 5, 6),                -- Deep matte obsidian
-        TopBar = Color3.fromRGB(8, 8, 9),              -- Machined header / status rail
-        Sidebar = Color3.fromRGB(9, 9, 10),            -- Carbon rail sidebar
-        Canvas = Color3.fromRGB(12, 12, 13),           -- Tool backdrop
-        Card = Color3.fromRGB(16, 16, 18),             -- Groupbox interior
-        CardHover = Color3.fromRGB(22, 22, 25),        -- Row hover highlight
-        Elevated = Color3.fromRGB(24, 24, 28),         -- Recessed controls & troughs
-        Border = Color3.fromRGB(34, 34, 38),           -- 1px structural divider
-        BorderBright = Color3.fromRGB(64, 64, 72),     -- Active/outer hairline
-        TextPrimary = Color3.fromRGB(242, 242, 244),   -- Crisp off-white
-        TextSecondary = Color3.fromRGB(146, 146, 154), -- Technical gray
-        TextMuted = Color3.fromRGB(86, 86, 94),        -- Muted telemetry / labels
-        Accent = Color3.fromRGB(244, 244, 246),        -- High-contrast white accent
-        AccentInverse = Color3.fromRGB(8, 8, 9),       -- Dark glyph on accent
-        ActiveTab = Color3.fromRGB(20, 20, 23),        -- Docked active tab
-        Success = Color3.fromRGB(74, 222, 128),        -- Active / Current game LED
-        Danger = Color3.fromRGB(239, 96, 96),          -- Close / Error
-        DangerSurface = Color3.fromRGB(40, 16, 18),    -- Crimson tint
-        SpecularAlpha = 1,
+        Void = Color3.fromRGB(7, 7, 9),                -- Deepest pitch black
+        TopBar = Color3.fromRGB(9, 9, 11),             -- Opaque matte header
+        Sidebar = Color3.fromRGB(10, 10, 12),          -- Matte carbon sidebar
+        Canvas = Color3.fromRGB(12, 12, 15),           -- Content backdrop
+        Card = Color3.fromRGB(18, 18, 21),             -- Surface card
+        CardHover = Color3.fromRGB(24, 24, 29),        -- Card hover state
+        Elevated = Color3.fromRGB(30, 30, 36),         -- Pills, badges, switches
+        Border = Color3.fromRGB(36, 36, 43),           -- 1px hairline divider
+        BorderBright = Color3.fromRGB(68, 68, 80),     -- Active/hover hairline
+        TextPrimary = Color3.fromRGB(246, 246, 248),   -- Crisp off-white
+        TextSecondary = Color3.fromRGB(142, 142, 154), -- Zinc gray
+        TextMuted = Color3.fromRGB(88, 88, 98),        -- Metadata / section labels
+        Accent = Color3.fromRGB(255, 255, 255),        -- Pure white accent
+        AccentInverse = Color3.fromRGB(9, 9, 11),      -- Black text/knob on white
+        ActiveTab = Color3.fromRGB(24, 24, 28),        -- Selected sidebar row
+        Success = Color3.fromRGB(74, 222, 128),        -- Online / Current game
+        Danger = Color3.fromRGB(248, 113, 113),        -- Close hover / error
+        DangerSurface = Color3.fromRGB(44, 18, 22),    -- Subtle crimson tint
+        SpecularAlpha = 0.84,
     },
     White = {
         Void = Color3.fromRGB(255, 255, 255),          -- Pure white
-        TopBar = Color3.fromRGB(245, 245, 247),        -- Technical light rail
-        Sidebar = Color3.fromRGB(239, 239, 242),       -- Matte light sidebar
-        Canvas = Color3.fromRGB(249, 249, 250),        -- Paper canvas
-        Card = Color3.fromRGB(255, 255, 255),          -- Crisp groupbox surface
-        CardHover = Color3.fromRGB(238, 238, 241),     -- Row hover highlight
-        Elevated = Color3.fromRGB(231, 231, 236),      -- Recessed controls & troughs
-        Border = Color3.fromRGB(208, 208, 215),        -- 1px structural divider
-        BorderBright = Color3.fromRGB(146, 146, 156),  -- Active/outer hairline
-        TextPrimary = Color3.fromRGB(12, 12, 14),      -- Deep ink black
-        TextSecondary = Color3.fromRGB(82, 82, 90),    -- Slate gray
-        TextMuted = Color3.fromRGB(128, 128, 136),     -- Muted telemetry / labels
-        Accent = Color3.fromRGB(14, 14, 16),           -- Monochrome ink accent
-        AccentInverse = Color3.fromRGB(255, 255, 255), -- White glyph on ink
-        ActiveTab = Color3.fromRGB(226, 226, 231),     -- Docked active tab
-        Success = Color3.fromRGB(22, 163, 74),         -- Emerald LED
+        TopBar = Color3.fromRGB(250, 250, 252),        -- Clean matte top bar
+        Sidebar = Color3.fromRGB(244, 244, 247),       -- Soft alabaster sidebar
+        Canvas = Color3.fromRGB(255, 255, 255),        -- Crisp white canvas
+        Card = Color3.fromRGB(245, 245, 248),          -- Light surface card
+        CardHover = Color3.fromRGB(236, 236, 242),     -- Card hover state
+        Elevated = Color3.fromRGB(228, 228, 235),      -- Pills, badges, switches
+        Border = Color3.fromRGB(218, 218, 226),        -- 1px hairline divider
+        BorderBright = Color3.fromRGB(164, 164, 178),  -- Active/hover hairline
+        TextPrimary = Color3.fromRGB(14, 14, 18),      -- Deep ink black
+        TextSecondary = Color3.fromRGB(88, 88, 100),   -- Neutral slate
+        TextMuted = Color3.fromRGB(132, 132, 146),     -- Metadata / section labels
+        Accent = Color3.fromRGB(14, 14, 18),           -- Monochrome black accent
+        AccentInverse = Color3.fromRGB(255, 255, 255), -- White text/knob on black
+        ActiveTab = Color3.fromRGB(232, 232, 239),     -- Selected sidebar row
+        Success = Color3.fromRGB(22, 163, 74),         -- Crisp emerald green
         Danger = Color3.fromRGB(220, 38, 38),          -- Crisp red
-        DangerSurface = Color3.fromRGB(252, 226, 226), -- Soft rose tint
-        SpecularAlpha = 1,
+        DangerSurface = Color3.fromRGB(254, 226, 226), -- Soft rose tint
+        SpecularAlpha = 0.96,
     },
 }
 
@@ -760,13 +759,13 @@ local function GetCardTransparency(isHovered)
     if not transparentBgEnabled then
         return 0
     end
-    return isHovered and 0.14 or 0.24
+    return isHovered and 0.14 or 0.28
 end
 
-local TWEEN_FAST = TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local TWEEN_SMOOTH = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local TWEEN_SPRING = TweenInfo.new(0.18, Enum.EasingStyle.Expo, Enum.EasingDirection.Out)
-local TWEEN_TOGGLE = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TWEEN_FAST = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local TWEEN_SMOOTH = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+local TWEEN_SPRING = TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local TWEEN_TOGGLE = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 -- [ CORNER-SAFE SURFACE HELPER ]
 local function CreateCornerSafeSurface(parent, color, radius, roundedCorners, zIndex)
@@ -1699,8 +1698,8 @@ do
     ToastContainer.Parent = YanzHubUI
     ToastContainer.BackgroundTransparency = 1
     ToastContainer.AnchorPoint = Vector2.new(1, 1)
-    ToastContainer.Position = UDim2.new(1, -14, 1, -14)
-    ToastContainer.Size = UDim2.new(0, 300, 0, 220)
+    ToastContainer.Position = UDim2.new(1, -20, 1, -20)
+    ToastContainer.Size = UDim2.new(0, 310, 0, 260)
     ToastContainer.ZIndex = 120
 
     local ToastLayout = Instance.new("UIListLayout")
@@ -1708,7 +1707,7 @@ do
     ToastLayout.SortOrder = Enum.SortOrder.LayoutOrder
     ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
     ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-    ToastLayout.Padding = UDim.new(0, 5)
+    ToastLayout.Padding = UDim.new(0, 8)
 
     local toastOrderCounter = 0
 
@@ -1730,14 +1729,14 @@ do
         toast.Name = "Toast_" .. toastOrderCounter
         toast.LayoutOrder = toastOrderCounter
         toast.Parent = ToastContainer
-        toast.BackgroundColor3 = THEME.Void
+        toast.BackgroundColor3 = THEME.Sidebar
         toast.BackgroundTransparency = 1
-        toast.Size = UDim2.new(1, 0, 0, 38)
+        toast.Size = UDim2.new(1, 0, 0, 56)
         toast.ClipsDescendants = true
         toast.ZIndex = 121
 
         local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 2)
+        corner.CornerRadius = UDim.new(0, 10)
         corner.Parent = toast
 
         local stroke = Instance.new("UIStroke")
@@ -1750,19 +1749,27 @@ do
         accentBar.Parent = toast
         accentBar.BackgroundColor3 = accentColor or THEME.Accent
         accentBar.BorderSizePixel = 0
-        accentBar.Position = UDim2.new(0, 0, 0, 0)
-        accentBar.Size = UDim2.new(0, 2, 1, 0)
+        accentBar.Position = UDim2.new(0, 0, 0, 10)
+        accentBar.Size = UDim2.new(0, 3, 1, -20)
         accentBar.ZIndex = 122
+
+        local accentCorner = Instance.new("UICorner")
+        accentCorner.CornerRadius = UDim.new(1, 0)
+        accentCorner.Parent = accentBar
+
+        local icon = IconEngine.Create(iconName or "spark", toast, 14, accentColor or THEME.Accent, 122)
+        icon.AnchorPoint = Vector2.new(0, 0.5)
+        icon.Position = UDim2.new(0, 16, 0.5, 0)
 
         local heading = Instance.new("TextLabel")
         heading.Parent = toast
         heading.BackgroundTransparency = 1
-        heading.Position = UDim2.new(0, 10, 0, 4)
-        heading.Size = UDim2.new(1, -18, 0, 13)
-        heading.Font = Enum.Font.Code
-        heading.Text = "[" .. string.upper(tostring(titleText or "YANZHUB")) .. "]"
-        heading.TextColor3 = accentColor or THEME.Accent
-        heading.TextSize = 10
+        heading.Position = UDim2.new(0, 40, 0, 9)
+        heading.Size = UDim2.new(1, -52, 0, 16)
+        heading.Font = Enum.Font.GothamBold
+        heading.Text = titleText or "YanzHub"
+        heading.TextColor3 = THEME.TextPrimary
+        heading.TextSize = 12
         heading.TextXAlignment = Enum.TextXAlignment.Left
         heading.TextTransparency = 1
         heading.ZIndex = 122
@@ -1770,11 +1777,11 @@ do
         local body = Instance.new("TextLabel")
         body.Parent = toast
         body.BackgroundTransparency = 1
-        body.Position = UDim2.new(0, 10, 0, 18)
-        body.Size = UDim2.new(1, -18, 0, 15)
+        body.Position = UDim2.new(0, 40, 0, 27)
+        body.Size = UDim2.new(1, -52, 0, 18)
         body.Font = Enum.Font.Gotham
         body.Text = message or "Action unavailable."
-        body.TextColor3 = THEME.TextPrimary
+        body.TextColor3 = THEME.TextSecondary
         body.TextSize = 11
         body.TextXAlignment = Enum.TextXAlignment.Left
         body.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1784,23 +1791,23 @@ do
         local progress = Instance.new("Frame")
         progress.Parent = toast
         progress.BackgroundColor3 = accentColor or THEME.Accent
-        progress.BackgroundTransparency = 0.55
+        progress.BackgroundTransparency = 0.72
         progress.BorderSizePixel = 0
-        progress.Position = UDim2.new(0, 2, 1, -1)
-        progress.Size = UDim2.new(1, -2, 0, 1)
+        progress.Position = UDim2.new(0, 0, 1, -2)
+        progress.Size = UDim2.new(1, 0, 0, 2)
         progress.ZIndex = 122
 
-        TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = transparentBgEnabled and 0.18 or 0.04}):Play()
-        TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0}):Play()
+        TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = transparentBgEnabled and 0.20 or 0.04}):Play()
+        TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0.2}):Play()
         TweenService:Create(heading, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
         TweenService:Create(body, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
-        TweenService:Create(progress, TweenInfo.new(2.8, Enum.EasingStyle.Linear), {
-            Size = UDim2.new(0, 0, 0, 1)
+        TweenService:Create(progress, TweenInfo.new(3.0, Enum.EasingStyle.Linear), {
+            Size = UDim2.new(0, 0, 0, 2)
         }):Play()
 
-        task.delay(2.8, function()
+        task.delay(3.0, function()
             if not toast or not toast.Parent then return end
-            local fadeOut = TweenService:Create(toast, TWEEN_FAST, {
+            local fadeOut = TweenService:Create(toast, TWEEN_SMOOTH, {
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0)
             })
@@ -2123,7 +2130,7 @@ function TabModules.Settings(ctx)
         Name = "Settings",
         Icon = "settings",
         Group = "System",
-        Order = 1002,
+        Order = 12,
         Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
@@ -2245,9 +2252,29 @@ end
 
 UI.MainStroke = Instance.new("UIStroke")
 UI.MainStroke.Parent = UI.MainFrame
-UI.MainStroke.Color = THEME.BorderBright
+UI.MainStroke.Color = THEME.Border
 UI.MainStroke.Thickness = 1
 UI.MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+UI.TopSpecular = Instance.new("Frame")
+UI.TopSpecular.Name = "TopSpecular"
+UI.TopSpecular.Parent = UI.MainFrame
+UI.TopSpecular.BackgroundColor3 = THEME.Accent
+UI.TopSpecular.BackgroundTransparency = THEME.SpecularAlpha
+UI.TopSpecular.BorderSizePixel = 0
+UI.TopSpecular.Position = UDim2.new(0, WINDOW_RADIUS + 18, 0, 0)
+UI.TopSpecular.Size = UDim2.new(1, -(WINDOW_RADIUS + 18) * 2, 0, 1)
+UI.TopSpecular.ZIndex = 25
+
+do
+    local TopSpecularGrad = Instance.new("UIGradient")
+    TopSpecularGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    TopSpecularGrad.Parent = UI.TopSpecular
+end
 
 UI.UIScale = Instance.new("UIScale")
 UI.UIScale.Parent = UI.MainFrame
@@ -2297,14 +2324,14 @@ UpdateAutoScaler()
 UI.UIScale.Scale = 0.01
 TweenService:Create(UI.UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
 
--- [ FLOATING MINIMIZED HUD CHIP ]
+-- [ FLOATING MINIMIZED PILL BUTTON ]
 UI.FloatingPill = Instance.new("TextButton")
 UI.FloatingPill.Name = "FloatingPill"
 UI.FloatingPill.Parent = YanzHubUI
 UI.FloatingPill.BackgroundColor3 = THEME.Void
 UI.FloatingPill.AnchorPoint = Vector2.new(0.5, 0)
-UI.FloatingPill.Position = UDim2.new(0.5, 0, 0, 12)
-UI.FloatingPill.Size = UDim2.new(0, 126, 0, 28)
+UI.FloatingPill.Position = UDim2.new(0.5, 0, 0, 16)
+UI.FloatingPill.Size = UDim2.new(0, 134, 0, 36)
 UI.FloatingPill.Text = ""
 UI.FloatingPill.AutoButtonColor = false
 UI.FloatingPill.Visible = false
@@ -2312,7 +2339,7 @@ UI.FloatingPill.ZIndex = 100
 
 do
     local PillCorner = Instance.new("UICorner")
-    PillCorner.CornerRadius = UDim.new(0, 3)
+    PillCorner.CornerRadius = UDim.new(1, 0)
     PillCorner.Parent = UI.FloatingPill
 end
 
@@ -2321,14 +2348,6 @@ UI.PillStroke.Parent = UI.FloatingPill
 UI.PillStroke.Color = THEME.BorderBright
 UI.PillStroke.Thickness = 1
 
-UI.PillAccentBar = Instance.new("Frame")
-UI.PillAccentBar.Parent = UI.FloatingPill
-UI.PillAccentBar.BackgroundColor3 = THEME.Accent
-UI.PillAccentBar.BorderSizePixel = 0
-UI.PillAccentBar.Position = UDim2.new(0, 0, 0, 0)
-UI.PillAccentBar.Size = UDim2.new(0, 2, 1, 0)
-UI.PillAccentBar.ZIndex = 101
-
 UI.PillIcon = Instance.new("ImageLabel")
 UI.PillIcon.Name = "PillLogo"
 UI.PillIcon.Parent = UI.FloatingPill
@@ -2336,14 +2355,14 @@ UI.PillIcon.BackgroundTransparency = 1
 UI.PillIcon.BorderSizePixel = 0
 UI.PillIcon.AnchorPoint = Vector2.new(0, 0.5)
 UI.PillIcon.Position = UDim2.new(0, 8, 0.5, 0)
-UI.PillIcon.Size = UDim2.new(0, 16, 0, 16)
+UI.PillIcon.Size = UDim2.new(0, 22, 0, 22)
 UI.PillIcon.ScaleType = Enum.ScaleType.Fit
 UI.PillIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
 UI.PillIcon.ZIndex = 101
 
 do
     local PillIconCorner = Instance.new("UICorner")
-    PillIconCorner.CornerRadius = UDim.new(0, 2)
+    PillIconCorner.CornerRadius = UDim.new(1, 0)
     PillIconCorner.Parent = UI.PillIcon
 end
 
@@ -2352,23 +2371,28 @@ Assets.RegisterHubLogo(UI.PillIcon)
 UI.PillText = Instance.new("TextLabel")
 UI.PillText.Parent = UI.FloatingPill
 UI.PillText.BackgroundTransparency = 1
-UI.PillText.Position = UDim2.new(0, 30, 0, 0)
-UI.PillText.Size = UDim2.new(1, -46, 1, 0)
-UI.PillText.Font = Enum.Font.Code
-UI.PillText.Text = "YANZHUB"
+UI.PillText.Position = UDim2.new(0, 35, 0, 0)
+UI.PillText.Size = UDim2.new(1, -56, 1, 0)
+UI.PillText.Font = Enum.Font.GothamBold
+UI.PillText.Text = "YanzHub"
 UI.PillText.TextColor3 = THEME.TextPrimary
-UI.PillText.TextSize = 11
+UI.PillText.TextSize = 12
 UI.PillText.TextXAlignment = Enum.TextXAlignment.Left
 UI.PillText.ZIndex = 101
 
 UI.PillDot = Instance.new("Frame")
 UI.PillDot.Parent = UI.FloatingPill
 UI.PillDot.BackgroundColor3 = THEME.Success
-UI.PillDot.BorderSizePixel = 0
 UI.PillDot.AnchorPoint = Vector2.new(1, 0.5)
-UI.PillDot.Position = UDim2.new(1, -9, 0.5, 0)
-UI.PillDot.Size = UDim2.new(0, 5, 0, 5)
+UI.PillDot.Position = UDim2.new(1, -13, 0.5, 0)
+UI.PillDot.Size = UDim2.new(0, 6, 0, 6)
 UI.PillDot.ZIndex = 101
+
+do
+    local PillDotCorner = Instance.new("UICorner")
+    PillDotCorner.CornerRadius = UDim.new(1, 0)
+    PillDotCorner.Parent = UI.PillDot
+end
 
 UI.FloatingPill.MouseEnter:Connect(function()
     TweenService:Create(UI.FloatingPill, TWEEN_FAST, {
@@ -2425,28 +2449,17 @@ end
 
 UI.FloatingPill.MouseButton1Click:Connect(ToggleGuiState)
 
-local function FormatKeyTag(keyCode)
-    return "[" .. (keyCode and keyCode.Name or "None") .. "]"
-end
-
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if isCapturingWindowToggleKey then
         if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
-            isCapturingWindowToggleKey = false
-            if input.KeyCode == Enum.KeyCode.Escape then
-                if keybindValueLabel and keybindValueLabel.Parent then
-                    keybindValueLabel.Text = FormatKeyTag(windowToggleKey)
-                end
-                ShowNotification("GUI toggle key change cancelled.", "Settings", THEME.TextSecondary)
-                return
-            end
             windowToggleKey = input.KeyCode
             if UI.KeybindHintLabel then
-                UI.KeybindHintLabel.Text = FormatKeyTag(windowToggleKey)
+                UI.KeybindHintLabel.Text = windowToggleKey.Name
             end
             if keybindValueLabel and keybindValueLabel.Parent then
-                keybindValueLabel.Text = FormatKeyTag(windowToggleKey)
+                keybindValueLabel.Text = windowToggleKey.Name
             end
+            isCapturingWindowToggleKey = false
             if SaveSettings then
                 SaveSettings()
             end
@@ -2524,20 +2537,20 @@ TrackConnection(UserInputService.InputEnded:Connect(function(input)
     end
 end))
 
--- [ LEFT SIDEBAR NAVIGATION (SHARP DOCKED RAIL) ]
+-- [ LEFT SIDEBAR NAVIGATION ]
 UI.Sidebar = Instance.new("Frame")
 UI.Sidebar.Name = "Sidebar"
 UI.Sidebar.Parent = UI.MainFrame
 UI.Sidebar.BackgroundTransparency = 1
 UI.Sidebar.BorderSizePixel = 0
 UI.Sidebar.Position = UDim2.new(0, 0, 0, 0)
-UI.Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, -STATUSBAR_HEIGHT)
+UI.Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0)
 UI.Sidebar.ZIndex = 4
 
 UI.SidebarBg = CreateCornerSafeSurface(UI.Sidebar, THEME.Sidebar, WINDOW_RADIUS, {
     TL = true,
     TR = false,
-    BL = false,
+    BL = true,
     BR = false,
 }, 2)
 
@@ -2553,20 +2566,20 @@ UI.BrandHeader = Instance.new("Frame")
 UI.BrandHeader.Name = "BrandHeader"
 UI.BrandHeader.Parent = UI.Sidebar
 UI.BrandHeader.BackgroundTransparency = 1
-UI.BrandHeader.Size = UDim2.new(1, 0, 0, 48)
+UI.BrandHeader.Size = UDim2.new(1, 0, 0, 64)
 UI.BrandHeader.Active = true
 UI.BrandHeader.ZIndex = 5
 
 UI.LogoBox = Instance.new("Frame")
 UI.LogoBox.Parent = UI.BrandHeader
 UI.LogoBox.BackgroundColor3 = THEME.Card
-UI.LogoBox.Position = UDim2.new(0, 12, 0.5, -13)
-UI.LogoBox.Size = UDim2.new(0, 26, 0, 26)
+UI.LogoBox.Position = UDim2.new(0, 16, 0.5, -16)
+UI.LogoBox.Size = UDim2.new(0, 32, 0, 32)
 UI.LogoBox.ZIndex = 6
 
 do
     local LogoBoxCorner = Instance.new("UICorner")
-    LogoBoxCorner.CornerRadius = UDim.new(0, 3)
+    LogoBoxCorner.CornerRadius = UDim.new(0, 8)
     LogoBoxCorner.Parent = UI.LogoBox
 end
 
@@ -2589,7 +2602,7 @@ UI.BrandIcon.ZIndex = 7
 
 do
     local BrandIconCorner = Instance.new("UICorner")
-    BrandIconCorner.CornerRadius = UDim.new(0, 2)
+    BrandIconCorner.CornerRadius = UDim.new(0, 6)
     BrandIconCorner.Parent = UI.BrandIcon
 end
 
@@ -2598,24 +2611,24 @@ Assets.RegisterHubLogo(UI.BrandIcon)
 UI.BrandTitle = Instance.new("TextLabel")
 UI.BrandTitle.Parent = UI.BrandHeader
 UI.BrandTitle.BackgroundTransparency = 1
-UI.BrandTitle.Position = UDim2.new(0, 46, 0, 8)
-UI.BrandTitle.Size = UDim2.new(1, -54, 0, 16)
+UI.BrandTitle.Position = UDim2.new(0, 58, 0, 15)
+UI.BrandTitle.Size = UDim2.new(1, -68, 0, 17)
 UI.BrandTitle.Font = Enum.Font.GothamBold
 UI.BrandTitle.Text = "YanzHub"
 UI.BrandTitle.TextColor3 = THEME.TextPrimary
-UI.BrandTitle.TextSize = 13
+UI.BrandTitle.TextSize = 14
 UI.BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
 UI.BrandTitle.ZIndex = 6
 
 UI.BrandAuthor = Instance.new("TextLabel")
 UI.BrandAuthor.Parent = UI.BrandHeader
 UI.BrandAuthor.BackgroundTransparency = 1
-UI.BrandAuthor.Position = UDim2.new(0, 46, 0, 25)
-UI.BrandAuthor.Size = UDim2.new(1, -52, 0, 13)
-UI.BrandAuthor.Font = Enum.Font.Code
+UI.BrandAuthor.Position = UDim2.new(0, 58, 0, 34)
+UI.BrandAuthor.Size = UDim2.new(1, -66, 0, 14)
+UI.BrandAuthor.Font = Enum.Font.Gotham
 UI.BrandAuthor.Text = "By _lphisv5 • ! YANZ"
 UI.BrandAuthor.TextColor3 = THEME.TextMuted
-UI.BrandAuthor.TextSize = 9
+UI.BrandAuthor.TextSize = 10
 UI.BrandAuthor.TextXAlignment = Enum.TextXAlignment.Left
 UI.BrandAuthor.TextTruncate = Enum.TextTruncate.AtEnd
 UI.BrandAuthor.ZIndex = 6
@@ -2624,8 +2637,8 @@ UI.BrandBottomLine = Instance.new("Frame")
 UI.BrandBottomLine.Parent = UI.BrandHeader
 UI.BrandBottomLine.BackgroundColor3 = THEME.Border
 UI.BrandBottomLine.BorderSizePixel = 0
-UI.BrandBottomLine.Position = UDim2.new(0, 0, 1, -1)
-UI.BrandBottomLine.Size = UDim2.new(1, -1, 0, 1)
+UI.BrandBottomLine.Position = UDim2.new(0, 14, 1, -1)
+UI.BrandBottomLine.Size = UDim2.new(1, -28, 0, 1)
 UI.BrandBottomLine.ZIndex = 6
 
 UI.NavScroll = Instance.new("ScrollingFrame")
@@ -2633,8 +2646,8 @@ UI.NavScroll.Name = "NavScroll"
 UI.NavScroll.Parent = UI.Sidebar
 UI.NavScroll.BackgroundTransparency = 1
 UI.NavScroll.BorderSizePixel = 0
-UI.NavScroll.Position = UDim2.new(0, 0, 0, 52)
-UI.NavScroll.Size = UDim2.new(1, -1, 1, -56)
+UI.NavScroll.Position = UDim2.new(0, 0, 0, 72)
+UI.NavScroll.Size = UDim2.new(1, -1, 1, -142)
 UI.NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 UI.NavScroll.ScrollBarThickness = 2
@@ -2645,50 +2658,32 @@ do
     local NavLayout = Instance.new("UIListLayout")
     NavLayout.Parent = UI.NavScroll
     NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    NavLayout.Padding = UDim.new(0, 1)
+    NavLayout.Padding = UDim.new(0, 3)
 
     local NavPadding = Instance.new("UIPadding")
     NavPadding.Parent = UI.NavScroll
-    NavPadding.PaddingTop = UDim.new(0, 2)
-    NavPadding.PaddingBottom = UDim.new(0, 8)
+    NavPadding.PaddingLeft = UDim.new(0, 10)
+    NavPadding.PaddingRight = UDim.new(0, 10)
+    NavPadding.PaddingBottom = UDim.new(0, 10)
 end
 
 local navSectionLabels = {}
 local function CreateNavSectionTitle(text, order)
-    local wrap = Instance.new("Frame")
-    wrap.Name = "NavGroup_" .. text
-    wrap.LayoutOrder = order
-    wrap.Parent = UI.NavScroll
-    wrap.BackgroundTransparency = 1
-    wrap.Size = UDim2.new(1, 0, 0, 22)
-    wrap.ZIndex = 6
-
     local lbl = Instance.new("TextLabel")
-    lbl.Name = "GroupTitle"
-    lbl.Parent = wrap
+    lbl.Name = "NavGroup_" .. text
+    lbl.LayoutOrder = order
+    lbl.Parent = UI.NavScroll
     lbl.BackgroundTransparency = 1
-    lbl.Position = UDim2.new(0, 12, 0, 6)
-    lbl.Size = UDim2.new(1, -24, 0, 14)
-    lbl.Font = Enum.Font.Code
-    lbl.Text = string.upper(text)
+    lbl.Size = UDim2.new(1, 0, 0, 22)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.Text = "  " .. string.upper(text)
     lbl.TextColor3 = THEME.TextMuted
     lbl.TextSize = 9
     lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.TextYAlignment = Enum.TextYAlignment.Center
+    lbl.TextYAlignment = Enum.TextYAlignment.Bottom
     lbl.ZIndex = 6
-
-    local rule = Instance.new("Frame")
-    rule.Name = "GroupRule"
-    rule.Parent = wrap
-    rule.BackgroundColor3 = THEME.Border
-    rule.BackgroundTransparency = 0.45
-    rule.BorderSizePixel = 0
-    rule.Position = UDim2.new(0, 12, 1, -1)
-    rule.Size = UDim2.new(1, -24, 0, 1)
-    rule.ZIndex = 6
-
-    table.insert(navSectionLabels, wrap)
-    return wrap
+    table.insert(navSectionLabels, lbl)
+    return lbl
 end
 
 local function CreateNavItem(name, iconName, order)
@@ -2699,30 +2694,22 @@ local function CreateNavItem(name, iconName, order)
     btn.BackgroundColor3 = THEME.ActiveTab
     btn.BackgroundTransparency = 1
     btn.BorderSizePixel = 0
-    btn.Size = UDim2.new(1, 0, 0, 29)
+    btn.Size = UDim2.new(1, 0, 0, 34)
     btn.Text = ""
     btn.AutoButtonColor = false
     btn.ZIndex = 6
 
-    local topBorder = Instance.new("Frame")
-    topBorder.Name = "TopLine"
-    topBorder.Parent = btn
-    topBorder.BackgroundColor3 = THEME.Border
-    topBorder.BackgroundTransparency = 1
-    topBorder.BorderSizePixel = 0
-    topBorder.Position = UDim2.new(0, 0, 0, 0)
-    topBorder.Size = UDim2.new(1, 0, 0, 1)
-    topBorder.ZIndex = 7
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 7)
+    corner.Parent = btn
 
-    local botBorder = Instance.new("Frame")
-    botBorder.Name = "BotLine"
-    botBorder.Parent = btn
-    botBorder.BackgroundColor3 = THEME.Border
-    botBorder.BackgroundTransparency = 1
-    botBorder.BorderSizePixel = 0
-    botBorder.Position = UDim2.new(0, 0, 1, -1)
-    botBorder.Size = UDim2.new(1, 0, 0, 1)
-    botBorder.ZIndex = 7
+    local stroke = Instance.new("UIStroke")
+    stroke.Name = "Stroke"
+    stroke.Color = THEME.Border
+    stroke.Thickness = 1
+    stroke.Transparency = 1
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = btn
 
     local pill = Instance.new("Frame")
     pill.Name = "ActiveBar"
@@ -2731,8 +2718,12 @@ local function CreateNavItem(name, iconName, order)
     pill.BorderSizePixel = 0
     pill.AnchorPoint = Vector2.new(0, 0.5)
     pill.Position = UDim2.new(0, 0, 0.5, 0)
-    pill.Size = UDim2.new(0, 2, 0, 0)
-    pill.ZIndex = 8
+    pill.Size = UDim2.new(0, 3, 0, 0)
+    pill.ZIndex = 7
+
+    local pillCorner = Instance.new("UICorner")
+    pillCorner.CornerRadius = UDim.new(1, 0)
+    pillCorner.Parent = pill
 
     local isImageIcon = false
     local resolvedIconAsset = nil
@@ -2754,14 +2745,14 @@ local function CreateNavItem(name, iconName, order)
         icon.BackgroundTransparency = 1
         icon.BorderSizePixel = 0
         icon.AnchorPoint = Vector2.new(0, 0.5)
-        icon.Position = UDim2.new(0, 12, 0.5, 0)
-        icon.Size = UDim2.new(0, 14, 0, 14)
+        icon.Position = UDim2.new(0, 11, 0.5, 0)
+        icon.Size = UDim2.new(0, 16, 0, 16)
         icon.Image = resolvedIconAsset
         icon.ImageColor3 = THEME.TextSecondary
         icon.ScaleType = Enum.ScaleType.Fit
         icon.ZIndex = 7
     else
-        icon = IconEngine.Create(iconName, btn, 13, THEME.TextSecondary, 7)
+        icon = IconEngine.Create(iconName, btn, 15, THEME.TextSecondary, 7)
         icon.AnchorPoint = Vector2.new(0, 0.5)
         icon.Position = UDim2.new(0, 12, 0.5, 0)
     end
@@ -2770,14 +2761,13 @@ local function CreateNavItem(name, iconName, order)
     label.Name = "Label"
     label.Parent = btn
     label.BackgroundTransparency = 1
-    label.Position = UDim2.new(0, 33, 0, 0)
-    label.Size = UDim2.new(1, -40, 1, 0)
+    label.Position = UDim2.new(0, 36, 0, 0)
+    label.Size = UDim2.new(1, -46, 1, 0)
     label.Font = Enum.Font.GothamMedium
     label.Text = name
     label.TextColor3 = THEME.TextSecondary
-    label.TextSize = 11
+    label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
-    label.TextTruncate = Enum.TextTruncate.AtEnd
     label.ZIndex = 7
 
     btn:SetAttribute("Selected", false)
@@ -2818,56 +2808,39 @@ local function CreateNavItem(name, iconName, order)
         TintIcon = tintNavIcon,
         Label = label,
         ActiveBar = pill,
-        TopLine = topBorder,
-        BotLine = botBorder,
+        Stroke = stroke
     }
 end
 
--- [ BOTTOM STATUS BAR (INSTRUMENT TELEMETRY RAIL) ]
-UI.StatusBar = Instance.new("Frame")
-UI.StatusBar.Name = "StatusBar"
-UI.StatusBar.Parent = UI.MainFrame
-UI.StatusBar.BackgroundTransparency = 1
-UI.StatusBar.BorderSizePixel = 0
-UI.StatusBar.Position = UDim2.new(0, 0, 1, -STATUSBAR_HEIGHT)
-UI.StatusBar.Size = UDim2.new(1, 0, 0, STATUSBAR_HEIGHT)
-UI.StatusBar.ZIndex = 10
-
-UI.StatusBarBg = CreateCornerSafeSurface(UI.StatusBar, THEME.TopBar, WINDOW_RADIUS, {
-    TL = false,
-    TR = false,
-    BL = true,
-    BR = true,
-}, 9)
-
-UI.StatusBarDivider = Instance.new("Frame")
-UI.StatusBarDivider.Parent = UI.StatusBar
-UI.StatusBarDivider.BackgroundColor3 = THEME.Border
-UI.StatusBarDivider.BorderSizePixel = 0
-UI.StatusBarDivider.Position = UDim2.new(0, 0, 0, 0)
-UI.StatusBarDivider.Size = UDim2.new(1, 0, 0, 1)
-UI.StatusBarDivider.ZIndex = 11
-
 UI.ProfileCard = Instance.new("Frame")
 UI.ProfileCard.Name = "ProfileCard"
-UI.ProfileCard.Parent = UI.StatusBar
-UI.ProfileCard.BackgroundTransparency = 1
-UI.ProfileCard.BorderSizePixel = 0
-UI.ProfileCard.Position = UDim2.new(0, 10, 0, 0)
-UI.ProfileCard.Size = UDim2.new(0, 220, 1, 0)
-UI.ProfileCard.ZIndex = 11
+UI.ProfileCard.Parent = UI.Sidebar
+UI.ProfileCard.BackgroundColor3 = THEME.Card
+UI.ProfileCard.Position = UDim2.new(0, 10, 1, -60)
+UI.ProfileCard.Size = UDim2.new(1, -21, 0, 48)
+UI.ProfileCard.ZIndex = 6
+
+do
+    local ProfileCorner = Instance.new("UICorner")
+    ProfileCorner.CornerRadius = UDim.new(0, 9)
+    ProfileCorner.Parent = UI.ProfileCard
+end
+
+UI.ProfileStroke = Instance.new("UIStroke")
+UI.ProfileStroke.Color = THEME.Border
+UI.ProfileStroke.Thickness = 1
+UI.ProfileStroke.Parent = UI.ProfileCard
 
 UI.AvatarFrame = Instance.new("Frame")
 UI.AvatarFrame.Parent = UI.ProfileCard
 UI.AvatarFrame.BackgroundColor3 = THEME.Elevated
-UI.AvatarFrame.AnchorPoint = Vector2.new(0, 0.5)
-UI.AvatarFrame.Position = UDim2.new(0, 0, 0.5, 0)
-UI.AvatarFrame.Size = UDim2.new(0, 14, 0, 14)
-UI.AvatarFrame.ZIndex = 11
+UI.AvatarFrame.Position = UDim2.new(0, 8, 0.5, -15)
+UI.AvatarFrame.Size = UDim2.new(0, 30, 0, 30)
+UI.AvatarFrame.ZIndex = 7
 
 do
     local AvatarCorner = Instance.new("UICorner")
-    AvatarCorner.CornerRadius = UDim.new(0, 2)
+    AvatarCorner.CornerRadius = UDim.new(1, 0)
     AvatarCorner.Parent = UI.AvatarFrame
 
     local AvatarImg = Instance.new("ImageLabel")
@@ -2875,79 +2848,60 @@ do
     AvatarImg.BackgroundTransparency = 1
     AvatarImg.Size = UDim2.new(1, 0, 1, 0)
     AvatarImg.ScaleType = Enum.ScaleType.Crop
-    AvatarImg.ZIndex = 12
+    AvatarImg.ZIndex = 8
     if LocalPlayer and LocalPlayer.UserId and LocalPlayer.UserId > 0 then
         AvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=100&h=100"
     end
 
     local AvatarImgCorner = Instance.new("UICorner")
-    AvatarImgCorner.CornerRadius = UDim.new(0, 2)
+    AvatarImgCorner.CornerRadius = UDim.new(1, 0)
     AvatarImgCorner.Parent = AvatarImg
 end
 
 UI.OnlineDot = Instance.new("Frame")
 UI.OnlineDot.Parent = UI.AvatarFrame
 UI.OnlineDot.BackgroundColor3 = THEME.Success
-UI.OnlineDot.BorderSizePixel = 0
-UI.OnlineDot.Position = UDim2.new(1, -4, 1, -4)
-UI.OnlineDot.Size = UDim2.new(0, 5, 0, 5)
-UI.OnlineDot.ZIndex = 13
+UI.OnlineDot.Position = UDim2.new(1, -7, 1, -7)
+UI.OnlineDot.Size = UDim2.new(0, 8, 0, 8)
+UI.OnlineDot.ZIndex = 9
+
+do
+    local OnlineDotCorner = Instance.new("UICorner")
+    OnlineDotCorner.CornerRadius = UDim.new(1, 0)
+    OnlineDotCorner.Parent = UI.OnlineDot
+end
 
 UI.OnlineDotStroke = Instance.new("UIStroke")
-UI.OnlineDotStroke.Color = THEME.TopBar
-UI.OnlineDotStroke.Thickness = 1
+UI.OnlineDotStroke.Color = THEME.Card
+UI.OnlineDotStroke.Thickness = 1.5
 UI.OnlineDotStroke.Parent = UI.OnlineDot
 
 UI.PlayerNameLabel = Instance.new("TextLabel")
 UI.PlayerNameLabel.Parent = UI.ProfileCard
 UI.PlayerNameLabel.BackgroundTransparency = 1
-UI.PlayerNameLabel.Position = UDim2.new(0, 21, 0, 0)
-UI.PlayerNameLabel.Size = UDim2.new(1, -24, 1, 0)
-UI.PlayerNameLabel.Font = Enum.Font.Code
+UI.PlayerNameLabel.Position = UDim2.new(0, 46, 0, 8)
+UI.PlayerNameLabel.Size = UDim2.new(1, -54, 0, 16)
+UI.PlayerNameLabel.Font = Enum.Font.GothamBold
 UI.PlayerNameLabel.Text = (LocalPlayer and LocalPlayer.DisplayName) or "Player"
-UI.PlayerNameLabel.TextColor3 = THEME.TextSecondary
-UI.PlayerNameLabel.TextSize = 10
+UI.PlayerNameLabel.TextColor3 = THEME.TextPrimary
+UI.PlayerNameLabel.TextSize = 11
 UI.PlayerNameLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.PlayerNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-UI.PlayerNameLabel.ZIndex = 11
-
-UI.ThemeStatusLabel = Instance.new("TextLabel")
-UI.ThemeStatusLabel.Name = "ThemeStatusLabel"
-UI.ThemeStatusLabel.Parent = UI.StatusBar
-UI.ThemeStatusLabel.BackgroundTransparency = 1
-UI.ThemeStatusLabel.AnchorPoint = Vector2.new(1, 0)
-UI.ThemeStatusLabel.Position = UDim2.new(1, -26, 0, 0)
-UI.ThemeStatusLabel.Size = UDim2.new(0, 44, 1, 0)
-UI.ThemeStatusLabel.Font = Enum.Font.Code
-UI.ThemeStatusLabel.Text = "BLACK"
-UI.ThemeStatusLabel.TextColor3 = THEME.TextMuted
-UI.ThemeStatusLabel.TextSize = 10
-UI.ThemeStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
-UI.ThemeStatusLabel.ZIndex = 11
-
-UI.StatusSep = Instance.new("Frame")
-UI.StatusSep.Parent = UI.StatusBar
-UI.StatusSep.BackgroundColor3 = THEME.Border
-UI.StatusSep.BorderSizePixel = 0
-UI.StatusSep.AnchorPoint = Vector2.new(1, 0.5)
-UI.StatusSep.Position = UDim2.new(1, -74, 0.5, 0)
-UI.StatusSep.Size = UDim2.new(0, 1, 0, 10)
-UI.StatusSep.ZIndex = 11
+UI.PlayerNameLabel.ZIndex = 7
 
 UI.KeybindHintLabel = Instance.new("TextLabel")
-UI.KeybindHintLabel.Parent = UI.StatusBar
+UI.KeybindHintLabel.Parent = UI.ProfileCard
 UI.KeybindHintLabel.BackgroundTransparency = 1
-UI.KeybindHintLabel.AnchorPoint = Vector2.new(1, 0)
-UI.KeybindHintLabel.Position = UDim2.new(1, -82, 0, 0)
-UI.KeybindHintLabel.Size = UDim2.new(0, 120, 1, 0)
-UI.KeybindHintLabel.Font = Enum.Font.Code
-UI.KeybindHintLabel.Text = "[RightShift]"
+UI.KeybindHintLabel.Position = UDim2.new(0, 46, 0, 25)
+UI.KeybindHintLabel.Size = UDim2.new(1, -54, 0, 14)
+UI.KeybindHintLabel.Font = Enum.Font.Gotham
+UI.KeybindHintLabel.Text = "RightShift"
 UI.KeybindHintLabel.TextColor3 = THEME.TextMuted
 UI.KeybindHintLabel.TextSize = 10
-UI.KeybindHintLabel.TextXAlignment = Enum.TextXAlignment.Right
-UI.KeybindHintLabel.ZIndex = 11
+UI.KeybindHintLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.KeybindHintLabel.ZIndex = 7
 
--- [ TOP HEADER BAR (COMPACT SINGLE-STRIP CHROME) ]
+-- [ TOP HEADER BAR ]
 UI.TopBar = Instance.new("Frame")
 UI.TopBar.Name = "TopBar"
 UI.TopBar.Parent = UI.MainFrame
@@ -2977,12 +2931,12 @@ UI.ActiveTabHeaderLabel = Instance.new("TextLabel")
 UI.ActiveTabHeaderLabel.Name = "ActiveTabHeaderLabel"
 UI.ActiveTabHeaderLabel.Parent = UI.TopBar
 UI.ActiveTabHeaderLabel.BackgroundTransparency = 1
-UI.ActiveTabHeaderLabel.Position = UDim2.new(0, 14, 0, 0)
-UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -280, 1, 0)
+UI.ActiveTabHeaderLabel.Position = UDim2.new(0, 20, 0, 0)
+UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -340, 1, 0)
 UI.ActiveTabHeaderLabel.Font = Enum.Font.GothamBold
 UI.ActiveTabHeaderLabel.Text = "Races"
 UI.ActiveTabHeaderLabel.TextColor3 = THEME.TextPrimary
-UI.ActiveTabHeaderLabel.TextSize = 12
+UI.ActiveTabHeaderLabel.TextSize = 13
 UI.ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
 UI.ActiveTabHeaderLabel.ZIndex = 6
@@ -2990,15 +2944,15 @@ UI.ActiveTabHeaderLabel.ZIndex = 6
 UI.SearchBoxFrame = Instance.new("Frame")
 UI.SearchBoxFrame.Name = "SearchBoxFrame"
 UI.SearchBoxFrame.Parent = UI.TopBar
-UI.SearchBoxFrame.BackgroundColor3 = THEME.Canvas
+UI.SearchBoxFrame.BackgroundColor3 = THEME.Card
 UI.SearchBoxFrame.AnchorPoint = Vector2.new(1, 0.5)
-UI.SearchBoxFrame.Position = UDim2.new(1, -94, 0.5, 0)
-UI.SearchBoxFrame.Size = UDim2.new(0, 160, 0, 24)
+UI.SearchBoxFrame.Position = UDim2.new(1, -124, 0.5, 0)
+UI.SearchBoxFrame.Size = UDim2.new(0, 190, 0, 30)
 UI.SearchBoxFrame.ZIndex = 6
 
 do
     local SearchCorner = Instance.new("UICorner")
-    SearchCorner.CornerRadius = UDim.new(0, 2)
+    SearchCorner.CornerRadius = UDim.new(0, 7)
     SearchCorner.Parent = UI.SearchBoxFrame
 end
 
@@ -3007,18 +2961,18 @@ UI.SearchStroke.Color = THEME.Border
 UI.SearchStroke.Thickness = 1
 UI.SearchStroke.Parent = UI.SearchBoxFrame
 
-UI.SearchIcon = IconEngine.Create("search", UI.SearchBoxFrame, 11, THEME.TextMuted, 7)
+UI.SearchIcon = IconEngine.Create("search", UI.SearchBoxFrame, 13, THEME.TextMuted, 7)
 UI.SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
-UI.SearchIcon.Position = UDim2.new(0, 8, 0.5, 0)
+UI.SearchIcon.Position = UDim2.new(0, 10, 0.5, 0)
 
 UI.SearchInput = Instance.new("TextBox")
 UI.SearchInput.Name = "SearchInput"
 UI.SearchInput.Parent = UI.SearchBoxFrame
 UI.SearchInput.BackgroundTransparency = 1
-UI.SearchInput.Position = UDim2.new(0, 24, 0, 0)
-UI.SearchInput.Size = UDim2.new(1, -30, 1, 0)
-UI.SearchInput.Font = Enum.Font.Code
-UI.SearchInput.PlaceholderText = "filter..."
+UI.SearchInput.Position = UDim2.new(0, 29, 0, 0)
+UI.SearchInput.Size = UDim2.new(1, -36, 1, 0)
+UI.SearchInput.Font = Enum.Font.Gotham
+UI.SearchInput.PlaceholderText = "Search..."
 UI.SearchInput.PlaceholderColor3 = THEME.TextMuted
 UI.SearchInput.Text = ""
 UI.SearchInput.TextColor3 = THEME.TextPrimary
@@ -3028,7 +2982,7 @@ UI.SearchInput.ClearTextOnFocus = false
 UI.SearchInput.ZIndex = 7
 
 UI.SearchInput.Focused:Connect(function()
-    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
+    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
     IconEngine.SetColor(UI.SearchIcon, THEME.TextPrimary, true)
 end)
 UI.SearchInput.FocusLost:Connect(function()
@@ -3044,13 +2998,13 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     btn.BackgroundTransparency = 1
     btn.AnchorPoint = Vector2.new(1, 0.5)
     btn.Position = UDim2.new(1, -rightOffset, 0.5, 0)
-    btn.Size = UDim2.new(0, 22, 0, 22)
+    btn.Size = UDim2.new(0, 28, 0, 28)
     btn.Text = ""
     btn.AutoButtonColor = false
     btn.ZIndex = 7
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 2)
+    corner.CornerRadius = UDim.new(0, 6)
     corner.Parent = btn
 
     local stroke = Instance.new("UIStroke")
@@ -3059,7 +3013,7 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     stroke.Transparency = 1
     stroke.Parent = btn
 
-    local icon = IconEngine.Create(iconName, btn, 10, THEME.TextSecondary, 8)
+    local icon = IconEngine.Create(iconName, btn, 12, THEME.TextSecondary, 8)
     icon.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Position = UDim2.new(0.5, 0, 0.5, 0)
 
@@ -3074,7 +3028,7 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
         }):Play()
         TweenService:Create(stroke, TWEEN_FAST, {
             Color = isDanger and THEME.Danger or THEME.BorderBright,
-            Transparency = isDanger and 0.25 or 0.45
+            Transparency = isDanger and 0.35 or 0.5
         }):Play()
         local liveIcon = GetCurrentIcon()
         if liveIcon then
@@ -3094,26 +3048,23 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     return btn, icon, stroke
 end
 
-UI.MinimizeBtn, UI.MinimizeIcon, UI.MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 62, false)
-UI.MaximizeBtn, UI.MaximizeIcon, UI.MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 36, false)
-UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "close", 10, true)
+UI.MinimizeBtn, UI.MinimizeIcon, UI.MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 82, false)
+UI.MaximizeBtn, UI.MaximizeIcon, UI.MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 48, false)
+UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "close", 14, true)
 
 UI.MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
 UI.CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
 
-local RefreshPageColumnsIfNeeded
 UpdateResponsiveTopBar = function()
     local topBarW = isWindowMaximized
         and (GetViewportSize().X - 20 - SIDEBAR_WIDTH)
         or (savedWindowSize.X.Offset - SIDEBAR_WIDTH)
-    local searchW = math.clamp(math.floor(topBarW - 230), 100, 184)
-    UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 24)
-    UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(116 + searchW), 1, 0)
-    if RefreshPageColumnsIfNeeded then
-        RefreshPageColumnsIfNeeded()
-    end
+    local searchW = math.clamp(math.floor(topBarW - 255), 110, 210)
+    UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
+    UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
 end
 UpdateResponsiveTopBar()
+
 
 UI.MaximizeBtn.MouseButton1Click:Connect(function()
     if UI.MaximizeIcon then
@@ -3127,7 +3078,7 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
         if UI.ResizeHandle then
             UI.ResizeHandle.Visible = true
         end
-        UI.MaximizeIcon = IconEngine.Create("maximize", UI.MaximizeBtn, 10, THEME.TextPrimary, 8)
+        UI.MaximizeIcon = IconEngine.Create("maximize", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     else
         savedWindowSize = UI.MainFrame.Size
         savedWindowPos = UI.MainFrame.Position
@@ -3139,56 +3090,72 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
         if UI.ResizeHandle then
             UI.ResizeHandle.Visible = false
         end
-        UI.MaximizeIcon = IconEngine.Create("restore", UI.MaximizeBtn, 10, THEME.TextPrimary, 8)
+        UI.MaximizeIcon = IconEngine.Create("restore", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     end
     UI.MaximizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
     UI.MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 end)
 
--- [ MAIN CONTENT CANVAS (MAXIMIZED WORKSPACE) ]
+-- [ MAIN CONTENT CANVAS ]
 UI.ContentFrame = Instance.new("Frame")
 UI.ContentFrame.Name = "ContentFrame"
 UI.ContentFrame.Parent = UI.MainFrame
 UI.ContentFrame.BackgroundTransparency = 1
 UI.ContentFrame.BorderSizePixel = 0
 UI.ContentFrame.Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
-UI.ContentFrame.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -(HEADER_HEIGHT + STATUSBAR_HEIGHT))
+UI.ContentFrame.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
 UI.ContentFrame.ZIndex = 3
 
-UI.ContentBg = CreateCornerSafeSurface(UI.ContentFrame, THEME.Canvas, 0, {
+UI.ContentBg = CreateCornerSafeSurface(UI.ContentFrame, THEME.Canvas, WINDOW_RADIUS, {
     TL = false,
     TR = false,
     BL = false,
-    BR = false,
+    BR = true,
 }, 2)
 
--- Hidden API compatibility stubs (redundant SaaS header removed for clean tactical layout)
 UI.PageHeaderBlock = Instance.new("Frame")
 UI.PageHeaderBlock.Parent = UI.ContentFrame
 UI.PageHeaderBlock.BackgroundTransparency = 1
-UI.PageHeaderBlock.Size = UDim2.new(0, 0, 0, 0)
-UI.PageHeaderBlock.Visible = false
+UI.PageHeaderBlock.Position = UDim2.new(0, 22, 0, 16)
+UI.PageHeaderBlock.Size = UDim2.new(1, -44, 0, 48)
+UI.PageHeaderBlock.ZIndex = 4
 
 UI.PageTitleLabel = Instance.new("TextLabel")
 UI.PageTitleLabel.Name = "PageTitleLabel"
 UI.PageTitleLabel.Parent = UI.PageHeaderBlock
-UI.PageTitleLabel.Visible = false
+UI.PageTitleLabel.BackgroundTransparency = 1
+UI.PageTitleLabel.Position = UDim2.new(0, 0, 0, 0)
+UI.PageTitleLabel.Size = UDim2.new(1, 0, 0, 26)
+UI.PageTitleLabel.Font = Enum.Font.GothamBold
+UI.PageTitleLabel.Text = "Races"
+UI.PageTitleLabel.TextColor3 = THEME.TextPrimary
+UI.PageTitleLabel.TextSize = 21
+UI.PageTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.PageTitleLabel.ZIndex = 5
 
 UI.PageSubLabel = Instance.new("TextLabel")
 UI.PageSubLabel.Name = "PageSubLabel"
 UI.PageSubLabel.Parent = UI.PageHeaderBlock
-UI.PageSubLabel.Visible = false
+UI.PageSubLabel.BackgroundTransparency = 1
+UI.PageSubLabel.Position = UDim2.new(0, 0, 0, 28)
+UI.PageSubLabel.Size = UDim2.new(1, 0, 0, 16)
+UI.PageSubLabel.Font = Enum.Font.Gotham
+UI.PageSubLabel.Text = "Unlock race paths and automate Quincy quests."
+UI.PageSubLabel.TextColor3 = THEME.TextSecondary
+UI.PageSubLabel.TextSize = 11
+UI.PageSubLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.PageSubLabel.ZIndex = 5
 
 UI.PageScroll = Instance.new("ScrollingFrame")
 UI.PageScroll.Name = "PageScroll"
 UI.PageScroll.Parent = UI.ContentFrame
 UI.PageScroll.BackgroundTransparency = 1
 UI.PageScroll.BorderSizePixel = 0
-UI.PageScroll.Position = UDim2.new(0, 10, 0, 8)
-UI.PageScroll.Size = UDim2.new(1, -14, 1, -14)
+UI.PageScroll.Position = UDim2.new(0, 22, 0, 72)
+UI.PageScroll.Size = UDim2.new(1, -34, 1, -86)
 UI.PageScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.PageScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-UI.PageScroll.ScrollBarThickness = 2
+UI.PageScroll.ScrollBarThickness = 3
 UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
 UI.PageScroll.ZIndex = 4
 
@@ -3201,8 +3168,8 @@ do
     local PagePadding = Instance.new("UIPadding")
     PagePadding.Parent = UI.PageScroll
     PagePadding.PaddingTop = UDim.new(0, 2)
-    PagePadding.PaddingBottom = UDim.new(0, 10)
-    PagePadding.PaddingRight = UDim.new(0, 6)
+    PagePadding.PaddingBottom = UDim.new(0, 14)
+    PagePadding.PaddingRight = UDim.new(0, 10)
 end
 
 -- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
@@ -3433,7 +3400,7 @@ local tabContext = {
 
 RegisteredTabs = {}
 CreateNavSectionTitle("Modules", 1)
-CreateNavSectionTitle("System", 1000)
+CreateNavSectionTitle("System", 10)
 
 local navItems = {}
 for _, tabKey in ipairs(TAB_ORDER) do
@@ -3456,7 +3423,7 @@ for tabName, tabConfig in pairs(RegisteredTabs) do
     end
 end
 
-local navGamesItem = CreateNavItem("Supported Games", "games", 1001)
+local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 local function ClearPageRows()
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
@@ -3467,8 +3434,38 @@ local function ClearPageRows()
     keybindValueLabel = nil
 end
 
+local function CreateSectionHeader(text, order)
+    local wrap = Instance.new("Frame")
+    wrap.Name = "Section_" .. text
+    wrap.LayoutOrder = order
+    wrap.Parent = UI.PageScroll
+    wrap.BackgroundTransparency = 1
+    wrap.Size = UDim2.new(1, 0, 0, 26)
+    wrap.ZIndex = 5
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = wrap
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 2, 0, 6)
+    lbl.Size = UDim2.new(0, 200, 0, 16)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.Text = string.upper(text)
+    lbl.TextColor3 = THEME.TextMuted
+    lbl.TextSize = 10
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 6
+
+    local line = Instance.new("Frame")
+    line.Parent = wrap
+    line.BackgroundColor3 = THEME.Border
+    line.BorderSizePixel = 0
+    line.Position = UDim2.new(0, 0, 1, -1)
+    line.Size = UDim2.new(1, 0, 0, 1)
+    line.ZIndex = 5
+end
+
 -- -------------------------------------------------------------
--- [ MODULAR CONTROL RENDERERS (HARDWARE INSTRUMENT CRAFT) ]
+-- [ MODULAR CONTROL RENDERERS ]
 -- -------------------------------------------------------------
 local ControlRenderers = {}
 
@@ -3484,25 +3481,6 @@ local function FormatSliderNumber(value, increment)
     formatted = string.gsub(formatted, "(%.%d-)0+$", "%1")
     formatted = string.gsub(formatted, "%.$", "")
     return formatted
-end
-
-local function GetTextCharCount(str)
-    local s = tostring(str or "")
-    local ok, len = pcall(utf8.len, s)
-    if ok and type(len) == "number" then
-        return len
-    end
-    return #s
-end
-
-local function SnapSliderValue(rawVal, minVal, maxVal, step)
-    local clamped = math.clamp(rawVal, minVal, maxVal)
-    if type(step) == "number" and step > 0 then
-        clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
-        clamped = math.clamp(clamped, minVal, maxVal)
-        clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
-    end
-    return clamped
 end
 
 function ControlRenderers.FormatDropdownSummary(definition)
@@ -3530,10 +3508,10 @@ function ControlRenderers.Paragraph(row, definition)
     row.Size = UDim2.new(1, 0, 0, 0)
 
     local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 8)
-    pad.PaddingBottom = UDim.new(0, 8)
-    pad.PaddingLeft = UDim.new(0, definition.accentColor and 14 or 10)
-    pad.PaddingRight = UDim.new(0, 10)
+    pad.PaddingTop = UDim.new(0, 12)
+    pad.PaddingBottom = UDim.new(0, 12)
+    pad.PaddingLeft = UDim.new(0, definition.accentColor and 20 or 16)
+    pad.PaddingRight = UDim.new(0, 16)
     pad.Parent = row
 
     if definition.accentColor then
@@ -3542,9 +3520,12 @@ function ControlRenderers.Paragraph(row, definition)
         accentBar.Parent = row
         accentBar.BackgroundColor3 = definition.accentColor
         accentBar.BorderSizePixel = 0
-        accentBar.Position = UDim2.new(0, -8, 0, 1)
-        accentBar.Size = UDim2.new(0, 2, 1, -2)
+        accentBar.Position = UDim2.new(0, -12, 0, 2)
+        accentBar.Size = UDim2.new(0, 3, 1, -4)
         accentBar.ZIndex = 6
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(1, 0)
+        c.Parent = accentBar
     end
 
     local stack = Instance.new("Frame")
@@ -3556,7 +3537,7 @@ function ControlRenderers.Paragraph(row, definition)
 
     local layout = Instance.new("UIListLayout")
     layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 2)
+    layout.Padding = UDim.new(0, 4)
     layout.Parent = stack
 
     local titleLbl = Instance.new("TextLabel")
@@ -3569,7 +3550,7 @@ function ControlRenderers.Paragraph(row, definition)
     titleLbl.Font = Enum.Font.GothamBold
     titleLbl.Text = definition.title or ""
     titleLbl.TextColor3 = definition.textColor or THEME.TextPrimary
-    titleLbl.TextSize = 11
+    titleLbl.TextSize = definition.isLabel and 12 or 13
     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
     titleLbl.TextWrapped = true
     titleLbl.Visible = (definition.title ~= nil and definition.title ~= "")
@@ -3585,7 +3566,7 @@ function ControlRenderers.Paragraph(row, definition)
     bodyLbl.Font = Enum.Font.Gotham
     bodyLbl.Text = definition.description or ""
     bodyLbl.TextColor3 = THEME.TextSecondary
-    bodyLbl.TextSize = 10
+    bodyLbl.TextSize = 11
     bodyLbl.TextXAlignment = Enum.TextXAlignment.Left
     bodyLbl.TextWrapped = true
     bodyLbl.Visible = (definition.description ~= nil and definition.description ~= "")
@@ -3598,8 +3579,8 @@ function ControlRenderers.Paragraph(row, definition)
     }
 end
 
--- [ 2. PRECISION INSTRUMENT SLIDER RENDERER ]
-function ControlRenderers.Slider(row, definition, hasDesc)
+-- [ 2. SLIDER RENDERER ]
+function ControlRenderers.Slider(row, definition)
     local minVal = definition.min or 0
     local maxVal = definition.max or 100
     local step = definition.increment or 1
@@ -3610,19 +3591,19 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     valueBox.Name = "SliderValueBox"
     valueBox.Parent = row
     valueBox.AnchorPoint = Vector2.new(1, 0)
-    valueBox.Position = UDim2.new(1, -10, 0, 6)
-    valueBox.Size = UDim2.new(0, 64, 0, 18)
+    valueBox.Position = UDim2.new(1, -14, 0, 12)
+    valueBox.Size = UDim2.new(0, 76, 0, 24)
     valueBox.BackgroundColor3 = THEME.Elevated
     valueBox.BorderSizePixel = 0
-    valueBox.Font = Enum.Font.Code
+    valueBox.Font = Enum.Font.GothamBold
     valueBox.Text = FormatSliderNumber(curVal, step) .. suffix
     valueBox.TextColor3 = THEME.TextPrimary
-    valueBox.TextSize = 10
+    valueBox.TextSize = 11
     valueBox.ClearTextOnFocus = false
     valueBox.ZIndex = 7
 
     local vbCorner = Instance.new("UICorner")
-    vbCorner.CornerRadius = UDim.new(0, 2)
+    vbCorner.CornerRadius = UDim.new(0, 6)
     vbCorner.Parent = valueBox
 
     local vbStroke = Instance.new("UIStroke")
@@ -3630,13 +3611,12 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     vbStroke.Thickness = 1
     vbStroke.Parent = valueBox
 
-    local trackY = hasDesc and 39 or 28
     local trackHit = Instance.new("TextButton")
     trackHit.Name = "SliderHitArea"
     trackHit.Parent = row
     trackHit.BackgroundTransparency = 1
-    trackHit.Position = UDim2.new(0, 10, 0, trackY)
-    trackHit.Size = UDim2.new(1, -20, 0, 16)
+    trackHit.Position = UDim2.new(0, 16, 0, 52)
+    trackHit.Size = UDim2.new(1, -32, 0, 20)
     trackHit.Text = ""
     trackHit.AutoButtonColor = false
     trackHit.ZIndex = 7
@@ -3645,20 +3625,14 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     trackBg.Parent = trackHit
     trackBg.AnchorPoint = Vector2.new(0, 0.5)
     trackBg.Position = UDim2.new(0, 0, 0.5, 0)
-    trackBg.Size = UDim2.new(1, 0, 0, 10)
+    trackBg.Size = UDim2.new(1, 0, 0, 5)
     trackBg.BackgroundColor3 = THEME.Elevated
     trackBg.BorderSizePixel = 0
-    trackBg.ClipsDescendants = true
     trackBg.ZIndex = 7
 
     local bgCorner = Instance.new("UICorner")
-    bgCorner.CornerRadius = UDim.new(0, 2)
+    bgCorner.CornerRadius = UDim.new(1, 0)
     bgCorner.Parent = trackBg
-
-    local bgStroke = Instance.new("UIStroke")
-    bgStroke.Color = THEME.Border
-    bgStroke.Thickness = 1
-    bgStroke.Parent = trackBg
 
     local fill = Instance.new("Frame")
     fill.Parent = trackBg
@@ -3667,17 +3641,36 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     fill.Size = UDim2.new(0, 0, 1, 0)
     fill.ZIndex = 8
 
-    local needle = Instance.new("Frame")
-    needle.Parent = trackBg
-    needle.AnchorPoint = Vector2.new(0.5, 0.5)
-    needle.Position = UDim2.new(0, 0, 0.5, 0)
-    needle.Size = UDim2.new(0, 2, 1, 0)
-    needle.BackgroundColor3 = THEME.AccentInverse
-    needle.BorderSizePixel = 0
-    needle.ZIndex = 9
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local thumb = Instance.new("Frame")
+    thumb.Parent = trackBg
+    thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+    thumb.Position = UDim2.new(0, 0, 0.5, 0)
+    thumb.Size = UDim2.new(0, 14, 0, 14)
+    thumb.BackgroundColor3 = THEME.Accent
+    thumb.BorderSizePixel = 0
+    thumb.ZIndex = 9
+
+    local thumbCorner = Instance.new("UICorner")
+    thumbCorner.CornerRadius = UDim.new(1, 0)
+    thumbCorner.Parent = thumb
+
+    local thumbStroke = Instance.new("UIStroke")
+    thumbStroke.Color = THEME.AccentInverse
+    thumbStroke.Thickness = 2
+    thumbStroke.Parent = thumb
 
     local function snapValue(rawVal)
-        return SnapSliderValue(rawVal, minVal, maxVal, step)
+        local clamped = math.clamp(rawVal, minVal, maxVal)
+        if step > 0 then
+            clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
+            clamped = math.clamp(clamped, minVal, maxVal)
+            clamped = tonumber(FormatSliderNumber(clamped, step)) or clamped
+        end
+        return clamped
     end
 
     local function renderValue(val, animated)
@@ -3685,13 +3678,12 @@ function ControlRenderers.Slider(row, definition, hasDesc)
         local span = math.max(maxVal - minVal, 0.0001)
         local pct = math.clamp((val - minVal) / span, 0, 1)
         valueBox.Text = FormatSliderNumber(val, step) .. suffix
-        needle.Visible = (pct > 0.02 and pct < 0.99)
         if animated then
             TweenService:Create(fill, TWEEN_FAST, {Size = UDim2.new(pct, 0, 1, 0)}):Play()
-            TweenService:Create(needle, TWEEN_FAST, {Position = UDim2.new(pct, 0, 0.5, 0)}):Play()
+            TweenService:Create(thumb, TWEEN_FAST, {Position = UDim2.new(pct, 0, 0.5, 0)}):Play()
         else
             fill.Size = UDim2.new(pct, 0, 1, 0)
-            needle.Position = UDim2.new(pct, 0, 0.5, 0)
+            thumb.Position = UDim2.new(pct, 0, 0.5, 0)
         end
     end
 
@@ -3724,7 +3716,7 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     trackHit.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
-            TweenService:Create(bgStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+            TweenService:Create(thumb, TWEEN_FAST, {Size = UDim2.new(0, 16, 0, 16)}):Play()
             updateFromScreenX(input.Position.X)
         end
     end)
@@ -3738,7 +3730,7 @@ function ControlRenderers.Slider(row, definition, hasDesc)
     local endConn = UserInputService.InputEnded:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             dragging = false
-            TweenService:Create(bgStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+            TweenService:Create(thumb, TWEEN_FAST, {Size = UDim2.new(0, 14, 0, 14)}):Play()
             if definition.live == false and type(definition.onChange) == "function" then
                 task.spawn(definition.onChange, definition.value)
             end
@@ -3774,20 +3766,19 @@ function ControlRenderers.Slider(row, definition, hasDesc)
 end
 
 -- [ 3. TEXT INPUT RENDERER ]
-function ControlRenderers.Input(row, definition, isCompactCol)
-    local fieldWidth = isCompactCol and 112 or 162
+function ControlRenderers.Input(row, definition)
     local boxFrame = Instance.new("Frame")
     boxFrame.Name = "InputBoxFrame"
     boxFrame.Parent = row
     boxFrame.AnchorPoint = Vector2.new(1, 0.5)
-    boxFrame.Position = UDim2.new(1, -10, 0.5, 0)
-    boxFrame.Size = UDim2.new(0, fieldWidth, 0, 24)
+    boxFrame.Position = UDim2.new(1, -14, 0.5, 0)
+    boxFrame.Size = UDim2.new(0, 174, 0, 32)
     boxFrame.BackgroundColor3 = THEME.Elevated
     boxFrame.BorderSizePixel = 0
     boxFrame.ZIndex = 6
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 2)
+    corner.CornerRadius = UDim.new(0, 7)
     corner.Parent = boxFrame
 
     local stroke = Instance.new("UIStroke")
@@ -3799,14 +3790,14 @@ function ControlRenderers.Input(row, definition, isCompactCol)
     tb.Name = "InputBox"
     tb.Parent = boxFrame
     tb.BackgroundTransparency = 1
-    tb.Position = UDim2.new(0, 7, 0, 0)
-    tb.Size = UDim2.new(1, -14, 1, 0)
-    tb.Font = Enum.Font.Code
+    tb.Position = UDim2.new(0, 10, 0, 0)
+    tb.Size = UDim2.new(1, -20, 1, 0)
+    tb.Font = Enum.Font.GothamMedium
     tb.PlaceholderText = definition.placeholder or "Type here..."
     tb.PlaceholderColor3 = THEME.TextMuted
     tb.Text = tostring(definition.value or "")
     tb.TextColor3 = THEME.TextPrimary
-    tb.TextSize = 10
+    tb.TextSize = 11
     tb.TextXAlignment = Enum.TextXAlignment.Left
     tb.ClearTextOnFocus = definition.clearOnFocus == true
     tb.ClipsDescendants = true
@@ -3856,19 +3847,17 @@ function ControlRenderers.Input(row, definition, isCompactCol)
 end
 
 -- [ 4. DROPDOWN RENDERER ]
-function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
+function ControlRenderers.Dropdown(row, definition, rowHeight)
     local options = definition.dropdown
     local isMulti = definition.multi == true
     local isOpen = false
-    local selWidth = isCompactCol and 112 or 160
-    local selCenterY = math.floor(rowHeight * 0.5)
 
     local selector = Instance.new("TextButton")
     selector.Name = "DropdownSelector"
     selector.Parent = row
     selector.AnchorPoint = Vector2.new(1, 0.5)
-    selector.Position = UDim2.new(1, -10, 0, selCenterY)
-    selector.Size = UDim2.new(0, selWidth, 0, 24)
+    selector.Position = UDim2.new(1, -14, 0, 33)
+    selector.Size = UDim2.new(0, 168, 0, 32)
     selector.BackgroundColor3 = THEME.Elevated
     selector.BorderSizePixel = 0
     selector.Text = ""
@@ -3876,7 +3865,7 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
     selector.ZIndex = 7
 
     local selectorCorner = Instance.new("UICorner")
-    selectorCorner.CornerRadius = UDim.new(0, 2)
+    selectorCorner.CornerRadius = UDim.new(0, 7)
     selectorCorner.Parent = selector
 
     local selectorStroke = Instance.new("UIStroke")
@@ -3887,40 +3876,40 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
     local valueLabel = Instance.new("TextLabel")
     valueLabel.Parent = selector
     valueLabel.BackgroundTransparency = 1
-    valueLabel.Position = UDim2.new(0, 7, 0, 0)
-    valueLabel.Size = UDim2.new(1, -24, 1, 0)
-    valueLabel.Font = Enum.Font.Code
+    valueLabel.Position = UDim2.new(0, 10, 0, 0)
+    valueLabel.Size = UDim2.new(1, -32, 1, 0)
+    valueLabel.Font = Enum.Font.GothamMedium
     valueLabel.Text = ControlRenderers.FormatDropdownSummary(definition)
     valueLabel.TextColor3 = THEME.TextPrimary
-    valueLabel.TextSize = 10
+    valueLabel.TextSize = 11
     valueLabel.TextXAlignment = Enum.TextXAlignment.Left
     valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
     valueLabel.ZIndex = 8
 
-    local arrow = IconEngine.Create("chevron", selector, 10, THEME.TextSecondary, 8)
+    local arrow = IconEngine.Create("chevron", selector, 11, THEME.TextSecondary, 8)
     arrow.AnchorPoint = Vector2.new(1, 0.5)
-    arrow.Position = UDim2.new(1, -7, 0.5, 0)
+    arrow.Position = UDim2.new(1, -9, 0.5, 0)
 
     local optionList = Instance.new("ScrollingFrame")
     optionList.Name = "DropdownOptions"
     optionList.Parent = row
-    optionList.Position = UDim2.new(0, 10, 0, rowHeight)
-    optionList.Size = UDim2.new(1, -20, 0, 0)
+    optionList.Position = UDim2.new(0, 12, 0, 66)
+    optionList.Size = UDim2.new(1, -24, 0, 0)
     optionList.BackgroundColor3 = THEME.Elevated
     optionList.BorderSizePixel = 0
-    optionList.ScrollBarThickness = 2
+    optionList.ScrollBarThickness = 3
     optionList.ScrollBarImageColor3 = THEME.BorderBright
-    optionList.CanvasSize = UDim2.new(0, 0, 0, math.max(#options * 25 + 4, 0))
+    optionList.CanvasSize = UDim2.new(0, 0, 0, #options * 30 + 6)
     optionList.AutomaticCanvasSize = Enum.AutomaticSize.None
     optionList.Visible = false
     optionList.ZIndex = 20
 
     local listCorner = Instance.new("UICorner")
-    listCorner.CornerRadius = UDim.new(0, 2)
+    listCorner.CornerRadius = UDim.new(0, 7)
     listCorner.Parent = optionList
 
     local listStroke = Instance.new("UIStroke")
-    listStroke.Color = THEME.BorderBright
+    listStroke.Color = THEME.Border
     listStroke.Thickness = 1
     listStroke.Parent = optionList
 
@@ -3930,10 +3919,10 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
     listLayout.Parent = optionList
 
     local listPadding = Instance.new("UIPadding")
-    listPadding.PaddingTop = UDim.new(0, 2)
-    listPadding.PaddingBottom = UDim.new(0, 2)
-    listPadding.PaddingLeft = UDim.new(0, 2)
-    listPadding.PaddingRight = UDim.new(0, 2)
+    listPadding.PaddingTop = UDim.new(0, 3)
+    listPadding.PaddingBottom = UDim.new(0, 3)
+    listPadding.PaddingLeft = UDim.new(0, 3)
+    listPadding.PaddingRight = UDim.new(0, 3)
     listPadding.Parent = optionList
 
     local optionRefs = {}
@@ -3950,9 +3939,9 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
         for _, ref in ipairs(optionRefs) do
             local sel = isOptionSelected(ref.value)
             ref.label.TextColor3 = sel and THEME.Accent or THEME.TextSecondary
-            if ref.checkCore then
-                ref.checkCore.Visible = sel
-                ref.checkStroke.Color = sel and THEME.Accent or THEME.BorderBright
+            if ref.checkBox then
+                ref.checkBox.BackgroundColor3 = sel and THEME.Accent or THEME.Card
+                ref.checkMark.Visible = sel
             end
         end
     end
@@ -3962,54 +3951,59 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
         optionButton.Name = "DropdownOption_" .. tostring(index)
         optionButton.LayoutOrder = index
         optionButton.Parent = optionList
-        optionButton.Size = UDim2.new(1, -4, 0, 24)
-        optionButton.BackgroundColor3 = THEME.CardHover
+        optionButton.Size = UDim2.new(1, -6, 0, 28)
+        optionButton.BackgroundColor3 = THEME.Card
         optionButton.BackgroundTransparency = 1
         optionButton.BorderSizePixel = 0
         optionButton.Text = ""
         optionButton.AutoButtonColor = false
         optionButton.ZIndex = 21
 
-        local checkCore, checkStroke
+        local optCorner = Instance.new("UICorner")
+        optCorner.CornerRadius = UDim.new(0, 5)
+        optCorner.Parent = optionButton
+
+        local checkBox, checkMark
         if isMulti then
-            local checkBox = Instance.new("Frame")
+            checkBox = Instance.new("Frame")
             checkBox.Parent = optionButton
             checkBox.AnchorPoint = Vector2.new(0, 0.5)
-            checkBox.Position = UDim2.new(0, 6, 0.5, 0)
-            checkBox.Size = UDim2.new(0, 12, 0, 12)
-            checkBox.BackgroundColor3 = THEME.Canvas
+            checkBox.Position = UDim2.new(0, 8, 0.5, 0)
+            checkBox.Size = UDim2.new(0, 14, 0, 14)
+            checkBox.BackgroundColor3 = THEME.Card
             checkBox.BorderSizePixel = 0
             checkBox.ZIndex = 22
 
             local cbCorner = Instance.new("UICorner")
-            cbCorner.CornerRadius = UDim.new(0, 1)
+            cbCorner.CornerRadius = UDim.new(0, 4)
             cbCorner.Parent = checkBox
 
-            checkStroke = Instance.new("UIStroke")
-            checkStroke.Color = THEME.BorderBright
-            checkStroke.Thickness = 1
-            checkStroke.Parent = checkBox
+            local cbStroke = Instance.new("UIStroke")
+            cbStroke.Color = THEME.BorderBright
+            cbStroke.Thickness = 1
+            cbStroke.Parent = checkBox
 
-            checkCore = Instance.new("Frame")
-            checkCore.Parent = checkBox
-            checkCore.AnchorPoint = Vector2.new(0.5, 0.5)
-            checkCore.Position = UDim2.new(0.5, 0, 0.5, 0)
-            checkCore.Size = UDim2.new(0, 6, 0, 6)
-            checkCore.BackgroundColor3 = THEME.Accent
-            checkCore.BorderSizePixel = 0
-            checkCore.Visible = false
-            checkCore.ZIndex = 23
+            checkMark = Instance.new("TextLabel")
+            checkMark.Parent = checkBox
+            checkMark.BackgroundTransparency = 1
+            checkMark.Size = UDim2.new(1, 0, 1, 0)
+            checkMark.Font = Enum.Font.GothamBold
+            checkMark.Text = "✓"
+            checkMark.TextColor3 = THEME.AccentInverse
+            checkMark.TextSize = 10
+            checkMark.Visible = false
+            checkMark.ZIndex = 23
         end
 
         local optionText = Instance.new("TextLabel")
         optionText.Parent = optionButton
         optionText.BackgroundTransparency = 1
-        optionText.Position = UDim2.new(0, isMulti and 24 or 7, 0, 0)
-        optionText.Size = UDim2.new(1, isMulti and -28 or -14, 1, 0)
-        optionText.Font = Enum.Font.Code
+        optionText.Position = UDim2.new(0, isMulti and 28 or 9, 0, 0)
+        optionText.Size = UDim2.new(1, isMulti and -34 or -18, 1, 0)
+        optionText.Font = Enum.Font.Gotham
         optionText.Text = option.label
         optionText.TextColor3 = THEME.TextSecondary
-        optionText.TextSize = 10
+        optionText.TextSize = 11
         optionText.TextXAlignment = Enum.TextXAlignment.Left
         optionText.TextTruncate = Enum.TextTruncate.AtEnd
         optionText.ZIndex = 22
@@ -4017,8 +4011,8 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
         table.insert(optionRefs, {
             value = option.value,
             label = optionText,
-            checkCore = checkCore,
-            checkStroke = checkStroke,
+            checkBox = checkBox,
+            checkMark = checkMark,
         })
 
         optionButton.MouseEnter:Connect(function()
@@ -4067,7 +4061,7 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
                 end
                 refreshOptionVisuals()
                 isOpen = false
-                local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -20, 0, 0)})
+                local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -24, 0, 0)})
                 TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight)}):Play()
                 closeList:Play()
                 closeList.Completed:Connect(function()
@@ -4090,15 +4084,15 @@ function ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
     selector.MouseButton1Click:Connect(function()
         isOpen = not isOpen
         local visibleCount = math.min(#options, 5)
-        local listHeight = visibleCount * 25 + 5
+        local listHeight = visibleCount * 29 + 7
 
         if isOpen then
             optionList.Visible = true
-            optionList.Size = UDim2.new(1, -20, 0, 0)
-            TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -20, 0, listHeight)}):Play()
+            optionList.Size = UDim2.new(1, -24, 0, 0)
+            TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -24, 0, listHeight)}):Play()
             TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight + listHeight + 8)}):Play()
         else
-            local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -20, 0, 0)})
+            local closeList = TweenService:Create(optionList, TWEEN_SMOOTH, {Size = UDim2.new(1, -24, 0, 0)})
             TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight)}):Play()
             closeList:Play()
             closeList.Completed:Connect(function()
@@ -4119,15 +4113,14 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local curColor = definition.value or Color3.fromRGB(255, 255, 255)
     local h, s, v = Color3.toHSV(curColor)
     local isOpen = false
-    local DRAWER_HEIGHT = 160
-    local pillCenterY = math.floor(rowHeight * 0.5)
+    local DRAWER_HEIGHT = 178
 
     local pill = Instance.new("TextButton")
     pill.Name = "ColorPickerPill"
     pill.Parent = row
     pill.AnchorPoint = Vector2.new(1, 0.5)
-    pill.Position = UDim2.new(1, -10, 0, pillCenterY)
-    pill.Size = UDim2.new(0, 86, 0, 22)
+    pill.Position = UDim2.new(1, -14, 0, 33)
+    pill.Size = UDim2.new(0, 104, 0, 30)
     pill.BackgroundColor3 = THEME.Elevated
     pill.BorderSizePixel = 0
     pill.Text = ""
@@ -4135,7 +4128,7 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     pill.ZIndex = 7
 
     local pillCorner = Instance.new("UICorner")
-    pillCorner.CornerRadius = UDim.new(0, 2)
+    pillCorner.CornerRadius = UDim.new(0, 7)
     pillCorner.Parent = pill
 
     local pillStroke = Instance.new("UIStroke")
@@ -4146,14 +4139,14 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local previewSwatch = Instance.new("Frame")
     previewSwatch.Parent = pill
     previewSwatch.AnchorPoint = Vector2.new(0, 0.5)
-    previewSwatch.Position = UDim2.new(0, 5, 0.5, 0)
-    previewSwatch.Size = UDim2.new(0, 12, 0, 12)
+    previewSwatch.Position = UDim2.new(0, 7, 0.5, 0)
+    previewSwatch.Size = UDim2.new(0, 16, 0, 16)
     previewSwatch.BackgroundColor3 = curColor
     previewSwatch.BorderSizePixel = 0
     previewSwatch.ZIndex = 8
 
     local swCorner = Instance.new("UICorner")
-    swCorner.CornerRadius = UDim.new(0, 1)
+    swCorner.CornerRadius = UDim.new(0, 4)
     swCorner.Parent = previewSwatch
 
     local swStroke = Instance.new("UIStroke")
@@ -4164,9 +4157,9 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local pillHexLabel = Instance.new("TextLabel")
     pillHexLabel.Parent = pill
     pillHexLabel.BackgroundTransparency = 1
-    pillHexLabel.Position = UDim2.new(0, 22, 0, 0)
-    pillHexLabel.Size = UDim2.new(1, -26, 1, 0)
-    pillHexLabel.Font = Enum.Font.Code
+    pillHexLabel.Position = UDim2.new(0, 29, 0, 0)
+    pillHexLabel.Size = UDim2.new(1, -35, 1, 0)
+    pillHexLabel.Font = Enum.Font.GothamBold
     pillHexLabel.Text = Color3ToHex(curColor)
     pillHexLabel.TextColor3 = THEME.TextPrimary
     pillHexLabel.TextSize = 10
@@ -4176,8 +4169,8 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local drawer = Instance.new("Frame")
     drawer.Name = "ColorDrawer"
     drawer.Parent = row
-    drawer.Position = UDim2.new(0, 10, 0, rowHeight)
-    drawer.Size = UDim2.new(1, -20, 0, 0)
+    drawer.Position = UDim2.new(0, 14, 0, 68)
+    drawer.Size = UDim2.new(1, -28, 0, 0)
     drawer.BackgroundColor3 = THEME.Elevated
     drawer.BorderSizePixel = 0
     drawer.ClipsDescendants = true
@@ -4185,18 +4178,18 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     drawer.ZIndex = 12
 
     local drawerCorner = Instance.new("UICorner")
-    drawerCorner.CornerRadius = UDim.new(0, 2)
+    drawerCorner.CornerRadius = UDim.new(0, 8)
     drawerCorner.Parent = drawer
 
     local drawerStroke = Instance.new("UIStroke")
-    drawerStroke.Color = THEME.BorderBright
+    drawerStroke.Color = THEME.Border
     drawerStroke.Thickness = 1
     drawerStroke.Parent = drawer
 
     local svPad = Instance.new("TextButton")
     svPad.Parent = drawer
-    svPad.Position = UDim2.new(0, 8, 0, 8)
-    svPad.Size = UDim2.new(1, -16, 0, 92)
+    svPad.Position = UDim2.new(0, 10, 0, 10)
+    svPad.Size = UDim2.new(1, -20, 0, 102)
     svPad.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
     svPad.BorderSizePixel = 0
     svPad.Text = ""
@@ -4205,7 +4198,7 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     svPad.ZIndex = 13
 
     local svCorner = Instance.new("UICorner")
-    svCorner.CornerRadius = UDim.new(0, 2)
+    svCorner.CornerRadius = UDim.new(0, 6)
     svCorner.Parent = svPad
 
     local whiteOverlay = Instance.new("Frame")
@@ -4232,11 +4225,13 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local svCursor = Instance.new("Frame")
     svCursor.Parent = svPad
     svCursor.AnchorPoint = Vector2.new(0.5, 0.5)
-    svCursor.Size = UDim2.new(0, 9, 0, 9)
+    svCursor.Size = UDim2.new(0, 12, 0, 12)
     svCursor.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    svCursor.BackgroundTransparency = 0.25
-    svCursor.BorderSizePixel = 0
+    svCursor.BackgroundTransparency = 0.2
     svCursor.ZIndex = 16
+    local curC = Instance.new("UICorner")
+    curC.CornerRadius = UDim.new(1, 0)
+    curC.Parent = svCursor
     local curS = Instance.new("UIStroke")
     curS.Color = Color3.fromRGB(0, 0, 0)
     curS.Thickness = 1.5
@@ -4244,8 +4239,8 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
 
     local hueBar = Instance.new("TextButton")
     hueBar.Parent = drawer
-    hueBar.Position = UDim2.new(0, 8, 0, 108)
-    hueBar.Size = UDim2.new(1, -16, 0, 12)
+    hueBar.Position = UDim2.new(0, 10, 0, 120)
+    hueBar.Size = UDim2.new(1, -20, 0, 14)
     hueBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     hueBar.BorderSizePixel = 0
     hueBar.Text = ""
@@ -4253,7 +4248,7 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     hueBar.ZIndex = 13
 
     local hueCorner = Instance.new("UICorner")
-    hueCorner.CornerRadius = UDim.new(0, 2)
+    hueCorner.CornerRadius = UDim.new(1, 0)
     hueCorner.Parent = hueBar
 
     local hueGrad = Instance.new("UIGradient")
@@ -4271,29 +4266,31 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
     local hueThumb = Instance.new("Frame")
     hueThumb.Parent = hueBar
     hueThumb.AnchorPoint = Vector2.new(0.5, 0.5)
-    hueThumb.Size = UDim2.new(0, 5, 1, 2)
+    hueThumb.Size = UDim2.new(0, 8, 1, 4)
     hueThumb.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    hueThumb.BorderSizePixel = 0
     hueThumb.ZIndex = 14
+    local htC = Instance.new("UICorner")
+    htC.CornerRadius = UDim.new(1, 0)
+    htC.Parent = hueThumb
     local htS = Instance.new("UIStroke")
     htS.Color = Color3.fromRGB(0, 0, 0)
-    htS.Thickness = 1
+    htS.Thickness = 1.2
     htS.Parent = hueThumb
 
     local hexInput = Instance.new("TextBox")
     hexInput.Parent = drawer
-    hexInput.Position = UDim2.new(0, 8, 0, 128)
-    hexInput.Size = UDim2.new(0, 74, 0, 22)
+    hexInput.Position = UDim2.new(0, 10, 0, 144)
+    hexInput.Size = UDim2.new(0, 84, 0, 24)
     hexInput.BackgroundColor3 = THEME.Card
     hexInput.BorderSizePixel = 0
-    hexInput.Font = Enum.Font.Code
+    hexInput.Font = Enum.Font.GothamBold
     hexInput.Text = Color3ToHex(curColor)
     hexInput.TextColor3 = THEME.TextPrimary
     hexInput.TextSize = 10
     hexInput.ClearTextOnFocus = false
     hexInput.ZIndex = 14
     local hiC = Instance.new("UICorner")
-    hiC.CornerRadius = UDim.new(0, 2)
+    hiC.CornerRadius = UDim.new(0, 5)
     hiC.Parent = hexInput
     local hiS = Instance.new("UIStroke")
     hiS.Color = THEME.Border
@@ -4333,14 +4330,14 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         local pBtn = Instance.new("TextButton")
         pBtn.Parent = drawer
         pBtn.AnchorPoint = Vector2.new(1, 0)
-        pBtn.Position = UDim2.new(1, -8 - ((#presets - idx) * 20), 0, 131)
-        pBtn.Size = UDim2.new(0, 15, 0, 15)
+        pBtn.Position = UDim2.new(1, -10 - ((#presets - idx) * 24), 0, 147)
+        pBtn.Size = UDim2.new(0, 18, 0, 18)
         pBtn.BackgroundColor3 = pCol
         pBtn.Text = ""
         pBtn.AutoButtonColor = false
         pBtn.ZIndex = 14
         local pc = Instance.new("UICorner")
-        pc.CornerRadius = UDim.new(0, 1)
+        pc.CornerRadius = UDim.new(1, 0)
         pc.Parent = pBtn
         local ps = Instance.new("UIStroke")
         ps.Color = THEME.BorderBright
@@ -4416,12 +4413,12 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         isOpen = not isOpen
         if isOpen then
             drawer.Visible = true
-            drawer.Size = UDim2.new(1, -20, 0, 0)
-            TweenService:Create(drawer, TWEEN_SMOOTH, {Size = UDim2.new(1, -20, 0, DRAWER_HEIGHT)}):Play()
-            TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight + DRAWER_HEIGHT + 8)}):Play()
+            drawer.Size = UDim2.new(1, -28, 0, 0)
+            TweenService:Create(drawer, TWEEN_SMOOTH, {Size = UDim2.new(1, -28, 0, DRAWER_HEIGHT)}):Play()
+            TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight + DRAWER_HEIGHT + 12)}):Play()
             TweenService:Create(pillStroke, TWEEN_FAST, {Color = THEME.Accent}):Play()
         else
-            local closeTw = TweenService:Create(drawer, TWEEN_SMOOTH, {Size = UDim2.new(1, -20, 0, 0)})
+            local closeTw = TweenService:Create(drawer, TWEEN_SMOOTH, {Size = UDim2.new(1, -28, 0, 0)})
             TweenService:Create(row, TWEEN_SMOOTH, {Size = UDim2.new(1, 0, 0, rowHeight)}):Play()
             TweenService:Create(pillStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
             closeTw:Play()
@@ -4435,22 +4432,22 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
 end
 
 -- [ 6. SEGMENTED CONTROL RENDERER ]
-function ControlRenderers.Segmented(row, definition, isCompactCol)
+function ControlRenderers.Segmented(row, definition)
     local options = definition.segmented
     local optionCount = math.max(#options, 1)
-    local segWidth = isCompactCol and 122 or 146
+    local segWidth = 164
 
     local segHolder = Instance.new("Frame")
     segHolder.Name = "SegmentedControl"
     segHolder.Parent = row
     segHolder.BackgroundColor3 = THEME.Elevated
     segHolder.AnchorPoint = Vector2.new(1, 0.5)
-    segHolder.Position = UDim2.new(1, -10, 0.5, 0)
-    segHolder.Size = UDim2.new(0, segWidth, 0, 24)
+    segHolder.Position = UDim2.new(1, -14, 0.5, 0)
+    segHolder.Size = UDim2.new(0, segWidth, 0, 32)
     segHolder.ZIndex = 6
 
     local segCorner = Instance.new("UICorner")
-    segCorner.CornerRadius = UDim.new(0, 2)
+    segCorner.CornerRadius = UDim.new(0, 8)
     segCorner.Parent = segHolder
 
     local segStroke = Instance.new("UIStroke")
@@ -4460,17 +4457,17 @@ function ControlRenderers.Segmented(row, definition, isCompactCol)
 
     local segPadding = Instance.new("UIPadding")
     segPadding.Parent = segHolder
-    segPadding.PaddingTop = UDim.new(0, 2)
-    segPadding.PaddingBottom = UDim.new(0, 2)
-    segPadding.PaddingLeft = UDim.new(0, 2)
-    segPadding.PaddingRight = UDim.new(0, 2)
+    segPadding.PaddingTop = UDim.new(0, 3)
+    segPadding.PaddingBottom = UDim.new(0, 3)
+    segPadding.PaddingLeft = UDim.new(0, 3)
+    segPadding.PaddingRight = UDim.new(0, 3)
 
     local segLayout = Instance.new("UIListLayout")
     segLayout.Parent = segHolder
     segLayout.FillDirection = Enum.FillDirection.Horizontal
     segLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
     segLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    segLayout.Padding = UDim.new(0, 2)
+    segLayout.Padding = UDim.new(0, 3)
 
     local selectedVal = (type(definition.getValue) == "function") and definition.getValue() or options[1].value
     local optionButtons = {}
@@ -4489,7 +4486,7 @@ function ControlRenderers.Segmented(row, definition, isCompactCol)
         end
     end
 
-    local btnWidth = math.floor((segWidth - 4 - (optionCount - 1) * 2) / optionCount)
+    local btnWidth = math.floor((segWidth - 6 - (optionCount - 1) * 3) / optionCount)
 
     for _, opt in ipairs(options) do
         local optBtn = Instance.new("TextButton")
@@ -4504,19 +4501,19 @@ function ControlRenderers.Segmented(row, definition, isCompactCol)
         optBtn.ZIndex = 7
 
         local optCorner = Instance.new("UICorner")
-        optCorner.CornerRadius = UDim.new(0, 1)
+        optCorner.CornerRadius = UDim.new(0, 6)
         optCorner.Parent = optBtn
 
         local swatch = Instance.new("Frame")
         swatch.Parent = optBtn
         swatch.BackgroundColor3 = opt.swatch or THEME.Accent
         swatch.AnchorPoint = Vector2.new(0, 0.5)
-        swatch.Position = UDim2.new(0, 6, 0.5, 0)
-        swatch.Size = UDim2.new(0, 8, 0, 8)
+        swatch.Position = UDim2.new(0, 10, 0.5, 0)
+        swatch.Size = UDim2.new(0, 10, 0, 10)
         swatch.ZIndex = 8
 
         local swatchCorner = Instance.new("UICorner")
-        swatchCorner.CornerRadius = UDim.new(0, 1)
+        swatchCorner.CornerRadius = UDim.new(1, 0)
         swatchCorner.Parent = swatch
 
         local swatchStroke = Instance.new("UIStroke")
@@ -4527,12 +4524,12 @@ function ControlRenderers.Segmented(row, definition, isCompactCol)
         local optLabel = Instance.new("TextLabel")
         optLabel.Parent = optBtn
         optLabel.BackgroundTransparency = 1
-        optLabel.Position = UDim2.new(0, 18, 0, 0)
-        optLabel.Size = UDim2.new(1, -20, 1, 0)
-        optLabel.Font = Enum.Font.Code
+        optLabel.Position = UDim2.new(0, 26, 0, 0)
+        optLabel.Size = UDim2.new(1, -30, 1, 0)
+        optLabel.Font = Enum.Font.GothamBold
         optLabel.Text = opt.label
         optLabel.TextColor3 = THEME.TextSecondary
-        optLabel.TextSize = 10
+        optLabel.TextSize = 11
         optLabel.TextXAlignment = Enum.TextXAlignment.Left
         optLabel.ZIndex = 8
 
@@ -4567,20 +4564,19 @@ function ControlRenderers.Segmented(row, definition, isCompactCol)
     refreshSegmentedVisuals()
 end
 
--- [ 7. RECTILINEAR HARDWARE TOGGLE RENDERER ]
+-- [ 7. TOGGLE RENDERER ]
 function ControlRenderers.Toggle(row, definition)
     local track = Instance.new("Frame")
     track.Name = "ToggleTrack"
     track.Parent = row
     track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Position = UDim2.new(1, -10, 0.5, 0)
-    track.Size = UDim2.new(0, 30, 0, 15)
+    track.Position = UDim2.new(1, -16, 0.5, 0)
+    track.Size = UDim2.new(0, 44, 0, 24)
     track.BackgroundColor3 = THEME.Elevated
-    track.BorderSizePixel = 0
     track.ZIndex = 6
 
     local trackCorner = Instance.new("UICorner")
-    trackCorner.CornerRadius = UDim.new(0, 2)
+    trackCorner.CornerRadius = UDim.new(1, 0)
     trackCorner.Parent = track
 
     local trackStroke = Instance.new("UIStroke")
@@ -4592,17 +4588,16 @@ function ControlRenderers.Toggle(row, definition)
     knob.Name = "Knob"
     knob.Parent = track
     knob.AnchorPoint = Vector2.new(0, 0.5)
-    knob.Position = UDim2.new(0, 2, 0.5, 0)
-    knob.Size = UDim2.new(0, 11, 0, 11)
+    knob.Position = UDim2.new(0, 3, 0.5, 0)
+    knob.Size = UDim2.new(0, 18, 0, 18)
     knob.BackgroundColor3 = THEME.TextSecondary
-    knob.BorderSizePixel = 0
     knob.ZIndex = 7
 
     local knobCorner = Instance.new("UICorner")
-    knobCorner.CornerRadius = UDim.new(0, 1)
+    knobCorner.CornerRadius = UDim.new(1, 0)
     knobCorner.Parent = knob
 
-    local stateKey = tostring(activePage or "") .. ":" .. tostring(definition.title or "")
+    local stateKey = activePage .. ":" .. definition.title
 
     local function applyState(enabled, animated)
         toggleStates[stateKey] = enabled
@@ -4617,7 +4612,7 @@ function ControlRenderers.Toggle(row, definition)
             Color = enabled and THEME.Accent or THEME.BorderBright
         }):Play()
         TweenService:Create(knob, info, {
-            Position = enabled and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0),
+            Position = enabled and UDim2.new(1, -21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
             BackgroundColor3 = enabled and THEME.AccentInverse or THEME.TextSecondary
         }):Play()
     end
@@ -4639,14 +4634,13 @@ function ControlRenderers.CustomKeybind(row, definition)
     local pill = Instance.new("Frame")
     pill.Parent = row
     pill.AnchorPoint = Vector2.new(1, 0.5)
-    pill.Position = UDim2.new(1, -10, 0.5, 0)
-    pill.Size = UDim2.new(0, 86, 0, 22)
+    pill.Position = UDim2.new(1, -14, 0.5, 0)
+    pill.Size = UDim2.new(0, 96, 0, 28)
     pill.BackgroundColor3 = THEME.Elevated
-    pill.BorderSizePixel = 0
     pill.ZIndex = 6
 
     local pillCorner = Instance.new("UICorner")
-    pillCorner.CornerRadius = UDim.new(0, 2)
+    pillCorner.CornerRadius = UDim.new(0, 6)
     pillCorner.Parent = pill
 
     local pillStroke = Instance.new("UIStroke")
@@ -4657,33 +4651,33 @@ function ControlRenderers.CustomKeybind(row, definition)
     local statusDot = Instance.new("Frame")
     statusDot.Parent = pill
     statusDot.AnchorPoint = Vector2.new(0, 0.5)
-    statusDot.Position = UDim2.new(0, 6, 0.5, 0)
-    statusDot.Size = UDim2.new(0, 5, 0, 5)
+    statusDot.Position = UDim2.new(0, 8, 0.5, 0)
+    statusDot.Size = UDim2.new(0, 6, 0, 6)
     statusDot.BackgroundColor3 = THEME.Success
-    statusDot.BorderSizePixel = 0
     statusDot.Visible = false
     statusDot.ZIndex = 7
+    local sdC = Instance.new("UICorner")
+    sdC.CornerRadius = UDim.new(1, 0)
+    sdC.Parent = statusDot
 
     local keyText = Instance.new("TextLabel")
     keyText.Parent = pill
     keyText.BackgroundTransparency = 1
-    keyText.Position = UDim2.new(0, 6, 0, 0)
-    keyText.Size = UDim2.new(1, -12, 1, 0)
-    keyText.Font = Enum.Font.Code
-    keyText.Text = FormatKeyTag(kbEntry.keyCode)
+    keyText.Position = UDim2.new(0, 8, 0, 0)
+    keyText.Size = UDim2.new(1, -16, 1, 0)
+    keyText.Font = Enum.Font.GothamBold
+    keyText.Text = kbEntry.keyCode and kbEntry.keyCode.Name or "None"
     keyText.TextColor3 = THEME.TextPrimary
-    keyText.TextSize = 10
+    keyText.TextSize = 11
     keyText.TextXAlignment = Enum.TextXAlignment.Center
     keyText.TextTruncate = Enum.TextTruncate.AtEnd
     keyText.ZIndex = 7
 
     local function syncVisual()
         if not pill.Parent then return end
-        keyText.Text = FormatKeyTag(kbEntry.keyCode)
+        keyText.Text = kbEntry.keyCode and kbEntry.keyCode.Name or "None"
         local showActive = (kbEntry.mode == "Toggle" or kbEntry.mode == "Hold") and kbEntry.active == true
         statusDot.Visible = showActive
-        keyText.Position = UDim2.new(0, showActive and 15 or 6, 0, 0)
-        keyText.Size = UDim2.new(1, showActive and -20 or -12, 1, 0)
         pillStroke.Color = showActive and THEME.Success or THEME.Border
     end
     kbEntry.syncVisual = syncVisual
@@ -4701,7 +4695,7 @@ function ControlRenderers.CustomKeybind(row, definition)
 
     row.MouseButton1Click:Connect(function()
         isCapturingWindowToggleKey = false
-        keyText.Text = "[...]"
+        keyText.Text = "Press key..."
         pillStroke.Color = THEME.Accent
         ConfigStore.capturingKeybind = {
             onCaptured = function(newKey)
@@ -4728,28 +4722,26 @@ end
 
 -- [ 9. BUTTON / WINDOW TOGGLE KEYBIND RENDERER ]
 function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
-    local btnLabelText = isKeybind and FormatKeyTag(windowToggleKey) or (type(definition.buttonLabel) == "string" and definition.buttonLabel ~= "" and definition.buttonLabel or nil)
+    local btnLabelText = isKeybind and windowToggleKey.Name or (type(definition.buttonLabel) == "string" and definition.buttonLabel ~= "" and definition.buttonLabel or nil)
     local hasText = btnLabelText ~= nil
     local customIcon = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local showIcon = (not isKeybind) and (customIcon ~= nil or not hasText)
-    local iconToRender = customIcon or "play"
-    local labelCharLen = hasText and GetTextCharCount(btnLabelText) or 0
+    local iconToRender = customIcon or "refresh"
     local pillWidth = isKeybind and 88
-        or (hasText and showIcon and math.clamp(labelCharLen * 7 + 34, 62, 128))
-        or (hasText and math.clamp(labelCharLen * 7 + 18, 46, 116))
-        or 28
+        or (hasText and showIcon and math.clamp(#btnLabelText * 7 + 42, 74, 146))
+        or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128))
+        or 36
 
     local actionPill = Instance.new("Frame")
     actionPill.Parent = row
     actionPill.AnchorPoint = Vector2.new(1, 0.5)
-    actionPill.Position = UDim2.new(1, -10, 0.5, 0)
-    actionPill.Size = UDim2.new(0, pillWidth, 0, 22)
+    actionPill.Position = UDim2.new(1, -14, 0.5, 0)
+    actionPill.Size = UDim2.new(0, pillWidth, 0, 28)
     actionPill.BackgroundColor3 = THEME.Elevated
-    actionPill.BorderSizePixel = 0
     actionPill.ZIndex = 6
 
     local pillCorner = Instance.new("UICorner")
-    pillCorner.CornerRadius = UDim.new(0, 2)
+    pillCorner.CornerRadius = UDim.new(0, 6)
     pillCorner.Parent = actionPill
 
     local pillStroke = Instance.new("UIStroke")
@@ -4757,11 +4749,11 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     pillStroke.Thickness = 1
     pillStroke.Parent = actionPill
 
-    local actionIcon = showIcon and IconEngine.Create(iconToRender, actionPill, 11, hasText and THEME.TextPrimary or THEME.TextSecondary, 7) or nil
+    local actionIcon = showIcon and IconEngine.Create(iconToRender, actionPill, 14, hasText and THEME.TextPrimary or THEME.TextSecondary, 7) or nil
     if actionIcon then
         if hasText then
             actionIcon.AnchorPoint = Vector2.new(0, 0.5)
-            actionIcon.Position = UDim2.new(0, 7, 0.5, 0)
+            actionIcon.Position = UDim2.new(0, 9, 0.5, 0)
         else
             actionIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             actionIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -4771,12 +4763,12 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     local actionText = Instance.new("TextLabel")
     actionText.Parent = actionPill
     actionText.BackgroundTransparency = 1
-    actionText.Position = UDim2.new(0, (hasText and showIcon) and 22 or 6, 0, 0)
-    actionText.Size = UDim2.new(1, (hasText and showIcon) and -28 or -12, 1, 0)
-    actionText.Font = Enum.Font.Code
+    actionText.Position = UDim2.new(0, (hasText and showIcon) and 27 or 8, 0, 0)
+    actionText.Size = UDim2.new(1, (hasText and showIcon) and -35 or -16, 1, 0)
+    actionText.Font = Enum.Font.GothamBold
     actionText.Text = btnLabelText or ""
     actionText.TextColor3 = THEME.TextPrimary
-    actionText.TextSize = 10
+    actionText.TextSize = 11
     actionText.TextXAlignment = (hasText and showIcon) and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
     actionText.TextTruncate = Enum.TextTruncate.AtEnd
     actionText.Visible = hasText
@@ -4809,29 +4801,29 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
         if isKeybind then
             ConfigStore.capturingKeybind = nil
             isCapturingWindowToggleKey = true
-            actionText.Text = "[...]"
-            ShowNotification("Press any keyboard key (Esc to cancel).", "Settings", THEME.Accent, "key")
+            actionText.Text = "Press key..."
+            ShowNotification("Press any keyboard key to set the GUI toggle shortcut.", "Settings", THEME.Accent, "key")
         elseif type(definition.onClick) == "function" then
             task.spawn(definition.onClick)
         end
     end)
 end
 
-local function CreateFeatureRow(parentContainer, definition, order, showTopDivider, isCompactCol)
+local function CreateFeatureRow(definition, order)
     if definition.divider == true then
         local divWrap = Instance.new("Frame")
         divWrap.Name = "Divider_" .. tostring(order)
         divWrap.LayoutOrder = order
-        divWrap.Parent = parentContainer
+        divWrap.Parent = UI.PageScroll
         divWrap.BackgroundTransparency = 1
-        divWrap.Size = UDim2.new(1, 0, 0, 7)
+        divWrap.Size = UDim2.new(1, 0, 0, 10)
         divWrap.ZIndex = 5
 
         local line = Instance.new("Frame")
         line.Parent = divWrap
         line.AnchorPoint = Vector2.new(0, 0.5)
-        line.Position = UDim2.new(0, 8, 0.5, 0)
-        line.Size = UDim2.new(1, -16, 0, 1)
+        line.Position = UDim2.new(0, 4, 0.5, 0)
+        line.Size = UDim2.new(1, -8, 0, 1)
         line.BackgroundColor3 = THEME.Border
         line.BorderSizePixel = 0
         line.ZIndex = 5
@@ -4848,20 +4840,15 @@ local function CreateFeatureRow(parentContainer, definition, order, showTopDivid
     local isKeybind = definition.keybind == true
     local isCompact = definition.compact == true
 
-    local rawDesc = type(definition.description) == "string" and definition.description or ""
-    local hasDesc = (not isCompact)
-        and rawDesc ~= ""
-        and string.lower(rawDesc) ~= string.lower(tostring(definition.title or ""))
-
-    local rowHeight = isSlider and (hasDesc and 58 or 48) or (hasDesc and 44 or 34)
+    local rowHeight = isSlider and 78 or (isCompact and 46 or 66)
     local useFrameRoot = isParagraph or isSlider or isInput or isColorPicker or isSegmented or isDropdown
 
     local row = Instance.new(useFrameRoot and "Frame" or "TextButton")
     row.Name = "Row_" .. tostring(definition.title or order)
     row.LayoutOrder = order
-    row.Parent = parentContainer
-    row.BackgroundColor3 = THEME.CardHover
-    row.BackgroundTransparency = 1
+    row.Parent = UI.PageScroll
+    row.BackgroundColor3 = THEME.Card
+    row.BackgroundTransparency = GetCardTransparency(false)
     row.BorderSizePixel = 0
     row.Size = UDim2.new(1, 0, 0, rowHeight)
     row.ZIndex = 5
@@ -4870,52 +4857,49 @@ local function CreateFeatureRow(parentContainer, definition, order, showTopDivid
         row.AutoButtonColor = false
     end
 
-    if showTopDivider then
-        local sep = Instance.new("Frame")
-        sep.Name = "RowSep"
-        sep.Parent = row
-        sep.BackgroundColor3 = THEME.Border
-        sep.BackgroundTransparency = 0.45
-        sep.BorderSizePixel = 0
-        sep.Position = UDim2.new(0, 8, 0, 0)
-        sep.Size = UDim2.new(1, -16, 0, 1)
-        sep.ZIndex = 6
-    end
+    local rowCorner = Instance.new("UICorner")
+    rowCorner.CornerRadius = UDim.new(0, 9)
+    rowCorner.Parent = row
+
+    local rowStroke = Instance.new("UIStroke")
+    rowStroke.Color = THEME.Border
+    rowStroke.Thickness = 1
+    rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    rowStroke.Parent = row
 
     if isParagraph then
         ControlRenderers.Paragraph(row, definition)
         return
     end
 
-    local rightReserve = isSegmented and (isCompactCol and 138 or 164)
-        or (isDropdown or isInput) and (isCompactCol and 128 or 178)
-        or (isKeybind or isCustomKeybind or isColorPicker) and 104
-        or isSlider and 82
-        or (definition.toggle and 50 or 98)
+    local rightReserve = (isSegmented or isKeybind or isDropdown or isInput) and 198
+        or (isColorPicker or isCustomKeybind) and 126
+        or isSlider and 104
+        or 108
 
     local title = Instance.new("TextLabel")
     title.Parent = row
     title.BackgroundTransparency = 1
-    title.Position = UDim2.new(0, 10, 0, isSlider and 6 or (hasDesc and 6 or 0))
-    title.Size = UDim2.new(1, -rightReserve, 0, isSlider and 18 or (hasDesc and 17 or rowHeight))
+    title.Position = UDim2.new(0, 16, 0, isCompact and 0 or 12)
+    title.Size = UDim2.new(1, -rightReserve, 0, isCompact and rowHeight or 20)
     title.Font = Enum.Font.GothamMedium
     title.Text = definition.title
     title.TextColor3 = THEME.TextPrimary
-    title.TextSize = 12
+    title.TextSize = 13
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.TextTruncate = Enum.TextTruncate.AtEnd
     title.ZIndex = 6
 
-    if hasDesc then
+    if not isCompact then
         local desc = Instance.new("TextLabel")
         desc.Parent = row
         desc.BackgroundTransparency = 1
-        desc.Position = UDim2.new(0, 10, 0, 23)
-        desc.Size = UDim2.new(1, -rightReserve, 0, 15)
+        desc.Position = UDim2.new(0, 16, 0, 32)
+        desc.Size = UDim2.new(1, -rightReserve, 0, 18)
         desc.Font = Enum.Font.Gotham
-        desc.Text = rawDesc
+        desc.Text = definition.description or ""
         desc.TextColor3 = THEME.TextSecondary
-        desc.TextSize = 10
+        desc.TextSize = 11
         desc.TextXAlignment = Enum.TextXAlignment.Left
         desc.TextTruncate = Enum.TextTruncate.AtEnd
         desc.ZIndex = 6
@@ -4924,26 +4908,29 @@ local function CreateFeatureRow(parentContainer, definition, order, showTopDivid
     row.MouseEnter:Connect(function()
         TweenService:Create(row, TWEEN_FAST, {
             BackgroundColor3 = THEME.CardHover,
-            BackgroundTransparency = transparentBgEnabled and 0.35 or 0.25
+            BackgroundTransparency = GetCardTransparency(true)
         }):Play()
+        TweenService:Create(rowStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
     end)
 
     row.MouseLeave:Connect(function()
         TweenService:Create(row, TWEEN_FAST, {
-            BackgroundTransparency = 1
+            BackgroundColor3 = THEME.Card,
+            BackgroundTransparency = GetCardTransparency(false)
         }):Play()
+        TweenService:Create(rowStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
     end)
 
     if isSlider then
-        ControlRenderers.Slider(row, definition, hasDesc)
+        ControlRenderers.Slider(row, definition)
     elseif isInput then
-        ControlRenderers.Input(row, definition, isCompactCol)
+        ControlRenderers.Input(row, definition)
     elseif isColorPicker then
         ControlRenderers.ColorPicker(row, definition, rowHeight)
     elseif isDropdown then
-        ControlRenderers.Dropdown(row, definition, rowHeight, isCompactCol)
+        ControlRenderers.Dropdown(row, definition, rowHeight)
     elseif isSegmented then
-        ControlRenderers.Segmented(row, definition, isCompactCol)
+        ControlRenderers.Segmented(row, definition)
     elseif definition.toggle then
         ControlRenderers.Toggle(row, definition)
     elseif isCustomKeybind then
@@ -4951,84 +4938,6 @@ local function CreateFeatureRow(parentContainer, definition, order, showTopDivid
     else
         ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     end
-end
-
-local function CreateGroupBox(parentColumn, groupTitle, order)
-    local box = Instance.new("Frame")
-    box.Name = "GroupBox_" .. tostring(order)
-    box.LayoutOrder = order
-    box.Parent = parentColumn
-    box.BackgroundColor3 = THEME.Card
-    box.BackgroundTransparency = GetCardTransparency(false)
-    box.BorderSizePixel = 0
-    box.Size = UDim2.new(1, 0, 0, 0)
-    box.AutomaticSize = Enum.AutomaticSize.Y
-    box.ZIndex = 5
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 3)
-    corner.Parent = box
-
-    local stroke = Instance.new("UIStroke")
-    stroke.Name = "GroupStroke"
-    stroke.Color = THEME.Border
-    stroke.Thickness = 1
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Parent = box
-
-    local boxLayout = Instance.new("UIListLayout")
-    boxLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    boxLayout.Padding = UDim.new(0, 0)
-    boxLayout.Parent = box
-
-    local header = Instance.new("Frame")
-    header.Name = "GroupHeader"
-    header.LayoutOrder = 0
-    header.Parent = box
-    header.BackgroundColor3 = THEME.TopBar
-    header.BackgroundTransparency = transparentBgEnabled and 0.16 or 0
-    header.BorderSizePixel = 0
-    header.Size = UDim2.new(1, 0, 0, 24)
-    header.ZIndex = 6
-
-    local hCorner = Instance.new("UICorner")
-    hCorner.CornerRadius = UDim.new(0, 3)
-    hCorner.Parent = header
-
-    local hTick = Instance.new("Frame")
-    hTick.Name = "HeaderTick"
-    hTick.Parent = header
-    hTick.BackgroundColor3 = THEME.Accent
-    hTick.BorderSizePixel = 0
-    hTick.AnchorPoint = Vector2.new(0, 0.5)
-    hTick.Position = UDim2.new(0, 0, 0.5, 0)
-    hTick.Size = UDim2.new(0, 2, 0, 10)
-    hTick.ZIndex = 7
-
-    local hLabel = Instance.new("TextLabel")
-    hLabel.Name = "HeaderTitle"
-    hLabel.Parent = header
-    hLabel.BackgroundTransparency = 1
-    hLabel.Position = UDim2.new(0, 10, 0, 0)
-    hLabel.Size = UDim2.new(1, -18, 1, 0)
-    hLabel.Font = Enum.Font.Code
-    hLabel.Text = string.upper(tostring(groupTitle or "MODULE"))
-    hLabel.TextColor3 = THEME.TextSecondary
-    hLabel.TextSize = 10
-    hLabel.TextXAlignment = Enum.TextXAlignment.Left
-    hLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    hLabel.ZIndex = 7
-
-    local hLine = Instance.new("Frame")
-    hLine.Name = "HeaderLine"
-    hLine.Parent = header
-    hLine.BackgroundColor3 = THEME.Border
-    hLine.BorderSizePixel = 0
-    hLine.Position = UDim2.new(0, 0, 1, -1)
-    hLine.Size = UDim2.new(1, 0, 0, 1)
-    hLine.ZIndex = 7
-
-    return box
 end
 
 local function SetSidebarSelection(targetName)
@@ -5046,21 +4955,13 @@ local function SetSidebarSelection(targetName)
             BackgroundTransparency = selected and (transparentBgEnabled and 0.24 or 0) or 1,
             BackgroundColor3 = selected and THEME.ActiveTab or THEME.Sidebar
         }):Play()
-        if item.TopLine then
-            TweenService:Create(item.TopLine, TWEEN_FAST, {
-                BackgroundColor3 = THEME.Border,
-                BackgroundTransparency = selected and 0.35 or 1
-            }):Play()
-        end
-        if item.BotLine then
-            TweenService:Create(item.BotLine, TWEEN_FAST, {
-                BackgroundColor3 = THEME.Border,
-                BackgroundTransparency = selected and 0.35 or 1
-            }):Play()
-        end
+        TweenService:Create(item.Stroke, TWEEN_FAST, {
+            Color = THEME.Border,
+            Transparency = selected and 0.15 or 1
+        }):Play()
         TweenService:Create(item.ActiveBar, TWEEN_SMOOTH, {
             BackgroundColor3 = THEME.Accent,
-            Size = selected and UDim2.new(0, 2, 1, 0) or UDim2.new(0, 2, 0, 0)
+            Size = selected and UDim2.new(0, 3, 0, 16) or UDim2.new(0, 3, 0, 0)
         }):Play()
         TweenService:Create(item.Label, TWEEN_FAST, {
             TextColor3 = selected and THEME.TextPrimary or THEME.TextSecondary
@@ -5073,13 +4974,6 @@ local function SetSidebarSelection(targetName)
     end
 end
 
-local lastRenderedTwoCol = nil
-
-local function ShouldUseTwoColumns()
-    local contentW = (isWindowMaximized and (GetViewportSize().X - 20) or savedWindowSize.X.Offset) - SIDEBAR_WIDTH
-    return contentW >= 500
-end
-
 local function RenderCurrentPage(filterQuery)
     ClearPageRows()
     UI.PageScroll.CanvasPosition = Vector2.new(0, 0)
@@ -5087,134 +4981,37 @@ local function RenderCurrentPage(filterQuery)
     local query = string.lower(filterQuery or "")
     local tabConfig = RegisteredTabs[activePage]
     local defs = (tabConfig and tabConfig.Items) or {}
+    local shownCount = 0
 
-    local groups = {}
-    local currentGroup = nil
-
-    for _, def in ipairs(defs) do
+    for order, def in ipairs(defs) do
         if def.section then
-            currentGroup = {
-                title = def.section,
-                items = {},
-            }
-            table.insert(groups, currentGroup)
+            if query == "" then
+                CreateSectionHeader(def.section, order)
+            end
         elseif def.divider then
             if query == "" then
-                if not currentGroup then
-                    currentGroup = {title = activePage or "GENERAL", items = {}}
-                    table.insert(groups, currentGroup)
-                end
-                table.insert(currentGroup.items, def)
+                CreateFeatureRow(def, order)
             end
         else
             local titleMatch = string.find(string.lower(def.title or ""), query, 1, true)
             local descMatch = string.find(string.lower(def.description or ""), query, 1, true)
             if query == "" or titleMatch or descMatch then
-                if not currentGroup then
-                    currentGroup = {title = activePage or "GENERAL", items = {}}
-                    table.insert(groups, currentGroup)
-                end
-                table.insert(currentGroup.items, def)
+                CreateFeatureRow(def, order)
+                shownCount = shownCount + 1
             end
         end
     end
 
-    local nonEmptyGroups = {}
-    for _, g in ipairs(groups) do
-        if #g.items > 0 then
-            table.insert(nonEmptyGroups, g)
-        end
-    end
-
-    if #nonEmptyGroups == 0 then
-        if query ~= "" then
-            local empty = Instance.new("TextLabel")
-            empty.Parent = UI.PageScroll
-            empty.BackgroundTransparency = 1
-            empty.Size = UDim2.new(1, 0, 0, 56)
-            empty.Font = Enum.Font.Code
-            empty.Text = 'NO MATCH: "' .. filterQuery .. '"'
-            empty.TextColor3 = THEME.TextMuted
-            empty.TextSize = 11
-            empty.ZIndex = 5
-        end
-        return
-    end
-
-    local useTwoCols = (#nonEmptyGroups >= 2) and ShouldUseTwoColumns()
-    lastRenderedTwoCol = useTwoCols
-
-    if useTwoCols then
-        local gridRow = Instance.new("Frame")
-        gridRow.Name = "TwoColumnGrid"
-        gridRow.LayoutOrder = 1
-        gridRow.Parent = UI.PageScroll
-        gridRow.BackgroundTransparency = 1
-        gridRow.Size = UDim2.new(1, 0, 0, 0)
-        gridRow.AutomaticSize = Enum.AutomaticSize.Y
-        gridRow.ZIndex = 4
-
-        local leftCol = Instance.new("Frame")
-        leftCol.Name = "LeftColumn"
-        leftCol.Parent = gridRow
-        leftCol.BackgroundTransparency = 1
-        leftCol.Position = UDim2.new(0, 0, 0, 0)
-        leftCol.Size = UDim2.new(0.5, -4, 0, 0)
-        leftCol.AutomaticSize = Enum.AutomaticSize.Y
-        leftCol.ZIndex = 4
-
-        local leftLayout = Instance.new("UIListLayout")
-        leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        leftLayout.Padding = UDim.new(0, 8)
-        leftLayout.Parent = leftCol
-
-        local rightCol = Instance.new("Frame")
-        rightCol.Name = "RightColumn"
-        rightCol.Parent = gridRow
-        rightCol.BackgroundTransparency = 1
-        rightCol.Position = UDim2.new(0.5, 4, 0, 0)
-        rightCol.Size = UDim2.new(0.5, -4, 0, 0)
-        rightCol.AutomaticSize = Enum.AutomaticSize.Y
-        rightCol.ZIndex = 4
-
-        local rightLayout = Instance.new("UIListLayout")
-        rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        rightLayout.Padding = UDim.new(0, 8)
-        rightLayout.Parent = rightCol
-
-        local leftWeight = 0
-        local rightWeight = 0
-
-        for gIdx, grp in ipairs(nonEmptyGroups) do
-            local targetCol
-            if leftWeight <= rightWeight then
-                targetCol = leftCol
-                leftWeight = leftWeight + #grp.items + 1
-            else
-                targetCol = rightCol
-                rightWeight = rightWeight + #grp.items + 1
-            end
-
-            local box = CreateGroupBox(targetCol, grp.title, gIdx)
-            for itemIdx, itemDef in ipairs(grp.items) do
-                CreateFeatureRow(box, itemDef, itemIdx, itemIdx > 1, true)
-            end
-        end
-    else
-        for gIdx, grp in ipairs(nonEmptyGroups) do
-            local box = CreateGroupBox(UI.PageScroll, grp.title, gIdx)
-            for itemIdx, itemDef in ipairs(grp.items) do
-                CreateFeatureRow(box, itemDef, itemIdx, itemIdx > 1, false)
-            end
-        end
-    end
-end
-
-RefreshPageColumnsIfNeeded = function()
-    if isGamesPanelOpen or not activePage then return end
-    local wantTwo = ShouldUseTwoColumns()
-    if lastRenderedTwoCol ~= nil and wantTwo ~= lastRenderedTwoCol then
-        RenderCurrentPage(UI.SearchInput.Text)
+    if shownCount == 0 and query ~= "" then
+        local empty = Instance.new("TextLabel")
+        empty.Parent = UI.PageScroll
+        empty.BackgroundTransparency = 1
+        empty.Size = UDim2.new(1, 0, 0, 64)
+        empty.Font = Enum.Font.GothamMedium
+        empty.Text = 'No features matching "' .. filterQuery .. '"'
+        empty.TextColor3 = THEME.TextMuted
+        empty.TextSize = 12
+        empty.ZIndex = 5
     end
 end
 
@@ -5234,8 +5031,8 @@ ShowPage = function(pageName)
     SetSidebarSelection(pageName)
     RenderCurrentPage(UI.SearchInput.Text)
 
-    local targetPosition = UDim2.new(0, 10, 0, 8)
-    UI.PageScroll.Position = UDim2.new(0, 10, 0, 14)
+    local targetPosition = UDim2.new(0, 22, 0, 72)
+    UI.PageScroll.Position = UDim2.new(0, 22, 0, 82)
     TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
@@ -5257,7 +5054,7 @@ UI.GamesPanel.Parent = UI.MainFrame
 UI.GamesPanel.BackgroundTransparency = 1
 UI.GamesPanel.BorderSizePixel = 0
 UI.GamesPanel.Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
-UI.GamesPanel.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -(HEADER_HEIGHT + STATUSBAR_HEIGHT))
+UI.GamesPanel.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
 UI.GamesPanel.Visible = false
 UI.GamesPanel.ClipsDescendants = true
 UI.GamesPanel.ZIndex = 15
@@ -5265,23 +5062,31 @@ UI.GamesPanel.ZIndex = 15
 UI.GamesHeader = Instance.new("Frame")
 UI.GamesHeader.Parent = UI.GamesPanel
 UI.GamesHeader.BackgroundTransparency = 1
-UI.GamesHeader.Position = UDim2.new(0, 10, 0, 6)
-UI.GamesHeader.Size = UDim2.new(1, -20, 0, 28)
+UI.GamesHeader.Position = UDim2.new(0, 22, 0, 16)
+UI.GamesHeader.Size = UDim2.new(1, -44, 0, 48)
 UI.GamesHeader.ZIndex = 16
 
 UI.GamesTitle = Instance.new("TextLabel")
 UI.GamesTitle.Parent = UI.GamesHeader
-UI.GamesTitle.Visible = false
+UI.GamesTitle.BackgroundTransparency = 1
+UI.GamesTitle.Position = UDim2.new(0, 0, 0, 0)
+UI.GamesTitle.Size = UDim2.new(1, -90, 0, 26)
+UI.GamesTitle.Font = Enum.Font.GothamBold
+UI.GamesTitle.Text = "Supported Games"
+UI.GamesTitle.TextColor3 = THEME.TextPrimary
+UI.GamesTitle.TextSize = 21
+UI.GamesTitle.TextXAlignment = Enum.TextXAlignment.Left
+UI.GamesTitle.ZIndex = 17
 
 UI.GamesSub = Instance.new("TextLabel")
 UI.GamesSub.Parent = UI.GamesHeader
 UI.GamesSub.BackgroundTransparency = 1
-UI.GamesSub.Position = UDim2.new(0, 2, 0, 0)
-UI.GamesSub.Size = UDim2.new(1, -44, 1, 0)
-UI.GamesSub.Font = Enum.Font.Code
-UI.GamesSub.Text = "YANZHUB API DIRECTORY"
+UI.GamesSub.Position = UDim2.new(0, 0, 0, 28)
+UI.GamesSub.Size = UDim2.new(1, -90, 0, 16)
+UI.GamesSub.Font = Enum.Font.Gotham
+UI.GamesSub.Text = "Live directory fetched from YanzHub API."
 UI.GamesSub.TextColor3 = THEME.TextSecondary
-UI.GamesSub.TextSize = 10
+UI.GamesSub.TextSize = 11
 UI.GamesSub.TextXAlignment = Enum.TextXAlignment.Left
 UI.GamesSub.ZIndex = 17
 
@@ -5291,14 +5096,14 @@ UI.RefreshBtn.Parent = UI.GamesHeader
 UI.RefreshBtn.BackgroundColor3 = THEME.Card
 UI.RefreshBtn.AnchorPoint = Vector2.new(1, 0.5)
 UI.RefreshBtn.Position = UDim2.new(1, 0, 0.5, 0)
-UI.RefreshBtn.Size = UDim2.new(0, 24, 0, 24)
+UI.RefreshBtn.Size = UDim2.new(0, 32, 0, 32)
 UI.RefreshBtn.Text = ""
 UI.RefreshBtn.AutoButtonColor = false
 UI.RefreshBtn.ZIndex = 17
 
 do
     local RefreshCorner = Instance.new("UICorner")
-    RefreshCorner.CornerRadius = UDim.new(0, 2)
+    RefreshCorner.CornerRadius = UDim.new(0, 7)
     RefreshCorner.Parent = UI.RefreshBtn
 end
 
@@ -5307,7 +5112,7 @@ UI.RefreshStroke.Color = THEME.Border
 UI.RefreshStroke.Thickness = 1
 UI.RefreshStroke.Parent = UI.RefreshBtn
 
-UI.RefreshIcon = IconEngine.Create("refresh", UI.RefreshBtn, 12, THEME.TextSecondary, 18)
+UI.RefreshIcon = IconEngine.Create("refresh", UI.RefreshBtn, 14, THEME.TextSecondary, 18)
 UI.RefreshIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 UI.RefreshIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 
@@ -5333,11 +5138,11 @@ UI.GamesScroll.Name = "GamesScroll"
 UI.GamesScroll.Parent = UI.GamesPanel
 UI.GamesScroll.BackgroundTransparency = 1
 UI.GamesScroll.BorderSizePixel = 0
-UI.GamesScroll.Position = UDim2.new(0, 10, 0, 38)
-UI.GamesScroll.Size = UDim2.new(1, -14, 1, -44)
+UI.GamesScroll.Position = UDim2.new(0, 22, 0, 72)
+UI.GamesScroll.Size = UDim2.new(1, -34, 1, -86)
 UI.GamesScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.GamesScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-UI.GamesScroll.ScrollBarThickness = 2
+UI.GamesScroll.ScrollBarThickness = 3
 UI.GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
 UI.GamesScroll.ZIndex = 16
 
@@ -5345,23 +5150,23 @@ do
     local GamesLayout = Instance.new("UIListLayout")
     GamesLayout.Parent = UI.GamesScroll
     GamesLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    GamesLayout.Padding = UDim.new(0, 4)
+    GamesLayout.Padding = UDim.new(0, 8)
 
     local GamesPadding = Instance.new("UIPadding")
     GamesPadding.Parent = UI.GamesScroll
     GamesPadding.PaddingTop = UDim.new(0, 2)
-    GamesPadding.PaddingBottom = UDim.new(0, 10)
-    GamesPadding.PaddingRight = UDim.new(0, 6)
+    GamesPadding.PaddingBottom = UDim.new(0, 14)
+    GamesPadding.PaddingRight = UDim.new(0, 10)
 end
 
 UI.GamesStatusLabel = Instance.new("TextLabel")
 UI.GamesStatusLabel.Parent = UI.GamesScroll
 UI.GamesStatusLabel.BackgroundTransparency = 1
-UI.GamesStatusLabel.Size = UDim2.new(1, 0, 0, 36)
-UI.GamesStatusLabel.Font = Enum.Font.Code
-UI.GamesStatusLabel.Text = "LOADING SUPPORTED GAMES..."
+UI.GamesStatusLabel.Size = UDim2.new(1, 0, 0, 40)
+UI.GamesStatusLabel.Font = Enum.Font.GothamMedium
+UI.GamesStatusLabel.Text = "Loading supported games..."
 UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
-UI.GamesStatusLabel.TextSize = 11
+UI.GamesStatusLabel.TextSize = 12
 UI.GamesStatusLabel.ZIndex = 17
 
 local apiLoaded = false
@@ -5394,31 +5199,31 @@ local function RenderGameCards(filterQuery)
             card.Parent = UI.GamesScroll
             card.BackgroundColor3 = THEME.Card
             card.BackgroundTransparency = GetCardTransparency(false)
-            card.Size = UDim2.new(1, 0, 0, 48)
+            card.Size = UDim2.new(1, 0, 0, 68)
             card.ZIndex = 17
 
             local cardCorner = Instance.new("UICorner")
-            cardCorner.CornerRadius = UDim.new(0, 3)
+            cardCorner.CornerRadius = UDim.new(0, 9)
             cardCorner.Parent = card
 
             local cardStroke = Instance.new("UIStroke")
             cardStroke.Color = isCurrentGame and THEME.Success or THEME.Border
             cardStroke.Thickness = 1
-            cardStroke.Transparency = isCurrentGame and 0.25 or 0
+            cardStroke.Transparency = isCurrentGame and 0.35 or 0
             cardStroke.Parent = card
 
             local iconWrap = Instance.new("Frame")
             iconWrap.Parent = card
             iconWrap.BackgroundColor3 = THEME.Elevated
-            iconWrap.Position = UDim2.new(0, 8, 0.5, -16)
-            iconWrap.Size = UDim2.new(0, 32, 0, 32)
+            iconWrap.Position = UDim2.new(0, 12, 0.5, -22)
+            iconWrap.Size = UDim2.new(0, 44, 0, 44)
             iconWrap.ZIndex = 18
 
             local iconWrapCorner = Instance.new("UICorner")
-            iconWrapCorner.CornerRadius = UDim.new(0, 2)
+            iconWrapCorner.CornerRadius = UDim.new(0, 7)
             iconWrapCorner.Parent = iconWrap
 
-            local fallbackGamepad = IconEngine.Create("games", iconWrap, 16, THEME.TextMuted, 19)
+            local fallbackGamepad = IconEngine.Create("games", iconWrap, 20, THEME.TextMuted, 19)
             fallbackGamepad.AnchorPoint = Vector2.new(0.5, 0.5)
             fallbackGamepad.Position = UDim2.new(0.5, 0, 0.5, 0)
 
@@ -5430,7 +5235,7 @@ local function RenderGameCards(filterQuery)
             iconImg.ZIndex = 20
 
             local iconImgCorner = Instance.new("UICorner")
-            iconImgCorner.CornerRadius = UDim.new(0, 2)
+            iconImgCorner.CornerRadius = UDim.new(0, 7)
             iconImgCorner.Parent = iconImg
 
             Assets.LoadGameIconToLabel(iconImg, fallbackGamepad, gPlaceId, gIconUrl)
@@ -5438,12 +5243,12 @@ local function RenderGameCards(filterQuery)
             local title = Instance.new("TextLabel")
             title.Parent = card
             title.BackgroundTransparency = 1
-            title.Position = UDim2.new(0, 48, 0, 7)
-            title.Size = UDim2.new(1, -148, 0, 17)
+            title.Position = UDim2.new(0, 68, 0, 14)
+            title.Size = UDim2.new(1, -172, 0, 20)
             title.Font = Enum.Font.GothamBold
             title.Text = gName
             title.TextColor3 = THEME.TextPrimary
-            title.TextSize = 12
+            title.TextSize = 13
             title.TextXAlignment = Enum.TextXAlignment.Left
             title.TextTruncate = Enum.TextTruncate.AtEnd
             title.ZIndex = 18
@@ -5451,10 +5256,10 @@ local function RenderGameCards(filterQuery)
             local placeMeta = Instance.new("TextLabel")
             placeMeta.Parent = card
             placeMeta.BackgroundTransparency = 1
-            placeMeta.Position = UDim2.new(0, 48, 0, 25)
-            placeMeta.Size = UDim2.new(1, -148, 0, 14)
-            placeMeta.Font = Enum.Font.Code
-            placeMeta.Text = gPlaceId and ("ID: " .. tostring(gPlaceId)) or "ROBLOX EXPERIENCE"
+            placeMeta.Position = UDim2.new(0, 68, 0, 36)
+            placeMeta.Size = UDim2.new(1, -172, 0, 16)
+            placeMeta.Font = Enum.Font.Gotham
+            placeMeta.Text = gPlaceId and ("Place ID: " .. tostring(gPlaceId)) or "Roblox Experience"
             placeMeta.TextColor3 = THEME.TextMuted
             placeMeta.TextSize = 10
             placeMeta.TextXAlignment = Enum.TextXAlignment.Left
@@ -5464,28 +5269,22 @@ local function RenderGameCards(filterQuery)
             statusPill.Parent = card
             statusPill.BackgroundColor3 = THEME.Elevated
             statusPill.AnchorPoint = Vector2.new(1, 0.5)
-            statusPill.Position = UDim2.new(1, -10, 0.5, 0)
-            statusPill.Size = UDim2.new(0, 86, 0, 20)
-            statusPill.Font = Enum.Font.Code
-            statusPill.Text = isCurrentGame and "CURRENT" or string.upper(gStatus)
+            statusPill.Position = UDim2.new(1, -14, 0.5, 0)
+            statusPill.Size = UDim2.new(0, 96, 0, 24)
+            statusPill.Font = Enum.Font.GothamBold
+            statusPill.Text = isCurrentGame and "● CURRENT" or string.upper(gStatus)
             statusPill.TextColor3 = isCurrentGame and THEME.Success or THEME.TextSecondary
             statusPill.TextSize = 9
             statusPill.ZIndex = 18
 
             local statusCorner = Instance.new("UICorner")
-            statusCorner.CornerRadius = UDim.new(0, 2)
+            statusCorner.CornerRadius = UDim.new(1, 0)
             statusCorner.Parent = statusPill
-
-            local statusStroke = Instance.new("UIStroke")
-            statusStroke.Color = isCurrentGame and THEME.Success or THEME.Border
-            statusStroke.Thickness = 1
-            statusStroke.Transparency = isCurrentGame and 0.45 or 0
-            statusStroke.Parent = statusPill
         end
     end
 
     if apiLoaded and shown == 0 then
-        UI.GamesStatusLabel.Text = 'NO MATCH: "' .. (filterQuery or "") .. '"'
+        UI.GamesStatusLabel.Text = 'No games matching "' .. (filterQuery or "") .. '"'
         UI.GamesStatusLabel.TextColor3 = THEME.TextMuted
         UI.GamesStatusLabel.Visible = true
     elseif apiLoaded then
@@ -5497,14 +5296,14 @@ local function LoadGamesFromAPI(forceRefresh)
     if apiLoading or (apiLoaded and not forceRefresh) then return end
     apiLoading = true
 
-    UI.GamesStatusLabel.Text = "LOADING SUPPORTED GAMES..."
+    UI.GamesStatusLabel.Text = "Loading supported games..."
     UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
     UI.GamesStatusLabel.Visible = true
 
     task.spawn(function()
         local rawJson = Assets.FetchAsync(Assets.API_GAMES_URL)
         if not rawJson then
-            UI.GamesStatusLabel.Text = "FAILED TO LOAD API."
+            UI.GamesStatusLabel.Text = "Failed to load API."
             UI.GamesStatusLabel.TextColor3 = THEME.Danger
             apiLoading = false
             return
@@ -5515,7 +5314,7 @@ local function LoadGamesFromAPI(forceRefresh)
         end)
 
         if not ok or type(data) ~= "table" then
-            UI.GamesStatusLabel.Text = "INVALID API FORMAT."
+            UI.GamesStatusLabel.Text = "Invalid API format."
             UI.GamesStatusLabel.TextColor3 = THEME.Danger
             apiLoading = false
             return
@@ -5523,7 +5322,7 @@ local function LoadGamesFromAPI(forceRefresh)
 
         local list = data.games or data.data or data
         if type(list) ~= "table" or #list == 0 then
-            UI.GamesStatusLabel.Text = "NO SUPPORTED GAMES FOUND."
+            UI.GamesStatusLabel.Text = "No supported games found."
             UI.GamesStatusLabel.TextColor3 = THEME.TextMuted
             apiLoading = false
             return
@@ -5532,7 +5331,7 @@ local function LoadGamesFromAPI(forceRefresh)
         cachedGamesList = list
         apiLoaded = true
         apiLoading = false
-        UI.GamesSub.Text = "YANZHUB API DIRECTORY — " .. tostring(#list) .. " GAMES"
+        UI.GamesSub.Text = tostring(#list) .. " experiences available via YanzHub API."
         RenderGameCards(UI.SearchInput.Text)
     end)
 end
@@ -5549,6 +5348,7 @@ ToggleGamesPanel = function(forceState)
     isGamesPanelOpen = nextState
 
     if isGamesPanelOpen then
+        UI.PageHeaderBlock.Visible = false
         UI.PageScroll.Visible = false
         UI.GamesPanel.Visible = true
         UI.ActiveTabHeaderLabel.Text = "Supported Games"
@@ -5558,6 +5358,7 @@ ToggleGamesPanel = function(forceState)
             Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
         }):Play()
     else
+        UI.PageHeaderBlock.Visible = true
         UI.PageScroll.Visible = true
         local slideOut = TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
             Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
@@ -5605,16 +5406,16 @@ do
     UI.ResizeHandle.BackgroundTransparency = 1
     UI.ResizeHandle.AnchorPoint = Vector2.new(1, 1)
     UI.ResizeHandle.Position = UDim2.new(1, -3, 1, -3)
-    UI.ResizeHandle.Size = UDim2.new(0, 18, 0, 18)
+    UI.ResizeHandle.Size = UDim2.new(0, 20, 0, 20)
     UI.ResizeHandle.Text = ""
     UI.ResizeHandle.AutoButtonColor = false
     UI.ResizeHandle.ZIndex = 30
 
     local ResizeHandleCorner = Instance.new("UICorner")
-    ResizeHandleCorner.CornerRadius = UDim.new(0, 2)
+    ResizeHandleCorner.CornerRadius = UDim.new(0, math.max(WINDOW_RADIUS - 3, 4))
     ResizeHandleCorner.Parent = UI.ResizeHandle
 
-    UI.ResizeGripIcon = IconEngine.Create("resize_grip", UI.ResizeHandle, 11, THEME.TextMuted, 31)
+    UI.ResizeGripIcon = IconEngine.Create("resize_grip", UI.ResizeHandle, 13, THEME.TextMuted, 31)
     UI.ResizeGripIcon.AnchorPoint = Vector2.new(0.5, 0.5)
     UI.ResizeGripIcon.Position = UDim2.new(0.5, 1, 0.5, 1)
 
@@ -5624,10 +5425,10 @@ do
     UI.ResizeSizePill.BackgroundColor3 = THEME.Void
     UI.ResizeSizePill.BackgroundTransparency = 1
     UI.ResizeSizePill.AnchorPoint = Vector2.new(1, 1)
-    UI.ResizeSizePill.Position = UDim2.new(1, -10, 1, -(STATUSBAR_HEIGHT + 6))
-    UI.ResizeSizePill.Size = UDim2.new(0, 78, 0, 20)
-    UI.ResizeSizePill.Font = Enum.Font.Code
-    UI.ResizeSizePill.Text = tostring(DEFAULT_WIDTH) .. "x" .. tostring(DEFAULT_HEIGHT)
+    UI.ResizeSizePill.Position = UDim2.new(1, -28, 1, -8)
+    UI.ResizeSizePill.Size = UDim2.new(0, 86, 0, 22)
+    UI.ResizeSizePill.Font = Enum.Font.GothamBold
+    UI.ResizeSizePill.Text = tostring(DEFAULT_WIDTH) .. " × " .. tostring(DEFAULT_HEIGHT)
     UI.ResizeSizePill.TextColor3 = THEME.TextPrimary
     UI.ResizeSizePill.TextSize = 10
     UI.ResizeSizePill.TextTransparency = 1
@@ -5635,7 +5436,7 @@ do
     UI.ResizeSizePill.ZIndex = 30
 
     local ResizePillCorner = Instance.new("UICorner")
-    ResizePillCorner.CornerRadius = UDim.new(0, 2)
+    ResizePillCorner.CornerRadius = UDim.new(0, 6)
     ResizePillCorner.Parent = UI.ResizeSizePill
 
     UI.ResizePillStroke = Instance.new("UIStroke")
@@ -5675,7 +5476,7 @@ do
             }):Play()
             IconEngine.SetColor(UI.ResizeGripIcon, THEME.Accent, true)
 
-            UI.ResizeSizePill.Text = tostring(math.floor(resizeStartSize.X + 0.5)) .. "x" .. tostring(math.floor(resizeStartSize.Y + 0.5))
+            UI.ResizeSizePill.Text = tostring(math.floor(resizeStartSize.X + 0.5)) .. " × " .. tostring(math.floor(resizeStartSize.Y + 0.5))
             UI.ResizeSizePill.Visible = true
             TweenService:Create(UI.ResizeSizePill, TWEEN_FAST, {BackgroundTransparency = 0.08, TextTransparency = 0}):Play()
             TweenService:Create(UI.ResizePillStroke, TWEEN_FAST, {Transparency = 0.2}):Play()
@@ -5733,7 +5534,7 @@ do
             if isGuiVisible then
                 UI.MainFrame.Size = savedWindowSize
                 UI.MainFrame.Position = savedWindowPos
-                UI.ResizeSizePill.Text = tostring(newW) .. "x" .. tostring(newH)
+                UI.ResizeSizePill.Text = tostring(newW) .. " × " .. tostring(newH)
                 UpdateResponsiveTopBar()
             end
         elseif isDragging or dragPending then
@@ -5774,7 +5575,7 @@ do
 
         if isResizing then
             isResizing = false
-            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+            TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
             TweenService:Create(UI.ResizeHandle, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
             IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, true)
 
@@ -5807,7 +5608,7 @@ do
             dragPending = false
             if isDragging then
                 isDragging = false
-                TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+                TweenService:Create(UI.MainStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
             end
         end
     end))
@@ -6770,7 +6571,7 @@ local function SyncWindowSurfaces(animated)
     local isGlass = transparentBgEnabled
     local cardAlpha = GetCardTransparency(false)
     local surfaceAlpha = isGlass and 1 or 0
-    local mainAlpha = isGlass and 0.26 or 0
+    local mainAlpha = isGlass and 0.28 or 0
     local mainColor = isGlass and THEME.Canvas or THEME.Sidebar
 
     local function applyProp(obj, props)
@@ -6787,19 +6588,21 @@ local function SyncWindowSurfaces(animated)
         BackgroundColor3 = mainColor,
         BackgroundTransparency = mainAlpha
     })
-    applyProp(UI.MainStroke, {Color = THEME.BorderBright})
+    applyProp(UI.MainStroke, {Color = THEME.Border})
+    applyProp(UI.TopSpecular, {
+        BackgroundColor3 = THEME.Accent,
+        BackgroundTransparency = THEME.SpecularAlpha
+    })
 
     UpdateCornerSafeSurface(UI.SidebarBg, THEME.Sidebar, animated, surfaceAlpha)
     UpdateCornerSafeSurface(UI.TopBarBg, THEME.TopBar, animated, surfaceAlpha)
     UpdateCornerSafeSurface(UI.ContentBg, THEME.Canvas, animated, surfaceAlpha)
-    UpdateCornerSafeSurface(UI.StatusBarBg, THEME.TopBar, animated, surfaceAlpha)
 
     applyProp(UI.FloatingPill, {
         BackgroundColor3 = THEME.Void,
-        BackgroundTransparency = isGlass and 0.20 or 0
+        BackgroundTransparency = isGlass and 0.22 or 0
     })
     applyProp(UI.PillStroke, {Color = THEME.BorderBright})
-    applyProp(UI.PillAccentBar, {BackgroundColor3 = THEME.Accent})
     applyProp(UI.PillText, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.PillDot, {BackgroundColor3 = THEME.Success})
 
@@ -6814,29 +6617,25 @@ local function SyncWindowSurfaces(animated)
     applyProp(UI.BrandBottomLine, {BackgroundColor3 = THEME.Border})
     UI.NavScroll.ScrollBarImageColor3 = THEME.BorderBright
 
-    for _, grp in ipairs(navSectionLabels) do
-        local lbl = grp:FindFirstChild("GroupTitle")
-        local rule = grp:FindFirstChild("GroupRule")
-        if lbl then applyProp(lbl, {TextColor3 = THEME.TextMuted}) end
-        if rule then applyProp(rule, {BackgroundColor3 = THEME.Border}) end
+    for _, lbl in ipairs(navSectionLabels) do
+        applyProp(lbl, {TextColor3 = THEME.TextMuted})
     end
 
-    -- Status Bar
-    applyProp(UI.StatusBarDivider, {BackgroundColor3 = THEME.Border})
+    applyProp(UI.ProfileCard, {
+        BackgroundColor3 = THEME.Card,
+        BackgroundTransparency = cardAlpha
+    })
+    applyProp(UI.ProfileStroke, {Color = THEME.Border})
     applyProp(UI.AvatarFrame, {BackgroundColor3 = THEME.Elevated})
     applyProp(UI.OnlineDot, {BackgroundColor3 = THEME.Success})
-    applyProp(UI.OnlineDotStroke, {Color = THEME.TopBar})
-    applyProp(UI.PlayerNameLabel, {TextColor3 = THEME.TextSecondary})
+    applyProp(UI.OnlineDotStroke, {Color = THEME.Card})
+    applyProp(UI.PlayerNameLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.KeybindHintLabel, {TextColor3 = THEME.TextMuted})
-    applyProp(UI.StatusSep, {BackgroundColor3 = THEME.Border})
-    applyProp(UI.ThemeStatusLabel, {TextColor3 = THEME.TextMuted})
-    UI.ThemeStatusLabel.Text = string.upper(currentThemeName)
 
-    -- Top Bar
     applyProp(UI.TopBarDivider, {BackgroundColor3 = THEME.Border})
     applyProp(UI.ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.SearchBoxFrame, {
-        BackgroundColor3 = THEME.Canvas,
+        BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
     })
     applyProp(UI.SearchStroke, {Color = THEME.Border})
@@ -6851,9 +6650,11 @@ local function SyncWindowSurfaces(animated)
     UI.MaximizeStroke.Color = THEME.BorderBright
     UI.CloseStroke.Color = THEME.Danger
 
+    applyProp(UI.PageTitleLabel, {TextColor3 = THEME.TextPrimary})
+    applyProp(UI.PageSubLabel, {TextColor3 = THEME.TextSecondary})
     UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
 
-    -- Supported Games Panel
+    applyProp(UI.GamesTitle, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.GamesSub, {TextColor3 = THEME.TextSecondary})
     applyProp(UI.RefreshBtn, {
         BackgroundColor3 = THEME.Card,
@@ -6864,27 +6665,18 @@ local function SyncWindowSurfaces(animated)
     UI.GamesScroll.ScrollBarImageColor3 = THEME.BorderBright
     UI.GamesStatusLabel.TextColor3 = THEME.TextSecondary
 
-    -- Resize Handle & Readout
     UI.ResizeHandle.BackgroundColor3 = THEME.CardHover
     IconEngine.SetColor(UI.ResizeGripIcon, THEME.TextMuted, animated)
     UI.ResizeSizePill.BackgroundColor3 = THEME.Void
     UI.ResizeSizePill.TextColor3 = THEME.TextPrimary
     UI.ResizePillStroke.Color = THEME.BorderBright
 
-    -- Live-update GroupBoxes (including inside 2-column grid)
-    for _, desc in ipairs(UI.PageScroll:GetDescendants()) do
-        if desc:IsA("Frame") and desc.Name:sub(1, 9) == "GroupBox_" then
-            applyProp(desc, {
+    for _, child in ipairs(UI.PageScroll:GetChildren()) do
+        if (child:IsA("TextButton") or child:IsA("Frame")) and child.Name:sub(1, 4) == "Row_" then
+            applyProp(child, {
                 BackgroundColor3 = THEME.Card,
                 BackgroundTransparency = cardAlpha
             })
-            local header = desc:FindFirstChild("GroupHeader")
-            if header then
-                applyProp(header, {
-                    BackgroundColor3 = THEME.TopBar,
-                    BackgroundTransparency = isGlass and 0.16 or 0
-                })
-            end
         end
     end
     for _, child in ipairs(UI.GamesScroll:GetChildren()) do
@@ -6957,7 +6749,7 @@ do
         if okKey and typeof(savedKey) == "EnumItem" and savedKey.EnumType == Enum.KeyCode and savedKey ~= Enum.KeyCode.Unknown then
             windowToggleKey = savedKey
             if UI.KeybindHintLabel then
-                UI.KeybindHintLabel.Text = FormatKeyTag(savedKey)
+                UI.KeybindHintLabel.Text = savedKey.Name
             end
         end
     end
@@ -7000,7 +6792,7 @@ ShowPage("Races")
 ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)
 
 
--- [ MODAL / CONFIRMATION DIALOG SYSTEM (SHARP HARDWARE DIALOG) ]
+-- [ MODAL / CONFIRMATION DIALOG SYSTEM ]
 local function ShowModalDialog(options)
     options = type(options) == "table" and options or {}
 
@@ -7030,18 +6822,18 @@ local function ShowModalDialog(options)
     modal.Parent = overlay
     modal.AnchorPoint = Vector2.new(0.5, 0.5)
     modal.Position = UDim2.new(0.5, 0, 0.5, 0)
-    modal.Size = UDim2.new(0, 332, 0, 0)
+    modal.Size = UDim2.new(0, 344, 0, 0)
     modal.AutomaticSize = Enum.AutomaticSize.Y
-    modal.BackgroundColor3 = THEME.Card
+    modal.BackgroundColor3 = THEME.Sidebar
     modal.BorderSizePixel = 0
     modal.ZIndex = 91
 
     local modalScale = Instance.new("UIScale")
-    modalScale.Scale = 0.94
+    modalScale.Scale = 0.88
     modalScale.Parent = modal
 
     local mCorner = Instance.new("UICorner")
-    mCorner.CornerRadius = UDim.new(0, 3)
+    mCorner.CornerRadius = UDim.new(0, 11)
     mCorner.Parent = modal
 
     local mStroke = Instance.new("UIStroke")
@@ -7049,101 +6841,64 @@ local function ShowModalDialog(options)
     mStroke.Thickness = 1
     mStroke.Parent = modal
 
+    local mPad = Instance.new("UIPadding")
+    mPad.PaddingTop = UDim.new(0, 18)
+    mPad.PaddingBottom = UDim.new(0, 16)
+    mPad.PaddingLeft = UDim.new(0, 18)
+    mPad.PaddingRight = UDim.new(0, 18)
+    mPad.Parent = modal
+
     local mLayout = Instance.new("UIListLayout")
     mLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    mLayout.Padding = UDim.new(0, 0)
+    mLayout.Padding = UDim.new(0, 10)
     mLayout.Parent = modal
 
-    local headerBar = Instance.new("Frame")
-    headerBar.LayoutOrder = 1
-    headerBar.Parent = modal
-    headerBar.BackgroundColor3 = THEME.TopBar
-    headerBar.BorderSizePixel = 0
-    headerBar.Size = UDim2.new(1, 0, 0, 28)
-    headerBar.ZIndex = 92
-
-    local hTick = Instance.new("Frame")
-    hTick.Parent = headerBar
-    hTick.BackgroundColor3 = THEME.Accent
-    hTick.BorderSizePixel = 0
-    hTick.Position = UDim2.new(0, 0, 0, 0)
-    hTick.Size = UDim2.new(0, 2, 1, 0)
-    hTick.ZIndex = 93
-
     local heading = Instance.new("TextLabel")
-    heading.Parent = headerBar
+    heading.LayoutOrder = 1
+    heading.Parent = modal
     heading.BackgroundTransparency = 1
-    heading.Position = UDim2.new(0, 12, 0, 0)
-    heading.Size = UDim2.new(1, -20, 1, 0)
-    heading.Font = Enum.Font.Code
-    heading.Text = string.upper(tostring(options.Title or "CONFIRM ACTION"))
+    heading.Size = UDim2.new(1, 0, 0, 22)
+    heading.Font = Enum.Font.GothamBold
+    heading.Text = tostring(options.Title or "Confirm Action")
     heading.TextColor3 = THEME.TextPrimary
-    heading.TextSize = 11
+    heading.TextSize = 15
     heading.TextXAlignment = Enum.TextXAlignment.Left
     heading.TextTruncate = Enum.TextTruncate.AtEnd
-    heading.ZIndex = 93
-
-    local hLine = Instance.new("Frame")
-    hLine.Parent = headerBar
-    hLine.BackgroundColor3 = THEME.Border
-    hLine.BorderSizePixel = 0
-    hLine.Position = UDim2.new(0, 0, 1, -1)
-    hLine.Size = UDim2.new(1, 0, 0, 1)
-    hLine.ZIndex = 93
-
-    local bodyWrap = Instance.new("Frame")
-    bodyWrap.LayoutOrder = 2
-    bodyWrap.Parent = modal
-    bodyWrap.BackgroundTransparency = 1
-    bodyWrap.Size = UDim2.new(1, 0, 0, 0)
-    bodyWrap.AutomaticSize = Enum.AutomaticSize.Y
-    bodyWrap.ZIndex = 92
-
-    local bPad = Instance.new("UIPadding")
-    bPad.PaddingTop = UDim.new(0, 12)
-    bPad.PaddingBottom = UDim.new(0, 12)
-    bPad.PaddingLeft = UDim.new(0, 14)
-    bPad.PaddingRight = UDim.new(0, 14)
-    bPad.Parent = bodyWrap
-
-    local bLayout = Instance.new("UIListLayout")
-    bLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    bLayout.Padding = UDim.new(0, 12)
-    bLayout.Parent = bodyWrap
+    heading.ZIndex = 92
 
     local contentLbl = Instance.new("TextLabel")
-    contentLbl.LayoutOrder = 1
-    contentLbl.Parent = bodyWrap
+    contentLbl.LayoutOrder = 2
+    contentLbl.Parent = modal
     contentLbl.BackgroundTransparency = 1
     contentLbl.Size = UDim2.new(1, 0, 0, 0)
     contentLbl.AutomaticSize = Enum.AutomaticSize.Y
     contentLbl.Font = Enum.Font.Gotham
     contentLbl.Text = tostring(options.Content or options.Description or "Are you sure you want to continue?")
     contentLbl.TextColor3 = THEME.TextSecondary
-    contentLbl.TextSize = 11
+    contentLbl.TextSize = 12
     contentLbl.TextXAlignment = Enum.TextXAlignment.Left
     contentLbl.TextWrapped = true
     contentLbl.ZIndex = 92
 
     local btnRow = Instance.new("Frame")
-    btnRow.LayoutOrder = 2
-    btnRow.Parent = bodyWrap
+    btnRow.LayoutOrder = 3
+    btnRow.Parent = modal
     btnRow.BackgroundTransparency = 1
-    btnRow.Size = UDim2.new(1, 0, 0, 26)
+    btnRow.Size = UDim2.new(1, 0, 0, 34)
     btnRow.ZIndex = 92
 
     local btnLayout = Instance.new("UIListLayout")
     btnLayout.FillDirection = Enum.FillDirection.Horizontal
     btnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
     btnLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    btnLayout.Padding = UDim.new(0, 6)
+    btnLayout.Padding = UDim.new(0, 8)
     btnLayout.Parent = btnRow
 
     local closed = false
     local function closeDialog()
         if closed then return end
         closed = true
-        TweenService:Create(modalScale, TWEEN_FAST, {Scale = 0.94}):Play()
+        TweenService:Create(modalScale, TWEEN_FAST, {Scale = 0.90}):Play()
         local fade = TweenService:Create(overlay, TWEEN_FAST, {BackgroundTransparency = 1})
         fade:Play()
         fade.Completed:Connect(function()
@@ -7170,18 +6925,18 @@ local function ShowModalDialog(options)
         local btn = Instance.new("TextButton")
         btn.LayoutOrder = idx
         btn.Parent = btnRow
-        btn.Size = UDim2.new(0, math.max(GetTextCharCount(bDef.Title or "OK") * 8 + 22, 68), 0, 24)
+        btn.Size = UDim2.new(0, math.max(#tostring(bDef.Title or "OK") * 8 + 26, 76), 0, 30)
         btn.BackgroundColor3 = bgCol
         btn.BorderSizePixel = 0
-        btn.Font = Enum.Font.Code
+        btn.Font = Enum.Font.GothamBold
         btn.Text = tostring(bDef.Title or "OK")
         btn.TextColor3 = txtCol
-        btn.TextSize = 10
+        btn.TextSize = 11
         btn.AutoButtonColor = false
         btn.ZIndex = 93
 
         local bc = Instance.new("UICorner")
-        bc.CornerRadius = UDim.new(0, 2)
+        bc.CornerRadius = UDim.new(0, 7)
         bc.Parent = btn
 
         if not isPrimary and not isDanger then
@@ -7204,7 +6959,7 @@ local function ShowModalDialog(options)
         overlay.MouseButton1Click:Connect(closeDialog)
     end
 
-    TweenService:Create(overlay, TWEEN_SMOOTH, {BackgroundTransparency = 0.45}):Play()
+    TweenService:Create(overlay, TWEEN_SMOOTH, {BackgroundTransparency = 0.42}):Play()
     TweenService:Create(modalScale, TWEEN_SPRING, {Scale = 1}):Play()
 
     return {
@@ -7246,17 +7001,7 @@ function YanzHubLibrary:ResetSettings()
     table.clear(ConfigStore.pendingColors)
 
     windowToggleKey = Enum.KeyCode.RightShift
-    if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = FormatKeyTag(windowToggleKey) end
-    if keybindValueLabel and keybindValueLabel.Parent then
-        keybindValueLabel.Text = FormatKeyTag(windowToggleKey)
-    end
-    for _, kb in ipairs(ConfigStore.customKeybinds) do
-        kb.keyCode = nil
-        kb.active = false
-        if type(kb.syncVisual) == "function" then
-            kb.syncVisual()
-        end
-    end
+    if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = windowToggleKey.Name end
     SetTransparentBackground(false, true)
     SetNotificationsDisabled(false, true)
     if Winter3D then
@@ -7348,7 +7093,7 @@ function YanzHubLibrary:CreateWindow(options)
 
     if type(options.Name) == "string" and options.Name ~= "" then
         UI.BrandTitle.Text = options.Name
-        UI.PillText.Text = string.upper(options.Name)
+        UI.PillText.Text = options.Name
     end
 
     if type(options.Logo) == "string" and options.Logo ~= "" then
@@ -7364,14 +7109,13 @@ function YanzHubLibrary:CreateWindow(options)
     if typeof(options.Size) == "UDim2" then
         savedWindowSize = options.Size
         UI.MainFrame.Size = options.Size
-        UpdateAutoScaler()
     end
 
     local savedUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
 
     if savedUIPrefs.ToggleKey == nil and typeof(options.Keybind) == "EnumItem" and options.Keybind.EnumType == Enum.KeyCode then
         windowToggleKey = options.Keybind
-        UI.KeybindHintLabel.Text = FormatKeyTag(options.Keybind)
+        UI.KeybindHintLabel.Text = options.Keybind.Name
     end
 
     if savedUIPrefs.Theme == nil and type(options.Theme) == "string" and THEMES[options.Theme] then
@@ -7390,7 +7134,7 @@ function YanzHubLibrary:CreateWindow(options)
         assert(type(title) == "string" and title ~= "", "SetTitle expects a non-empty string")
         self.Name = title
         UI.BrandTitle.Text = title
-        UI.PillText.Text = string.upper(title)
+        UI.PillText.Text = title
         UI.ActiveTabHeaderLabel.Text = activePage and activePage or title
     end
 
@@ -7464,12 +7208,6 @@ function YanzHubLibrary:CreateWindow(options)
         }
 
         RegisteredTabs[tabName] = tabConfig
-
-        for _, sectionLabel in ipairs(navSectionLabels) do
-            if sectionLabel.Name == "NavGroup_Modules" then
-                sectionLabel.Visible = true
-            end
-        end
 
         local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
@@ -7797,7 +7535,7 @@ function YanzHubLibrary:CreateWindow(options)
                 initialVal = savedVal
                 restored = true
             end
-            initialVal = SnapSliderValue(initialVal, minVal, maxVal, step)
+            initialVal = math.clamp(initialVal, minVal, maxVal)
 
             if controlOptions.Save ~= false then
                 ConfigStore.sliders[stateKey] = initialVal
@@ -7836,7 +7574,7 @@ function YanzHubLibrary:CreateWindow(options)
             function control:SetValue(newVal, silent)
                 local num = tonumber(newVal)
                 if not num then return false end
-                num = SnapSliderValue(num, item.min, item.max, item.increment)
+                num = math.clamp(num, item.min, item.max)
                 item.value = num
                 if item.save then
                     ConfigStore.sliders[stateKey] = num
@@ -7853,7 +7591,7 @@ function YanzHubLibrary:CreateWindow(options)
                 assert(type(newMin) == "number" and type(newMax) == "number" and newMax > newMin, "Invalid slider range")
                 item.min = newMin
                 item.max = newMax
-                item.value = SnapSliderValue(item.value, newMin, newMax, item.increment)
+                item.value = math.clamp(item.value, newMin, newMax)
                 refreshApiTab(tabName)
             end
             return control
@@ -8275,8 +8013,6 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
-        isCapturingWindowToggleKey = false
-        ConfigStore.capturingKeybind = nil
         for _, fn in ipairs(unloadCallbacks) do
             if type(fn) == "function" then
                 pcall(fn)
