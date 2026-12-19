@@ -1859,7 +1859,6 @@ function TabModules.General(ctx)
         Icon = "general",
         Group = "Modules",
         Order = 2,
-        Subtitle = "Workspace shortcuts and live game compatibility.",
         Items = {
             {
                 section = "Workspace",
@@ -1891,7 +1890,6 @@ function TabModules.Raids(ctx)
         Icon = "raids",
         Group = "Modules",
         Order = 3,
-        Subtitle = "Configure automatic raid entry and safety protocols.",
         Items = {
             {
                 section = "Raid settings",
@@ -1934,7 +1932,6 @@ function TabModules.Hogyoku(ctx)
         Icon = "hogyoku",
         Group = "Modules",
         Order = 4,
-        Subtitle = "Automate Hogyoku collection and reward claims.",
         Items = {
             {
                 section = "Hogyoku",
@@ -1977,7 +1974,6 @@ function TabModules.Races(ctx)
         Icon = "races",
         Group = "Modules",
         Order = 5,
-        Subtitle = "Unlock race paths and automate Quincy quests.",
         Items = {
             {
                 title = "Unlock Fullbring",
@@ -2048,7 +2044,6 @@ function TabModules.Visuals(ctx)
         Icon = "visuals",
         Group = "Modules",
         Order = 6,
-        Subtitle = "Customize ESP overlays and distance markers.",
         Items = {
             {
                 section = "Visuals",
@@ -2091,7 +2086,6 @@ function TabModules.Character(ctx)
         Icon = "character",
         Group = "Modules",
         Order = 7,
-        Subtitle = "Loadout, skill cycling, and movement assists.",
         Items = {
             {
                 section = "Character",
@@ -2131,7 +2125,6 @@ function TabModules.Settings(ctx)
         Icon = "settings",
         Group = "System",
         Order = 12,
-        Subtitle = "Customize theme, toggle key, transparency, notifications, and 3D winter layers.",
         Items = {
             {
                 title = "Theme",
@@ -3117,7 +3110,7 @@ UI.PageHeaderBlock = Instance.new("Frame")
 UI.PageHeaderBlock.Parent = UI.ContentFrame
 UI.PageHeaderBlock.BackgroundTransparency = 1
 UI.PageHeaderBlock.Position = UDim2.new(0, 22, 0, 16)
-UI.PageHeaderBlock.Size = UDim2.new(1, -44, 0, 48)
+UI.PageHeaderBlock.Size = UDim2.new(1, -44, 0, 26)
 UI.PageHeaderBlock.ZIndex = 4
 
 UI.PageTitleLabel = Instance.new("TextLabel")
@@ -3133,26 +3126,13 @@ UI.PageTitleLabel.TextSize = 21
 UI.PageTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.PageTitleLabel.ZIndex = 5
 
-UI.PageSubLabel = Instance.new("TextLabel")
-UI.PageSubLabel.Name = "PageSubLabel"
-UI.PageSubLabel.Parent = UI.PageHeaderBlock
-UI.PageSubLabel.BackgroundTransparency = 1
-UI.PageSubLabel.Position = UDim2.new(0, 0, 0, 28)
-UI.PageSubLabel.Size = UDim2.new(1, 0, 0, 16)
-UI.PageSubLabel.Font = Enum.Font.Gotham
-UI.PageSubLabel.Text = "Unlock race paths and automate Quincy quests."
-UI.PageSubLabel.TextColor3 = THEME.TextSecondary
-UI.PageSubLabel.TextSize = 11
-UI.PageSubLabel.TextXAlignment = Enum.TextXAlignment.Left
-UI.PageSubLabel.ZIndex = 5
-
 UI.PageScroll = Instance.new("ScrollingFrame")
 UI.PageScroll.Name = "PageScroll"
 UI.PageScroll.Parent = UI.ContentFrame
 UI.PageScroll.BackgroundTransparency = 1
 UI.PageScroll.BorderSizePixel = 0
-UI.PageScroll.Position = UDim2.new(0, 22, 0, 72)
-UI.PageScroll.Size = UDim2.new(1, -34, 1, -86)
+UI.PageScroll.Position = UDim2.new(0, 22, 0, 54)
+UI.PageScroll.Size = UDim2.new(1, -34, 1, -68)
 UI.PageScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.PageScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 UI.PageScroll.ScrollBarThickness = 3
@@ -5025,14 +5005,13 @@ ShowPage = function(pageName)
     end
 
     UI.PageTitleLabel.Text = tabConfig.Name
-    UI.PageSubLabel.Text = tabConfig.Subtitle or "Manage workspace modules."
     UI.ActiveTabHeaderLabel.Text = tabConfig.Name
 
     SetSidebarSelection(pageName)
     RenderCurrentPage(UI.SearchInput.Text)
 
-    local targetPosition = UDim2.new(0, 22, 0, 72)
-    UI.PageScroll.Position = UDim2.new(0, 22, 0, 82)
+    local targetPosition = UDim2.new(0, 22, 0, 54)
+    UI.PageScroll.Position = UDim2.new(0, 22, 0, 64)
     TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
@@ -5063,7 +5042,7 @@ UI.GamesHeader = Instance.new("Frame")
 UI.GamesHeader.Parent = UI.GamesPanel
 UI.GamesHeader.BackgroundTransparency = 1
 UI.GamesHeader.Position = UDim2.new(0, 22, 0, 16)
-UI.GamesHeader.Size = UDim2.new(1, -44, 0, 48)
+UI.GamesHeader.Size = UDim2.new(1, -44, 0, 26)
 UI.GamesHeader.ZIndex = 16
 
 UI.GamesTitle = Instance.new("TextLabel")
@@ -5077,18 +5056,6 @@ UI.GamesTitle.TextColor3 = THEME.TextPrimary
 UI.GamesTitle.TextSize = 21
 UI.GamesTitle.TextXAlignment = Enum.TextXAlignment.Left
 UI.GamesTitle.ZIndex = 17
-
-UI.GamesSub = Instance.new("TextLabel")
-UI.GamesSub.Parent = UI.GamesHeader
-UI.GamesSub.BackgroundTransparency = 1
-UI.GamesSub.Position = UDim2.new(0, 0, 0, 28)
-UI.GamesSub.Size = UDim2.new(1, -90, 0, 16)
-UI.GamesSub.Font = Enum.Font.Gotham
-UI.GamesSub.Text = "Live directory fetched from YanzHub API."
-UI.GamesSub.TextColor3 = THEME.TextSecondary
-UI.GamesSub.TextSize = 11
-UI.GamesSub.TextXAlignment = Enum.TextXAlignment.Left
-UI.GamesSub.ZIndex = 17
 
 UI.RefreshBtn = Instance.new("TextButton")
 UI.RefreshBtn.Name = "RefreshBtn"
@@ -5138,8 +5105,8 @@ UI.GamesScroll.Name = "GamesScroll"
 UI.GamesScroll.Parent = UI.GamesPanel
 UI.GamesScroll.BackgroundTransparency = 1
 UI.GamesScroll.BorderSizePixel = 0
-UI.GamesScroll.Position = UDim2.new(0, 22, 0, 72)
-UI.GamesScroll.Size = UDim2.new(1, -34, 1, -86)
+UI.GamesScroll.Position = UDim2.new(0, 22, 0, 54)
+UI.GamesScroll.Size = UDim2.new(1, -34, 1, -68)
 UI.GamesScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.GamesScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 UI.GamesScroll.ScrollBarThickness = 3
@@ -5331,7 +5298,6 @@ local function LoadGamesFromAPI(forceRefresh)
         cachedGamesList = list
         apiLoaded = true
         apiLoading = false
-        UI.GamesSub.Text = tostring(#list) .. " experiences available via YanzHub API."
         RenderGameCards(UI.SearchInput.Text)
     end)
 end
@@ -6651,11 +6617,9 @@ local function SyncWindowSurfaces(animated)
     UI.CloseStroke.Color = THEME.Danger
 
     applyProp(UI.PageTitleLabel, {TextColor3 = THEME.TextPrimary})
-    applyProp(UI.PageSubLabel, {TextColor3 = THEME.TextSecondary})
     UI.PageScroll.ScrollBarImageColor3 = THEME.BorderBright
 
     applyProp(UI.GamesTitle, {TextColor3 = THEME.TextPrimary})
-    applyProp(UI.GamesSub, {TextColor3 = THEME.TextSecondary})
     applyProp(UI.RefreshBtn, {
         BackgroundColor3 = THEME.Card,
         BackgroundTransparency = cardAlpha
@@ -7078,17 +7042,21 @@ function YanzHubLibrary:CreateWindow(options)
         end
 
         if navGamesItem and navGamesItem.Button then
-            navGamesItem.Button.Visible = options.ShowSupportedGames == true
+            navGamesItem.Button.Visible = true
         end
 
         ClearPageRows()
         activePage = nil
         currentSidebarTarget = nil
         UI.PageTitleLabel.Text = "Welcome"
-        UI.PageSubLabel.Text = options.Subtitle or "Create your own interface."
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
     elseif navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = options.ShowSupportedGames ~= false
+        navGamesItem.Button.Visible = true
+    end
+
+    -- Supported Games is a permanent sidebar entry; caller options cannot hide it.
+    if navGamesItem and navGamesItem.Button then
+        navGamesItem.Button.Visible = true
     end
 
     if type(options.Name) == "string" and options.Name ~= "" then
@@ -7146,7 +7114,6 @@ function YanzHubLibrary:CreateWindow(options)
     function window:SetSubtitle(subtitle)
         assert(type(subtitle) == "string", "SetSubtitle expects a string")
         UI.BrandAuthor.Text = subtitle
-        UI.PageSubLabel.Text = subtitle
     end
 
     function window:SetTheme(themeName)
@@ -7203,7 +7170,6 @@ function YanzHubLibrary:CreateWindow(options)
             Icon = tabOptions.Icon or "general",
             Group = "Modules",
             Order = tonumber(tabOptions.Order) or (#navItems + 2),
-            Subtitle = tabOptions.Subtitle or ("Configure " .. tabName .. "."),
             Items = {},
         }
 
