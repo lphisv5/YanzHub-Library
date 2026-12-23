@@ -1,5 +1,6 @@
 local isRuntimeDestroyed = false
 local persistentConnections = {}
+local rowConnections = {}
 local unloadCallbacks = {}
 do
     local UNLOAD_KEY = "__YanzHubUIUnloadCallbacks"
@@ -23,11 +24,43 @@ do
         end
     end
     executionEnv[CONNECTION_KEY] = persistentConnections
+
+    local ROW_CONNECTION_KEY = "__YanzHubUIRowConnections"
+    local prevRowConnections = executionEnv[ROW_CONNECTION_KEY]
+    if type(prevRowConnections) == "table" then
+        for _, connection in ipairs(prevRowConnections) do
+            pcall(function()
+                connection:Disconnect()
+            end)
+        end
+    end
+    executionEnv[ROW_CONNECTION_KEY] = rowConnections
 end
 
 local function TrackConnection(connection)
+    for i = #persistentConnections, 1, -1 do
+        local existing = persistentConnections[i]
+        if existing and existing.Connected == false then
+            table.remove(persistentConnections, i)
+        end
+    end
     table.insert(persistentConnections, connection)
     return connection
+end
+
+local function TrackRowConnection(connection)
+    table.insert(rowConnections, connection)
+    return connection
+end
+
+local function ClearRowConnections()
+    for i = #rowConnections, 1, -1 do
+        local conn = rowConnections[i]
+        rowConnections[i] = nil
+        pcall(function()
+            conn:Disconnect()
+        end)
+    end
 end
 
 -- [ MAIN SCREEN GUI (DELTA / MOBILE) ]
@@ -74,6 +107,8 @@ do
 end
 
 local SaveSettings
+local FlushSave
+local IsSavePending
 local RegisteredTabs
 
 local Assets = (function()

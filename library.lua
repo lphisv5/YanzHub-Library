@@ -1085,6 +1085,7 @@ local function BootRuntime(windowOptions, sharedState)
 -- ===== src/runtime/00_mount.lua =====
 local isRuntimeDestroyed = false
 local persistentConnections = {}
+local rowConnections = {}
 local unloadCallbacks = {}
 do
     local UNLOAD_KEY = "__YanzHubUIUnloadCallbacks"
@@ -1108,11 +1109,43 @@ do
         end
     end
     executionEnv[CONNECTION_KEY] = persistentConnections
+
+    local ROW_CONNECTION_KEY = "__YanzHubUIRowConnections"
+    local prevRowConnections = executionEnv[ROW_CONNECTION_KEY]
+    if type(prevRowConnections) == "table" then
+        for _, connection in ipairs(prevRowConnections) do
+            pcall(function()
+                connection:Disconnect()
+            end)
+        end
+    end
+    executionEnv[ROW_CONNECTION_KEY] = rowConnections
 end
 
 local function TrackConnection(connection)
+    for i = #persistentConnections, 1, -1 do
+        local existing = persistentConnections[i]
+        if existing and existing.Connected == false then
+            table.remove(persistentConnections, i)
+        end
+    end
     table.insert(persistentConnections, connection)
     return connection
+end
+
+local function TrackRowConnection(connection)
+    table.insert(rowConnections, connection)
+    return connection
+end
+
+local function ClearRowConnections()
+    for i = #rowConnections, 1, -1 do
+        local conn = rowConnections[i]
+        rowConnections[i] = nil
+        pcall(function()
+            conn:Disconnect()
+        end)
+    end
 end
 
 -- [ MAIN SCREEN GUI (DELTA / MOBILE) ]
@@ -1159,6 +1192,8 @@ do
 end
 
 local SaveSettings
+local FlushSave
+local IsSavePending
 local RegisteredTabs
 
 local Assets = (function()
@@ -1831,14 +1866,22 @@ end
 
 local ToggleGamesPanel
 local ShowPage
+local ScheduleRender
 local ApplyTheme
 local SetTransparentBackground
 local Winter3D
 
+local SAVE_DEBOUNCE = 0.5
+local savePending = false
 local saveWarningShown = false
 local saveSuccessReported = false
 
-SaveSettings = function()
+IsSavePending = function()
+    return savePending == true
+end
+
+FlushSave = function()
+    savePending = false
     local savedToggles = {}
     for stateKey, enabled in pairs(pendingSavedToggleStates) do
         if type(stateKey) == "string" and type(enabled) == "boolean" then
@@ -1951,6 +1994,28 @@ SaveSettings = function()
     end
     return true
 end
+
+SaveSettings = function()
+    if isRuntimeDestroyed then
+        return false
+    end
+    if savePending then
+        return true
+    end
+    savePending = true
+    task.delay(SAVE_DEBOUNCE, function()
+        if savePending and not isRuntimeDestroyed then
+            FlushSave()
+        end
+    end)
+    return true
+end
+
+table.insert(unloadCallbacks, function()
+    if savePending then
+        FlushSave()
+    end
+end)
 
 -- ===== src/runtime/20_notifications.lua =====
 -- [ STACKED TOAST NOTIFICATION SYSTEM ]
@@ -3488,6 +3553,7 @@ local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 -- ===== src/runtime/50_controls.lua =====
 local function ClearPageRows()
+    ClearRowConnections()
     if activePage and RegisteredTabs[activePage] and type(RegisteredTabs[activePage].Items) == "table" then
         for _, item in ipairs(RegisteredTabs[activePage].Items) do
             item._sync = nil
@@ -3814,13 +3880,13 @@ function ControlRenderers.Slider(row, definition)
         end
     end)
 
-    local moveConn = UserInputService.InputChanged:Connect(function(input)
+    local moveConn = TrackRowConnection(UserInputService.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             updateFromScreenX(input.Position.X)
         end
-    end)
+    end))
 
-    local endConn = UserInputService.InputEnded:Connect(function(input)
+    local endConn = TrackRowConnection(UserInputService.InputEnded:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             dragging = false
             TweenService:Create(thumb, TWEEN_FAST, {Size = UDim2.new(0, 14, 0, 14)}):Play()
@@ -3833,7 +3899,7 @@ function ControlRenderers.Slider(row, definition)
                 if SaveSettings then SaveSettings() end
             end
         end
-    end)
+    end))
 
     row.AncestryChanged:Connect(function(_, parent)
         if not parent then
@@ -4497,18 +4563,18 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         end
     end)
 
-    local cMove = UserInputService.InputChanged:Connect(function(input)
+    local cMove = TrackRowConnection(UserInputService.InputChanged:Connect(function(input)
         if dragMode and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             handleDrag(input.Position)
         end
-    end)
+    end))
 
-    local cEnd = UserInputService.InputEnded:Connect(function(input)
+    local cEnd = TrackRowConnection(UserInputService.InputEnded:Connect(function(input)
         if dragMode and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             dragMode = nil
             syncColorVisuals(false, true)
         end
-    end)
+    end))
 
     row.AncestryChanged:Connect(function(_, parent)
         if not parent then
@@ -5142,11 +5208,31 @@ local function RenderCurrentPage(filterQuery, opts)
     end
 end
 
+local pendingRenderTabs = {}
+ScheduleRender = function(tabName)
+    if isRuntimeDestroyed or activePage ~= tabName then
+        return
+    end
+    if pendingRenderTabs[tabName] then
+        return
+    end
+    pendingRenderTabs[tabName] = true
+    task.defer(function()
+        local shouldRun = pendingRenderTabs[tabName] == true
+        pendingRenderTabs[tabName] = nil
+        if not shouldRun or isRuntimeDestroyed or activePage ~= tabName then
+            return
+        end
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
+    end)
+end
+
 ShowPage = function(pageName)
     local tabConfig = RegisteredTabs[pageName]
     if not tabConfig then return end
 
     activePage = pageName
+    pendingRenderTabs[pageName] = nil
     if isGamesPanelOpen and ToggleGamesPanel then
         ToggleGamesPanel(false)
     end
@@ -7103,7 +7189,7 @@ local function ResetRuntimeSettings()
         Winter3D.SetSnowBorderEnabled(false, true)
     end
     ApplyTheme("Black", false, true)
-    if SaveSettings then SaveSettings() end
+    if FlushSave then FlushSave() end
     ShowNotification("All saved settings have been reset to defaults.", "Settings", THEME.Success)
     return true
 end
@@ -7123,7 +7209,9 @@ local function GetRuntimeSettingsStatus()
 end
 
 local function refreshApiTab(tabName)
-    if activePage == tabName then
+    if ScheduleRender then
+        ScheduleRender(tabName)
+    elseif activePage == tabName then
         RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 end
@@ -8115,6 +8203,9 @@ local BuiltWindow = (function(options)
         if isRuntimeDestroyed then
             return
         end
+        if IsSavePending and IsSavePending() and FlushSave then
+            FlushSave()
+        end
         isRuntimeDestroyed = true
 
         for _, fn in ipairs(unloadCallbacks) do
@@ -8126,6 +8217,7 @@ local BuiltWindow = (function(options)
         table.clear(ConfigStore.customKeybinds)
         table.clear(ConfigStore.flags)
 
+        ClearRowConnections()
         for _, connection in ipairs(persistentConnections) do
             pcall(function()
                 connection:Disconnect()
@@ -8138,6 +8230,9 @@ local BuiltWindow = (function(options)
         end
         if executionEnv["__YanzHubUIConnections"] == persistentConnections then
             executionEnv["__YanzHubUIConnections"] = nil
+        end
+        if executionEnv["__YanzHubUIRowConnections"] == rowConnections then
+            executionEnv["__YanzHubUIRowConnections"] = nil
         end
 
         YanzHubUI:Destroy()
@@ -8160,7 +8255,7 @@ return {
         return not isRuntimeDestroyed and YanzHubUI.Parent ~= nil
     end,
     SaveSettings = function()
-        return SaveSettings and SaveSettings() == true or false
+        return FlushSave and FlushSave() == true or false
     end,
     ResetSettings = ResetRuntimeSettings,
     GetSettingsStatus = GetRuntimeSettingsStatus,

@@ -267,14 +267,22 @@ end
 
 local ToggleGamesPanel
 local ShowPage
+local ScheduleRender
 local ApplyTheme
 local SetTransparentBackground
 local Winter3D
 
+local SAVE_DEBOUNCE = 0.5
+local savePending = false
 local saveWarningShown = false
 local saveSuccessReported = false
 
-SaveSettings = function()
+IsSavePending = function()
+    return savePending == true
+end
+
+FlushSave = function()
+    savePending = false
     local savedToggles = {}
     for stateKey, enabled in pairs(pendingSavedToggleStates) do
         if type(stateKey) == "string" and type(enabled) == "boolean" then
@@ -387,3 +395,25 @@ SaveSettings = function()
     end
     return true
 end
+
+SaveSettings = function()
+    if isRuntimeDestroyed then
+        return false
+    end
+    if savePending then
+        return true
+    end
+    savePending = true
+    task.delay(SAVE_DEBOUNCE, function()
+        if savePending and not isRuntimeDestroyed then
+            FlushSave()
+        end
+    end)
+    return true
+end
+
+table.insert(unloadCallbacks, function()
+    if savePending then
+        FlushSave()
+    end
+end)

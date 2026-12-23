@@ -75,11 +75,31 @@ local function RenderCurrentPage(filterQuery, opts)
     end
 end
 
+local pendingRenderTabs = {}
+ScheduleRender = function(tabName)
+    if isRuntimeDestroyed or activePage ~= tabName then
+        return
+    end
+    if pendingRenderTabs[tabName] then
+        return
+    end
+    pendingRenderTabs[tabName] = true
+    task.defer(function()
+        local shouldRun = pendingRenderTabs[tabName] == true
+        pendingRenderTabs[tabName] = nil
+        if not shouldRun or isRuntimeDestroyed or activePage ~= tabName then
+            return
+        end
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
+    end)
+end
+
 ShowPage = function(pageName)
     local tabConfig = RegisteredTabs[pageName]
     if not tabConfig then return end
 
     activePage = pageName
+    pendingRenderTabs[pageName] = nil
     if isGamesPanelOpen and ToggleGamesPanel then
         ToggleGamesPanel(false)
     end

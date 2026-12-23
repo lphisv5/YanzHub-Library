@@ -24,7 +24,7 @@ local function ResetRuntimeSettings()
         Winter3D.SetSnowBorderEnabled(false, true)
     end
     ApplyTheme("Black", false, true)
-    if SaveSettings then SaveSettings() end
+    if FlushSave then FlushSave() end
     ShowNotification("All saved settings have been reset to defaults.", "Settings", THEME.Success)
     return true
 end
@@ -44,7 +44,9 @@ local function GetRuntimeSettingsStatus()
 end
 
 local function refreshApiTab(tabName)
-    if activePage == tabName then
+    if ScheduleRender then
+        ScheduleRender(tabName)
+    elseif activePage == tabName then
         RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 end
@@ -1036,6 +1038,9 @@ local BuiltWindow = (function(options)
         if isRuntimeDestroyed then
             return
         end
+        if IsSavePending and IsSavePending() and FlushSave then
+            FlushSave()
+        end
         isRuntimeDestroyed = true
 
         for _, fn in ipairs(unloadCallbacks) do
@@ -1047,6 +1052,7 @@ local BuiltWindow = (function(options)
         table.clear(ConfigStore.customKeybinds)
         table.clear(ConfigStore.flags)
 
+        ClearRowConnections()
         for _, connection in ipairs(persistentConnections) do
             pcall(function()
                 connection:Disconnect()
@@ -1059,6 +1065,9 @@ local BuiltWindow = (function(options)
         end
         if executionEnv["__YanzHubUIConnections"] == persistentConnections then
             executionEnv["__YanzHubUIConnections"] = nil
+        end
+        if executionEnv["__YanzHubUIRowConnections"] == rowConnections then
+            executionEnv["__YanzHubUIRowConnections"] = nil
         end
 
         YanzHubUI:Destroy()
@@ -1081,7 +1090,7 @@ return {
         return not isRuntimeDestroyed and YanzHubUI.Parent ~= nil
     end,
     SaveSettings = function()
-        return SaveSettings and SaveSettings() == true or false
+        return FlushSave and FlushSave() == true or false
     end,
     ResetSettings = ResetRuntimeSettings,
     GetSettingsStatus = GetRuntimeSettingsStatus,

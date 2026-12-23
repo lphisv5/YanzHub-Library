@@ -1,4 +1,5 @@
 local function ClearPageRows()
+    ClearRowConnections()
     if activePage and RegisteredTabs[activePage] and type(RegisteredTabs[activePage].Items) == "table" then
         for _, item in ipairs(RegisteredTabs[activePage].Items) do
             item._sync = nil
@@ -325,13 +326,13 @@ function ControlRenderers.Slider(row, definition)
         end
     end)
 
-    local moveConn = UserInputService.InputChanged:Connect(function(input)
+    local moveConn = TrackRowConnection(UserInputService.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             updateFromScreenX(input.Position.X)
         end
-    end)
+    end))
 
-    local endConn = UserInputService.InputEnded:Connect(function(input)
+    local endConn = TrackRowConnection(UserInputService.InputEnded:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             dragging = false
             TweenService:Create(thumb, TWEEN_FAST, {Size = UDim2.new(0, 14, 0, 14)}):Play()
@@ -344,7 +345,7 @@ function ControlRenderers.Slider(row, definition)
                 if SaveSettings then SaveSettings() end
             end
         end
-    end)
+    end))
 
     row.AncestryChanged:Connect(function(_, parent)
         if not parent then
@@ -1008,18 +1009,18 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         end
     end)
 
-    local cMove = UserInputService.InputChanged:Connect(function(input)
+    local cMove = TrackRowConnection(UserInputService.InputChanged:Connect(function(input)
         if dragMode and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             handleDrag(input.Position)
         end
-    end)
+    end))
 
-    local cEnd = UserInputService.InputEnded:Connect(function(input)
+    local cEnd = TrackRowConnection(UserInputService.InputEnded:Connect(function(input)
         if dragMode and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             dragMode = nil
             syncColorVisuals(false, true)
         end
-    end)
+    end))
 
     row.AncestryChanged:Connect(function(_, parent)
         if not parent then
