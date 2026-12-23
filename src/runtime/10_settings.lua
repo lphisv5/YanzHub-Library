@@ -1,0 +1,368 @@
+local currentThemeName = "Black"
+local transparentBgEnabled = false
+for k, v in pairs(THEMES.Black) do THEME[k] = v end
+
+-- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
+local loadedSettings = {
+    Version = 4,
+    Toggles = {},
+    Dropdowns = {},
+    Sliders = {},
+    Inputs = {},
+    Keybinds = {},
+    Colors = {},
+    UI = {},
+}
+local hasSavedToggleProfile = false
+
+do
+    local function DecodeSettings(raw)
+        if type(raw) ~= "string" or raw == "" then return nil end
+
+        local decodeOk, decoded = pcall(function()
+            return HttpService:JSONDecode(raw)
+        end)
+        if not decodeOk or type(decoded) ~= "table" then return nil end
+
+        local activeToggles = {}
+        if type(decoded.Toggles) == "table" then
+            hasSavedToggleProfile = true
+            for stateKey, enabled in pairs(decoded.Toggles) do
+                if type(stateKey) == "string" and enabled == true then
+                    activeToggles[stateKey] = true
+                end
+            end
+        elseif decoded.Version ~= nil then
+            hasSavedToggleProfile = true
+        end
+
+        local savedDropdowns = {}
+        if type(decoded.Dropdowns) == "table" then
+            for stateKey, val in pairs(decoded.Dropdowns) do
+                local vt = type(val)
+                if type(stateKey) == "string" then
+                    if vt == "string" or vt == "number" or vt == "boolean" then
+                        savedDropdowns[stateKey] = val
+                    elseif vt == "table" then
+                        local arr = {}
+                        for _, itemVal in ipairs(val) do
+                            local ivt = type(itemVal)
+                            if ivt == "string" or ivt == "number" or ivt == "boolean" then
+                                table.insert(arr, itemVal)
+                            end
+                        end
+                        savedDropdowns[stateKey] = arr
+                    end
+                end
+            end
+        end
+
+        local savedSliders = {}
+        if type(decoded.Sliders) == "table" then
+            for stateKey, val in pairs(decoded.Sliders) do
+                if type(stateKey) == "string" and type(val) == "number" then
+                    savedSliders[stateKey] = val
+                end
+            end
+        end
+
+        local savedInputs = {}
+        if type(decoded.Inputs) == "table" then
+            for stateKey, val in pairs(decoded.Inputs) do
+                if type(stateKey) == "string" and type(val) == "string" then
+                    savedInputs[stateKey] = val
+                end
+            end
+        end
+
+        local savedKeybinds = {}
+        if type(decoded.Keybinds) == "table" then
+            for stateKey, val in pairs(decoded.Keybinds) do
+                if type(stateKey) == "string" and type(val) == "string" then
+                    if val == "None" or ResolveKeyCodeByName(val) then
+                        savedKeybinds[stateKey] = val
+                    end
+                end
+            end
+        end
+
+        local savedColors = {}
+        if type(decoded.Colors) == "table" then
+            for stateKey, val in pairs(decoded.Colors) do
+                if type(stateKey) == "string" and type(val) == "string" and HexToColor3(val) then
+                    savedColors[stateKey] = val
+                end
+            end
+        end
+
+        local savedUI = {}
+        if type(decoded.UI) == "table" then
+            if type(decoded.UI.Theme) == "string" and THEMES[decoded.UI.Theme] then
+                savedUI.Theme = decoded.UI.Theme
+            end
+            if type(decoded.UI.TransparentBackground) == "boolean" then
+                savedUI.TransparentBackground = decoded.UI.TransparentBackground
+            end
+            if type(decoded.UI.DisableNotifications) == "boolean" then
+                savedUI.DisableNotifications = decoded.UI.DisableNotifications
+            end
+            if ResolveKeyCodeByName(decoded.UI.ToggleKey) then
+                savedUI.ToggleKey = decoded.UI.ToggleKey
+            end
+            if type(decoded.UI.SnowBank) == "boolean" then
+                savedUI.SnowBank = decoded.UI.SnowBank
+            end
+            if type(decoded.UI.FallingSnow) == "boolean" then
+                savedUI.FallingSnow = decoded.UI.FallingSnow
+            end
+            if type(decoded.UI.Snowman) == "boolean" then
+                savedUI.Snowman = decoded.UI.Snowman
+            end
+            if type(decoded.UI.SnowBorder) == "boolean" then
+                savedUI.SnowBorder = decoded.UI.SnowBorder
+            end
+        end
+
+        return {
+            Version = 4,
+            Toggles = activeToggles,
+            Dropdowns = savedDropdowns,
+            Sliders = savedSliders,
+            Inputs = savedInputs,
+            Keybinds = savedKeybinds,
+            Colors = savedColors,
+            UI = savedUI,
+        }
+    end
+
+    local cachedSettingsRaw
+    pcall(function()
+        cachedSettingsRaw = executionEnv[Assets.SETTINGS_CACHE_KEY]
+    end)
+
+    local cachedSettings = DecodeSettings(cachedSettingsRaw)
+    if cachedSettings then
+        loadedSettings = cachedSettings
+    end
+
+    local settingsLoadedFromFile = false
+    if type(Assets.readfile) == "function" then
+        local readOk, raw = pcall(Assets.readfile, Assets.SETTINGS_FILE)
+        if readOk and type(raw) == "string" and raw ~= "" then
+            local fileSettings = DecodeSettings(raw)
+            if fileSettings then
+                loadedSettings = fileSettings
+                settingsLoadedFromFile = true
+                pcall(function()
+                    executionEnv[Assets.SETTINGS_CACHE_KEY] = raw
+                end)
+            else
+                warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
+            end
+        end
+    end
+
+    if settingsLoadedFromFile then
+        print("[YanzHub] Settings loaded from file:", Assets.SETTINGS_FILE)
+    elseif cachedSettings then
+        print("[YanzHub] Settings restored from executor session cache.")
+    else
+        print("[YanzHub] No saved settings found; using defaults.")
+    end
+end
+
+local function GetCardTransparency(isHovered)
+    if not transparentBgEnabled then
+        return 0
+    end
+    return isHovered and 0.14 or 0.28
+end
+
+local notificationsDisabled = false
+local isGuiVisible = true
+local windowToggleKey = Enum.KeyCode.RightShift
+local isCapturingWindowToggleKey = false
+local keybindValueLabel = nil
+local ConfigStore = {
+    sliders = {},
+    pendingSliders = {},
+    inputs = {},
+    pendingInputs = {},
+    keybinds = {},
+    pendingKeybinds = {},
+    colors = {},
+    pendingColors = {},
+    customKeybinds = {},
+    capturingKeybind = nil,
+    flags = {},
+}
+
+-- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
+local activePage = "Races"
+local currentSidebarTarget = "Races"
+local isGamesPanelOpen = false
+local toggleStates = {}
+local apiToggleKeys = {}
+local pendingSavedToggleStates = {}
+local dropdownStore = {
+    values = {},
+    pending = {},
+}
+
+for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
+    if type(stateKey) == "string" and enabled == true then
+        toggleStates[stateKey] = true
+        pendingSavedToggleStates[stateKey] = true
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
+    local vt = type(val)
+    if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean" or vt == "table") then
+        dropdownStore.pending[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Sliders) == "table" and loadedSettings.Sliders or {}) do
+    if type(stateKey) == "string" and type(val) == "number" then
+        ConfigStore.pendingSliders[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Inputs) == "table" and loadedSettings.Inputs or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingInputs[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Keybinds) == "table" and loadedSettings.Keybinds or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingKeybinds[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Colors) == "table" and loadedSettings.Colors or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingColors[stateKey] = val
+    end
+end
+
+local ToggleGamesPanel
+local ShowPage
+local ApplyTheme
+local SetTransparentBackground
+local Winter3D
+
+local saveWarningShown = false
+local saveSuccessReported = false
+
+SaveSettings = function()
+    local activeToggles = {}
+    for stateKey, enabled in pairs(pendingSavedToggleStates) do
+        if type(stateKey) == "string" and enabled == true then
+            activeToggles[stateKey] = true
+        end
+    end
+    for stateKey in pairs(apiToggleKeys) do
+        if toggleStates[stateKey] == true then
+            activeToggles[stateKey] = true
+        end
+    end
+
+    local function mergeStore(pendingTbl, activeTbl)
+        local merged = {}
+        for k, v in pairs(pendingTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        for k, v in pairs(activeTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        return merged
+    end
+
+    local savedDropdowns = mergeStore(dropdownStore.pending, dropdownStore.values)
+    local savedSliders = mergeStore(ConfigStore.pendingSliders, ConfigStore.sliders)
+    local savedInputs = mergeStore(ConfigStore.pendingInputs, ConfigStore.inputs)
+    local savedKeybinds = mergeStore(ConfigStore.pendingKeybinds, ConfigStore.keybinds)
+    local savedColors = mergeStore(ConfigStore.pendingColors, ConfigStore.colors)
+
+    local winterState = (Winter3D and type(Winter3D.GetState) == "function") and Winter3D.GetState() or {}
+    local uiSettings = {
+        Theme = currentThemeName,
+        TransparentBackground = transparentBgEnabled == true,
+        DisableNotifications = notificationsDisabled == true,
+        ToggleKey = (typeof(windowToggleKey) == "EnumItem") and windowToggleKey.Name or "RightShift",
+        SnowBank = winterState.SnowBank == true,
+        FallingSnow = winterState.FallingSnow == true,
+        Snowman = winterState.Snowman == true,
+        SnowBorder = winterState.SnowBorder == true,
+    }
+
+    local data = {
+        Version = 4,
+        Toggles = activeToggles,
+        Dropdowns = savedDropdowns,
+        Sliders = savedSliders,
+        Inputs = savedInputs,
+        Keybinds = savedKeybinds,
+        Colors = savedColors,
+        UI = uiSettings,
+    }
+
+    local encodeOk, encoded = pcall(function()
+        return HttpService:JSONEncode(data)
+    end)
+    if not encodeOk or type(encoded) ~= "string" then
+        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
+        return false
+    end
+
+    pcall(function()
+        executionEnv[Assets.SETTINGS_CACHE_KEY] = encoded
+    end)
+
+    if type(Assets.writefile) ~= "function" then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Settings are kept in session cache only.")
+        end
+        return false
+    end
+
+    local writeOk, writeResult = pcall(Assets.writefile, Assets.SETTINGS_FILE, encoded)
+    if not writeOk or writeResult == false then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Failed to write settings: " .. tostring(writeResult))
+        end
+        return false
+    end
+
+    local verified = false
+    if type(Assets.readfile) == "function" then
+        local readOk, savedContent = pcall(Assets.readfile, Assets.SETTINGS_FILE)
+        if readOk and type(savedContent) == "string" then
+            if savedContent ~= encoded then
+                warn("[YanzHub] Settings write verification failed: file content does not match.")
+                return false
+            end
+            verified = true
+        else
+            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
+        end
+    else
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] writefile is available but readfile is missing; settings write cannot be verified.")
+        end
+    end
+
+    if not saveSuccessReported then
+        saveSuccessReported = true
+        if verified then
+            print("[YanzHub] Settings saved and verified:", Assets.SETTINGS_FILE)
+        else
+            print("[YanzHub] Settings written:", Assets.SETTINGS_FILE)
+        end
+    end
+    return true
+end

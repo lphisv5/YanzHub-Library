@@ -1,3 +1,7 @@
+-- GENERATED FILE: Built from src/ by tools/build.py.
+-- Edit modules under src/ instead of modifying library.lua directly.
+
+-- ===== src/shared/00_header.lua =====
 -- Yanz Hub - (v8.4 - Android & PC)
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
@@ -24,474 +28,7 @@ pcall(function()
     end
 end)
 
-local persistentConnections = {}
-local unloadCallbacks = {}
-do
-    local UNLOAD_KEY = "__YanzHubUIUnloadCallbacks"
-    local prevUnloads = executionEnv[UNLOAD_KEY]
-    if type(prevUnloads) == "table" then
-        for _, fn in ipairs(prevUnloads) do
-            if type(fn) == "function" then
-                pcall(fn)
-            end
-        end
-    end
-    executionEnv[UNLOAD_KEY] = unloadCallbacks
-
-    local CONNECTION_KEY = "__YanzHubUIConnections"
-    local previousConnections = executionEnv[CONNECTION_KEY]
-    if type(previousConnections) == "table" then
-        for _, connection in ipairs(previousConnections) do
-            pcall(function()
-                connection:Disconnect()
-            end)
-        end
-    end
-    executionEnv[CONNECTION_KEY] = persistentConnections
-end
-
-local function TrackConnection(connection)
-    table.insert(persistentConnections, connection)
-    return connection
-end
-
--- [ MAIN SCREEN GUI (DELTA / MOBILE) ]
-local YanzHubUI = Instance.new("ScreenGui")
-YanzHubUI.Name = "YanzHubUI"
-YanzHubUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-YanzHubUI.ResetOnSpawn = false
-YanzHubUI.IgnoreGuiInset = true
-
-do
-    local function destroyOldIn(container)
-        if not container then return end
-        pcall(function()
-            local old = container:FindFirstChild("YanzHubUI")
-            if old then old:Destroy() end
-        end)
-    end
-
-    local hui = nil
-    pcall(function()
-        if type(gethui) == "function" then
-            hui = gethui()
-        end
-    end)
-    local playerGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
-
-    destroyOldIn(CoreGui)
-    destroyOldIn(hui)
-    destroyOldIn(playerGui)
-
-    local mounted = pcall(function()
-        YanzHubUI.Parent = CoreGui
-    end)
-    if not mounted and hui then
-        mounted = pcall(function()
-            YanzHubUI.Parent = hui
-        end)
-    end
-    if not mounted then
-        pcall(function()
-            YanzHubUI.Parent = playerGui or (LocalPlayer and LocalPlayer:WaitForChild("PlayerGui", 5))
-        end)
-    end
-end
-
-local SaveSettings
-local RegisteredTabs
-
-local Assets = (function()
-    -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
-    local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
-    local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
-    local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
-
-    local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
-    local makefolder = makefolder or make_folder
-    local isfolder = isfolder or is_folder
-    local isfile = isfile or is_file
-
-    local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
-        if type(primary) == "function" then
-            return primary
-        end
-        if type(legacy) == "function" then
-            return legacy
-        end
-
-        local environments = {executionEnv, _G}
-        for _, environment in ipairs(environments) do
-            if type(environment) == "table" then
-                local candidate = environment[primaryName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-                candidate = environment[legacyName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-            end
-        end
-        return nil
-    end
-
-    local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
-    local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
-    local SETTINGS_FILE = "YanzHub_Settings.json"
-    local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
-
-    if makefolder and isfolder then
-        pcall(function()
-            if not isfolder("yanzhub_icons") then
-                makefolder("yanzhub_icons")
-            end
-        end)
-    end
-
-    local function FetchAsync(url)
-        local success, response = pcall(function()
-            if game and typeof(game.HttpGet) == "function" then
-                return game:HttpGet(url)
-            elseif typeof(request) == "function" then
-                local req = request({Url = url, Method = "GET"})
-                return req.Body
-            elseif typeof(http_request) == "function" then
-                local req = http_request({Url = url, Method = "GET"})
-                return req.Body
-            elseif syn and typeof(syn.request) == "function" then
-                local req = syn.request({Url = url, Method = "GET"})
-                return req.Body
-            end
-            error("No HTTP request function available.")
-        end)
-
-        if success and response then
-            return response
-        end
-        return nil
-    end
-
-    local productInfoCache = {}
-    local universeIdCache = {}
-
-    local function LoadGameIconToLabel(imageLabel, fallbackIcon, placeId, iconUrl)
-        imageLabel.Image = ""
-        imageLabel.ImageTransparency = 1
-        if fallbackIcon then
-            fallbackIcon.Visible = true
-        end
-
-        if not placeId or placeId == 0 then
-            return
-        end
-
-        local function applyLoadedImage(assetId)
-            if not imageLabel or not imageLabel.Parent then
-                return
-            end
-            imageLabel.Image = assetId
-            imageLabel.ImageTransparency = 0
-            if fallbackIcon then
-                fallbackIcon.Visible = false
-            end
-        end
-
-        task.spawn(function()
-            if not productInfoCache[placeId] then
-                local ok, info = pcall(function()
-                    return MarketplaceService:GetProductInfo(placeId)
-                end)
-                if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then
-                    productInfoCache[placeId] = "rbxassetid://" .. tostring(info.IconImageAssetId)
-                end
-            end
-
-            if productInfoCache[placeId] then
-                applyLoadedImage(productInfoCache[placeId])
-                return
-            end
-
-            local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
-            if isfile and isfile(filename) and getcustomasset then
-                local ok, asset = pcall(function()
-                    return getcustomasset(filename)
-                end)
-                if ok and asset then
-                    applyLoadedImage(asset)
-                    return
-                end
-            end
-
-            if not universeIdCache[placeId] then
-                local raw = FetchAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(placeId))
-                if raw then
-                    local ok, parsed = pcall(function()
-                        return HttpService:JSONDecode(raw)
-                    end)
-                    if ok and parsed and parsed[1] and parsed[1].universeId then
-                        universeIdCache[placeId] = parsed[1].universeId
-                    end
-                end
-            end
-
-            if universeIdCache[placeId] then
-                applyLoadedImage("rbxthumb://type=GameIcon&id=" .. tostring(universeIdCache[placeId]) .. "&w=150&h=150")
-                return
-            end
-
-            if writefile and getcustomasset then
-                local cdnUrl = nil
-                if iconUrl and iconUrl:find("http") then
-                    local rawThumb = FetchAsync(iconUrl)
-                    if rawThumb then
-                        local ok, parsed = pcall(function()
-                            return HttpService:JSONDecode(rawThumb)
-                        end)
-                        if ok and parsed and parsed.data and parsed.data[1] and parsed.data[1].imageUrl then
-                            cdnUrl = parsed.data[1].imageUrl
-                        end
-                    end
-                end
-
-                if not cdnUrl then
-                    cdnUrl = "https://assetgame.roblox.com/Game/Tools/ThumbnailAsset.ashx?aid=" .. tostring(placeId) .. "&fmt=png&wd=150&ht=150"
-                end
-
-                local imgData = FetchAsync(cdnUrl)
-                if imgData and #imgData > 100 then
-                    pcall(function()
-                        writefile(filename, imgData)
-                        applyLoadedImage(getcustomasset(filename))
-                    end)
-                end
-            end
-        end)
-    end
-
-    -- [ CUSTOM HUB LOGO ENGINE) ]
-    local hubLogoCache = {}
-    local hubLogoTargets = {}
-
-    local function DecodeBase64(data)
-        if type(data) ~= "string" or data == "" then
-            return nil
-        end
-
-        local okNative, nativeDecoded = pcall(function()
-            if crypt and type(crypt.base64decode) == "function" then
-                return crypt.base64decode(data)
-            elseif syn and syn.crypt and syn.crypt.base64 and type(syn.crypt.base64.decode) == "function" then
-                return syn.crypt.base64.decode(data)
-            elseif type(base64_decode) == "function" then
-                return base64_decode(data)
-            elseif type(base64decode) == "function" then
-                return base64decode(data)
-            end
-            return nil
-        end)
-        if okNative and type(nativeDecoded) == "string" and #nativeDecoded > 0 then
-            return nativeDecoded
-        end
-
-        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        local lookup = {}
-        for i = 1, #alphabet do
-            lookup[string.byte(alphabet, i)] = i - 1
-        end
-
-        local cleaned = string.gsub(data, "[^%w%+/=]", "")
-        local out = {}
-        local outIdx = 1
-        local len = #cleaned
-        local i = 1
-
-        while i <= len do
-            local b1 = lookup[string.byte(cleaned, i)] or 0
-            local b2 = lookup[string.byte(cleaned, i + 1)] or 0
-            local c3 = string.byte(cleaned, i + 2)
-            local c4 = string.byte(cleaned, i + 3)
-            local b3 = lookup[c3] or 0
-            local b4 = lookup[c4] or 0
-
-            local n = b1 * 262144 + b2 * 4096 + b3 * 64 + b4
-            local byte1 = math.floor(n / 65536) % 256
-            local byte2 = math.floor(n / 256) % 256
-            local byte3 = n % 256
-
-            if c3 == 61 then -- '='
-                out[outIdx] = string.char(byte1)
-                outIdx = outIdx + 1
-            elseif c4 == 61 then -- '='
-                out[outIdx] = string.char(byte1, byte2)
-                outIdx = outIdx + 1
-            else
-                out[outIdx] = string.char(byte1, byte2, byte3)
-                outIdx = outIdx + 1
-            end
-
-            i = i + 4
-        end
-
-        return table.concat(out)
-    end
-
-    local function DetectImageExtension(bytes)
-        if type(bytes) ~= "string" or #bytes < 4 then
-            return nil
-        end
-        local b1, b2, b3, b4 = string.byte(bytes, 1, 4)
-        if b1 == 137 and b2 == 80 and b3 == 78 and b4 == 71 then
-            return "png"
-        elseif b1 == 255 and b2 == 216 and b3 == 255 then
-            return "jpg"
-        elseif b1 == 71 and b2 == 73 and b3 == 70 and b4 == 56 then
-            return "gif"
-        elseif b1 == 82 and b2 == 73 and b3 == 70 and b4 == 70 then
-            return "webp"
-        end
-        return nil
-    end
-
-    local function SaveBytesToCustomAsset(bytes, cacheName)
-        if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
-            return nil
-        end
-        local ext = DetectImageExtension(bytes) or "png"
-        local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
-        local writeOk = pcall(writefile, filePath, bytes)
-        if not writeOk then
-            return nil
-        end
-        local assetOk, asset = pcall(getcustomasset, filePath)
-        if assetOk and type(asset) == "string" and asset ~= "" then
-            return asset
-        end
-        return nil
-    end
-
-    local function ResolveLogoSource(source)
-        if type(source) ~= "string" or source == "" then
-            return HUB_LOGO_FALLBACK_ASSET
-        end
-
-        local trimmed = string.gsub(source, "^%s*(.-)%s*$", "%1")
-        if hubLogoCache[trimmed] then
-            return hubLogoCache[trimmed]
-        end
-
-        if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
-            hubLogoCache[trimmed] = trimmed
-            return trimmed
-        end
-
-        if string.match(trimmed, "^%d+$") then
-            local asset = "rbxassetid://" .. trimmed
-            hubLogoCache[trimmed] = asset
-            return asset
-        end
-
-        if string.match(trimmed, "^https?://") then
-            local raw = FetchAsync(trimmed)
-            if type(raw) == "string" and #raw > 0 then
-                if DetectImageExtension(raw) then
-                    local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
-                    if asset then
-                        hubLogoCache[trimmed] = asset
-                        return asset
-                    end
-                end
-
-                local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
-
-                local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
-                if rbxAsset then
-                    hubLogoCache[trimmed] = rbxAsset
-                    return rbxAsset
-                end
-
-                if string.match(body, "^%d+$") then
-                    local asset = "rbxassetid://" .. body
-                    hubLogoCache[trimmed] = asset
-                    return asset
-                end
-
-                local nestedUrl = string.match(body, "^(https?://%S+)$")
-                if nestedUrl and nestedUrl ~= trimmed then
-                    local imgBytes = FetchAsync(nestedUrl)
-                    if type(imgBytes) == "string" and #imgBytes > 64 then
-                        local asset = SaveBytesToCustomAsset(imgBytes, "hub_logo_custom")
-                        if asset then
-                            hubLogoCache[trimmed] = asset
-                            return asset
-                        end
-                    end
-                end
-
-                local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
-                b64Payload = string.gsub(b64Payload, "%s+", "")
-                if #b64Payload > 64 then
-                    local decoded = DecodeBase64(b64Payload)
-                    if type(decoded) == "string" and DetectImageExtension(decoded) then
-                        local asset = SaveBytesToCustomAsset(decoded, "hub_logo_custom")
-                        if asset then
-                            hubLogoCache[trimmed] = asset
-                            return asset
-                        end
-                    end
-                end
-            end
-        end
-
-        return HUB_LOGO_FALLBACK_ASSET
-    end
-
-    local function ApplyHubLogo(imageLabel, sourceUrlOrAsset)
-        if not imageLabel then return end
-        imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
-        imageLabel.ImageTransparency = 0
-
-        local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
-        if hubLogoCache[src] then
-            imageLabel.Image = hubLogoCache[src]
-            return
-        end
-
-        task.spawn(function()
-            local resolved = ResolveLogoSource(src)
-            if imageLabel and imageLabel.Parent and type(resolved) == "string" and resolved ~= "" then
-                imageLabel.Image = resolved
-            end
-        end)
-    end
-
-    local function SetAllHubLogos(sourceUrlOrAsset)
-        for _, imgLabel in ipairs(hubLogoTargets) do
-            if imgLabel and imgLabel.Parent then
-                ApplyHubLogo(imgLabel, sourceUrlOrAsset)
-            end
-        end
-    end
-
-    return {
-        API_GAMES_URL = API_GAMES_URL,
-        HUB_LOGO_GIST_URL = HUB_LOGO_GIST_URL,
-        HUB_LOGO_FALLBACK_ASSET = HUB_LOGO_FALLBACK_ASSET,
-        SETTINGS_FILE = SETTINGS_FILE,
-        SETTINGS_CACHE_KEY = SETTINGS_CACHE_KEY,
-        writefile = writefile,
-        readfile = readfile,
-        FetchAsync = FetchAsync,
-        LoadGameIconToLabel = LoadGameIconToLabel,
-        ApplyHubLogo = ApplyHubLogo,
-        SetAllHubLogos = SetAllHubLogos,
-        RegisterHubLogo = function(imgLabel)
-            table.insert(hubLogoTargets, imgLabel)
-            ApplyHubLogo(imgLabel, HUB_LOGO_GIST_URL)
-        end,
-    }
-end)()
-
+-- ===== src/shared/10_themes.lua =====
 -- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
 local WINDOW_RADIUS = 12
 local SIDEBAR_WIDTH = 212
@@ -547,220 +84,8 @@ local THEMES = {
     },
 }
 
-local currentThemeName = "Black"
-local transparentBgEnabled = false
 local THEME = {}
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
-
--- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
-local loadedSettings = {
-    Version = 4,
-    Toggles = {},
-    Dropdowns = {},
-    Sliders = {},
-    Inputs = {},
-    Keybinds = {},
-    Colors = {},
-    UI = {},
-}
-local hasSavedToggleProfile = false
-
-local function ResolveKeyCodeByName(keyName)
-    if type(keyName) ~= "string" or keyName == "" or keyName == "None" then return nil end
-    local ok, keyEnum = pcall(function()
-        return Enum.KeyCode[keyName]
-    end)
-    if ok and typeof(keyEnum) == "EnumItem" and keyEnum.EnumType == Enum.KeyCode and keyEnum ~= Enum.KeyCode.Unknown then
-        return keyEnum
-    end
-    return nil
-end
-
-local function Color3ToHex(col)
-    if typeof(col) ~= "Color3" then return "#FFFFFF" end
-    local r = math.clamp(math.floor(col.R * 255 + 0.5), 0, 255)
-    local g = math.clamp(math.floor(col.G * 255 + 0.5), 0, 255)
-    local b = math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
-    return string.format("#%02X%02X%02X", r, g, b)
-end
-
-local function HexToColor3(hex)
-    if typeof(hex) == "Color3" then return hex end
-    if type(hex) ~= "string" then return nil end
-    local cleaned = string.gsub(hex, "^#", "")
-    if #cleaned == 6 and string.match(cleaned, "^%x%x%x%x%x%x$") then
-        local r = tonumber(string.sub(cleaned, 1, 2), 16)
-        local g = tonumber(string.sub(cleaned, 3, 4), 16)
-        local b = tonumber(string.sub(cleaned, 5, 6), 16)
-        if r and g and b then
-            return Color3.fromRGB(r, g, b)
-        end
-    end
-    return nil
-end
-
-do
-    local function DecodeSettings(raw)
-        if type(raw) ~= "string" or raw == "" then return nil end
-
-        local decodeOk, decoded = pcall(function()
-            return HttpService:JSONDecode(raw)
-        end)
-        if not decodeOk or type(decoded) ~= "table" then return nil end
-
-        local activeToggles = {}
-        if type(decoded.Toggles) == "table" then
-            hasSavedToggleProfile = true
-            for stateKey, enabled in pairs(decoded.Toggles) do
-                if type(stateKey) == "string" and enabled == true then
-                    activeToggles[stateKey] = true
-                end
-            end
-        elseif decoded.Version ~= nil then
-            hasSavedToggleProfile = true
-        end
-
-        local savedDropdowns = {}
-        if type(decoded.Dropdowns) == "table" then
-            for stateKey, val in pairs(decoded.Dropdowns) do
-                local vt = type(val)
-                if type(stateKey) == "string" then
-                    if vt == "string" or vt == "number" or vt == "boolean" then
-                        savedDropdowns[stateKey] = val
-                    elseif vt == "table" then
-                        local arr = {}
-                        for _, itemVal in ipairs(val) do
-                            local ivt = type(itemVal)
-                            if ivt == "string" or ivt == "number" or ivt == "boolean" then
-                                table.insert(arr, itemVal)
-                            end
-                        end
-                        savedDropdowns[stateKey] = arr
-                    end
-                end
-            end
-        end
-
-        local savedSliders = {}
-        if type(decoded.Sliders) == "table" then
-            for stateKey, val in pairs(decoded.Sliders) do
-                if type(stateKey) == "string" and type(val) == "number" then
-                    savedSliders[stateKey] = val
-                end
-            end
-        end
-
-        local savedInputs = {}
-        if type(decoded.Inputs) == "table" then
-            for stateKey, val in pairs(decoded.Inputs) do
-                if type(stateKey) == "string" and type(val) == "string" then
-                    savedInputs[stateKey] = val
-                end
-            end
-        end
-
-        local savedKeybinds = {}
-        if type(decoded.Keybinds) == "table" then
-            for stateKey, val in pairs(decoded.Keybinds) do
-                if type(stateKey) == "string" and type(val) == "string" then
-                    if val == "None" or ResolveKeyCodeByName(val) then
-                        savedKeybinds[stateKey] = val
-                    end
-                end
-            end
-        end
-
-        local savedColors = {}
-        if type(decoded.Colors) == "table" then
-            for stateKey, val in pairs(decoded.Colors) do
-                if type(stateKey) == "string" and type(val) == "string" and HexToColor3(val) then
-                    savedColors[stateKey] = val
-                end
-            end
-        end
-
-        local savedUI = {}
-        if type(decoded.UI) == "table" then
-            if type(decoded.UI.Theme) == "string" and THEMES[decoded.UI.Theme] then
-                savedUI.Theme = decoded.UI.Theme
-            end
-            if type(decoded.UI.TransparentBackground) == "boolean" then
-                savedUI.TransparentBackground = decoded.UI.TransparentBackground
-            end
-            if type(decoded.UI.DisableNotifications) == "boolean" then
-                savedUI.DisableNotifications = decoded.UI.DisableNotifications
-            end
-            if ResolveKeyCodeByName(decoded.UI.ToggleKey) then
-                savedUI.ToggleKey = decoded.UI.ToggleKey
-            end
-            if type(decoded.UI.SnowBank) == "boolean" then
-                savedUI.SnowBank = decoded.UI.SnowBank
-            end
-            if type(decoded.UI.FallingSnow) == "boolean" then
-                savedUI.FallingSnow = decoded.UI.FallingSnow
-            end
-            if type(decoded.UI.Snowman) == "boolean" then
-                savedUI.Snowman = decoded.UI.Snowman
-            end
-            if type(decoded.UI.SnowBorder) == "boolean" then
-                savedUI.SnowBorder = decoded.UI.SnowBorder
-            end
-        end
-
-        return {
-            Version = 4,
-            Toggles = activeToggles,
-            Dropdowns = savedDropdowns,
-            Sliders = savedSliders,
-            Inputs = savedInputs,
-            Keybinds = savedKeybinds,
-            Colors = savedColors,
-            UI = savedUI,
-        }
-    end
-
-    local cachedSettingsRaw
-    pcall(function()
-        cachedSettingsRaw = executionEnv[Assets.SETTINGS_CACHE_KEY]
-    end)
-
-    local cachedSettings = DecodeSettings(cachedSettingsRaw)
-    if cachedSettings then
-        loadedSettings = cachedSettings
-    end
-
-    local settingsLoadedFromFile = false
-    if type(Assets.readfile) == "function" then
-        local readOk, raw = pcall(Assets.readfile, Assets.SETTINGS_FILE)
-        if readOk and type(raw) == "string" and raw ~= "" then
-            local fileSettings = DecodeSettings(raw)
-            if fileSettings then
-                loadedSettings = fileSettings
-                settingsLoadedFromFile = true
-                pcall(function()
-                    executionEnv[Assets.SETTINGS_CACHE_KEY] = raw
-                end)
-            else
-                warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
-            end
-        end
-    end
-
-    if settingsLoadedFromFile then
-        print("[YanzHub] Settings loaded from file:", Assets.SETTINGS_FILE)
-    elseif cachedSettings then
-        print("[YanzHub] Settings restored from executor session cache.")
-    else
-        print("[YanzHub] No saved settings found; using defaults.")
-    end
-end
-
-local function GetCardTransparency(isHovered)
-    if not transparentBgEnabled then
-        return 0
-    end
-    return isHovered and 0.14 or 0.28
-end
 
 local TWEEN_FAST = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_SMOOTH = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -844,6 +169,7 @@ local function UpdateCornerSafeSurface(surface, newColor, animated, newTranspare
     end
 end
 
+-- ===== src/shared/20_icons.lua =====
 -- [ PROCEDURAL VECTOR ICON ENGINE ]
 local IconEngine = {}
 
@@ -1688,8 +1014,883 @@ function IconEngine.SetColor(iconHolder, newColor, animated)
     end
 end
 
--- [ STACKED TOAST NOTIFICATION SYSTEM ]
+-- ===== src/shared/30_util.lua =====
+local function ResolveKeyCodeByName(keyName)
+    if type(keyName) ~= "string" or keyName == "" or keyName == "None" then return nil end
+    local ok, keyEnum = pcall(function()
+        return Enum.KeyCode[keyName]
+    end)
+    if ok and typeof(keyEnum) == "EnumItem" and keyEnum.EnumType == Enum.KeyCode and keyEnum ~= Enum.KeyCode.Unknown then
+        return keyEnum
+    end
+    return nil
+end
+
+local function Color3ToHex(col)
+    if typeof(col) ~= "Color3" then return "#FFFFFF" end
+    local r = math.clamp(math.floor(col.R * 255 + 0.5), 0, 255)
+    local g = math.clamp(math.floor(col.G * 255 + 0.5), 0, 255)
+    local b = math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
+    return string.format("#%02X%02X%02X", r, g, b)
+end
+
+local function HexToColor3(hex)
+    if typeof(hex) == "Color3" then return hex end
+    if type(hex) ~= "string" then return nil end
+    local cleaned = string.gsub(hex, "^#", "")
+    if #cleaned == 6 and string.match(cleaned, "^%x%x%x%x%x%x$") then
+        local r = tonumber(string.sub(cleaned, 1, 2), 16)
+        local g = tonumber(string.sub(cleaned, 3, 4), 16)
+        local b = tonumber(string.sub(cleaned, 5, 6), 16)
+        if r and g and b then
+            return Color3.fromRGB(r, g, b)
+        end
+    end
+    return nil
+end
+
+-- ===== src/runtime/00_mount.lua =====
+local persistentConnections = {}
+local unloadCallbacks = {}
+do
+    local UNLOAD_KEY = "__YanzHubUIUnloadCallbacks"
+    local prevUnloads = executionEnv[UNLOAD_KEY]
+    if type(prevUnloads) == "table" then
+        for _, fn in ipairs(prevUnloads) do
+            if type(fn) == "function" then
+                pcall(fn)
+            end
+        end
+    end
+    executionEnv[UNLOAD_KEY] = unloadCallbacks
+
+    local CONNECTION_KEY = "__YanzHubUIConnections"
+    local previousConnections = executionEnv[CONNECTION_KEY]
+    if type(previousConnections) == "table" then
+        for _, connection in ipairs(previousConnections) do
+            pcall(function()
+                connection:Disconnect()
+            end)
+        end
+    end
+    executionEnv[CONNECTION_KEY] = persistentConnections
+end
+
+local function TrackConnection(connection)
+    table.insert(persistentConnections, connection)
+    return connection
+end
+
+-- [ MAIN SCREEN GUI (DELTA / MOBILE) ]
+local YanzHubUI = Instance.new("ScreenGui")
+YanzHubUI.Name = "YanzHubUI"
+YanzHubUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+YanzHubUI.ResetOnSpawn = false
+YanzHubUI.IgnoreGuiInset = true
+
+do
+    local function destroyOldIn(container)
+        if not container then return end
+        pcall(function()
+            local old = container:FindFirstChild("YanzHubUI")
+            if old then old:Destroy() end
+        end)
+    end
+
+    local hui = nil
+    pcall(function()
+        if type(gethui) == "function" then
+            hui = gethui()
+        end
+    end)
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+
+    destroyOldIn(CoreGui)
+    destroyOldIn(hui)
+    destroyOldIn(playerGui)
+
+    local mounted = pcall(function()
+        YanzHubUI.Parent = CoreGui
+    end)
+    if not mounted and hui then
+        mounted = pcall(function()
+            YanzHubUI.Parent = hui
+        end)
+    end
+    if not mounted then
+        pcall(function()
+            YanzHubUI.Parent = playerGui or (LocalPlayer and LocalPlayer:WaitForChild("PlayerGui", 5))
+        end)
+    end
+end
+
+local SaveSettings
+local RegisteredTabs
+
+local Assets = (function()
+    -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
+    local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
+    local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
+    local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
+
+    local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
+    local makefolder = makefolder or make_folder
+    local isfolder = isfolder or is_folder
+    local isfile = isfile or is_file
+
+    local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
+        if type(primary) == "function" then
+            return primary
+        end
+        if type(legacy) == "function" then
+            return legacy
+        end
+
+        local environments = {executionEnv, _G}
+        for _, environment in ipairs(environments) do
+            if type(environment) == "table" then
+                local candidate = environment[primaryName]
+                if type(candidate) == "function" then
+                    return candidate
+                end
+                candidate = environment[legacyName]
+                if type(candidate) == "function" then
+                    return candidate
+                end
+            end
+        end
+        return nil
+    end
+
+    local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+    local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local SETTINGS_FILE = "YanzHub_Settings.json"
+    local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+
+    if makefolder and isfolder then
+        pcall(function()
+            if not isfolder("yanzhub_icons") then
+                makefolder("yanzhub_icons")
+            end
+        end)
+    end
+
+    local function FetchAsync(url)
+        local success, response = pcall(function()
+            if game and typeof(game.HttpGet) == "function" then
+                return game:HttpGet(url)
+            elseif typeof(request) == "function" then
+                local req = request({Url = url, Method = "GET"})
+                return req.Body
+            elseif typeof(http_request) == "function" then
+                local req = http_request({Url = url, Method = "GET"})
+                return req.Body
+            elseif syn and typeof(syn.request) == "function" then
+                local req = syn.request({Url = url, Method = "GET"})
+                return req.Body
+            end
+            error("No HTTP request function available.")
+        end)
+
+        if success and response then
+            return response
+        end
+        return nil
+    end
+
+    local productInfoCache = {}
+    local universeIdCache = {}
+
+    local function LoadGameIconToLabel(imageLabel, fallbackIcon, placeId, iconUrl)
+        imageLabel.Image = ""
+        imageLabel.ImageTransparency = 1
+        if fallbackIcon then
+            fallbackIcon.Visible = true
+        end
+
+        if not placeId or placeId == 0 then
+            return
+        end
+
+        local function applyLoadedImage(assetId)
+            if not imageLabel or not imageLabel.Parent then
+                return
+            end
+            imageLabel.Image = assetId
+            imageLabel.ImageTransparency = 0
+            if fallbackIcon then
+                fallbackIcon.Visible = false
+            end
+        end
+
+        task.spawn(function()
+            if not productInfoCache[placeId] then
+                local ok, info = pcall(function()
+                    return MarketplaceService:GetProductInfo(placeId)
+                end)
+                if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then
+                    productInfoCache[placeId] = "rbxassetid://" .. tostring(info.IconImageAssetId)
+                end
+            end
+
+            if productInfoCache[placeId] then
+                applyLoadedImage(productInfoCache[placeId])
+                return
+            end
+
+            local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
+            if isfile and isfile(filename) and getcustomasset then
+                local ok, asset = pcall(function()
+                    return getcustomasset(filename)
+                end)
+                if ok and asset then
+                    applyLoadedImage(asset)
+                    return
+                end
+            end
+
+            if not universeIdCache[placeId] then
+                local raw = FetchAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(placeId))
+                if raw then
+                    local ok, parsed = pcall(function()
+                        return HttpService:JSONDecode(raw)
+                    end)
+                    if ok and parsed and parsed[1] and parsed[1].universeId then
+                        universeIdCache[placeId] = parsed[1].universeId
+                    end
+                end
+            end
+
+            if universeIdCache[placeId] then
+                applyLoadedImage("rbxthumb://type=GameIcon&id=" .. tostring(universeIdCache[placeId]) .. "&w=150&h=150")
+                return
+            end
+
+            if writefile and getcustomasset then
+                local cdnUrl = nil
+                if iconUrl and iconUrl:find("http") then
+                    local rawThumb = FetchAsync(iconUrl)
+                    if rawThumb then
+                        local ok, parsed = pcall(function()
+                            return HttpService:JSONDecode(rawThumb)
+                        end)
+                        if ok and parsed and parsed.data and parsed.data[1] and parsed.data[1].imageUrl then
+                            cdnUrl = parsed.data[1].imageUrl
+                        end
+                    end
+                end
+
+                if not cdnUrl then
+                    cdnUrl = "https://assetgame.roblox.com/Game/Tools/ThumbnailAsset.ashx?aid=" .. tostring(placeId) .. "&fmt=png&wd=150&ht=150"
+                end
+
+                local imgData = FetchAsync(cdnUrl)
+                if imgData and #imgData > 100 then
+                    pcall(function()
+                        writefile(filename, imgData)
+                        applyLoadedImage(getcustomasset(filename))
+                    end)
+                end
+            end
+        end)
+    end
+
+    -- [ CUSTOM HUB LOGO ENGINE) ]
+    local hubLogoCache = {}
+    local hubLogoTargets = {}
+
+    local function DecodeBase64(data)
+        if type(data) ~= "string" or data == "" then
+            return nil
+        end
+
+        local okNative, nativeDecoded = pcall(function()
+            if crypt and type(crypt.base64decode) == "function" then
+                return crypt.base64decode(data)
+            elseif syn and syn.crypt and syn.crypt.base64 and type(syn.crypt.base64.decode) == "function" then
+                return syn.crypt.base64.decode(data)
+            elseif type(base64_decode) == "function" then
+                return base64_decode(data)
+            elseif type(base64decode) == "function" then
+                return base64decode(data)
+            end
+            return nil
+        end)
+        if okNative and type(nativeDecoded) == "string" and #nativeDecoded > 0 then
+            return nativeDecoded
+        end
+
+        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local lookup = {}
+        for i = 1, #alphabet do
+            lookup[string.byte(alphabet, i)] = i - 1
+        end
+
+        local cleaned = string.gsub(data, "[^%w%+/=]", "")
+        local out = {}
+        local outIdx = 1
+        local len = #cleaned
+        local i = 1
+
+        while i <= len do
+            local b1 = lookup[string.byte(cleaned, i)] or 0
+            local b2 = lookup[string.byte(cleaned, i + 1)] or 0
+            local c3 = string.byte(cleaned, i + 2)
+            local c4 = string.byte(cleaned, i + 3)
+            local b3 = lookup[c3] or 0
+            local b4 = lookup[c4] or 0
+
+            local n = b1 * 262144 + b2 * 4096 + b3 * 64 + b4
+            local byte1 = math.floor(n / 65536) % 256
+            local byte2 = math.floor(n / 256) % 256
+            local byte3 = n % 256
+
+            if c3 == 61 then -- '='
+                out[outIdx] = string.char(byte1)
+                outIdx = outIdx + 1
+            elseif c4 == 61 then -- '='
+                out[outIdx] = string.char(byte1, byte2)
+                outIdx = outIdx + 1
+            else
+                out[outIdx] = string.char(byte1, byte2, byte3)
+                outIdx = outIdx + 1
+            end
+
+            i = i + 4
+        end
+
+        return table.concat(out)
+    end
+
+    local function DetectImageExtension(bytes)
+        if type(bytes) ~= "string" or #bytes < 4 then
+            return nil
+        end
+        local b1, b2, b3, b4 = string.byte(bytes, 1, 4)
+        if b1 == 137 and b2 == 80 and b3 == 78 and b4 == 71 then
+            return "png"
+        elseif b1 == 255 and b2 == 216 and b3 == 255 then
+            return "jpg"
+        elseif b1 == 71 and b2 == 73 and b3 == 70 and b4 == 56 then
+            return "gif"
+        elseif b1 == 82 and b2 == 73 and b3 == 70 and b4 == 70 then
+            return "webp"
+        end
+        return nil
+    end
+
+    local function SaveBytesToCustomAsset(bytes, cacheName)
+        if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+            return nil
+        end
+        local ext = DetectImageExtension(bytes) or "png"
+        local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
+        local writeOk = pcall(writefile, filePath, bytes)
+        if not writeOk then
+            return nil
+        end
+        local assetOk, asset = pcall(getcustomasset, filePath)
+        if assetOk and type(asset) == "string" and asset ~= "" then
+            return asset
+        end
+        return nil
+    end
+
+    local function ResolveLogoSource(source)
+        if type(source) ~= "string" or source == "" then
+            return HUB_LOGO_FALLBACK_ASSET
+        end
+
+        local trimmed = string.gsub(source, "^%s*(.-)%s*$", "%1")
+        if hubLogoCache[trimmed] then
+            return hubLogoCache[trimmed]
+        end
+
+        if string.match(trimmed, "^rbxassetid://%d+") or string.match(trimmed, "^rbxthumb://") then
+            hubLogoCache[trimmed] = trimmed
+            return trimmed
+        end
+
+        if string.match(trimmed, "^%d+$") then
+            local asset = "rbxassetid://" .. trimmed
+            hubLogoCache[trimmed] = asset
+            return asset
+        end
+
+        if string.match(trimmed, "^https?://") then
+            local raw = FetchAsync(trimmed)
+            if type(raw) == "string" and #raw > 0 then
+                if DetectImageExtension(raw) then
+                    local asset = SaveBytesToCustomAsset(raw, "hub_logo_custom")
+                    if asset then
+                        hubLogoCache[trimmed] = asset
+                        return asset
+                    end
+                end
+
+                local body = string.gsub(raw, "^%s*(.-)%s*$", "%1")
+
+                local rbxAsset = string.match(body, "(rbxassetid://%d+)") or string.match(body, "(rbxthumb://%S+)")
+                if rbxAsset then
+                    hubLogoCache[trimmed] = rbxAsset
+                    return rbxAsset
+                end
+
+                if string.match(body, "^%d+$") then
+                    local asset = "rbxassetid://" .. body
+                    hubLogoCache[trimmed] = asset
+                    return asset
+                end
+
+                local nestedUrl = string.match(body, "^(https?://%S+)$")
+                if nestedUrl and nestedUrl ~= trimmed then
+                    local imgBytes = FetchAsync(nestedUrl)
+                    if type(imgBytes) == "string" and #imgBytes > 64 then
+                        local asset = SaveBytesToCustomAsset(imgBytes, "hub_logo_custom")
+                        if asset then
+                            hubLogoCache[trimmed] = asset
+                            return asset
+                        end
+                    end
+                end
+
+                local b64Payload = string.match(body, "^data:image/[%w%+%-]+;base64,(.+)$") or body
+                b64Payload = string.gsub(b64Payload, "%s+", "")
+                if #b64Payload > 64 then
+                    local decoded = DecodeBase64(b64Payload)
+                    if type(decoded) == "string" and DetectImageExtension(decoded) then
+                        local asset = SaveBytesToCustomAsset(decoded, "hub_logo_custom")
+                        if asset then
+                            hubLogoCache[trimmed] = asset
+                            return asset
+                        end
+                    end
+                end
+            end
+        end
+
+        return HUB_LOGO_FALLBACK_ASSET
+    end
+
+    local function ApplyHubLogo(imageLabel, sourceUrlOrAsset)
+        if not imageLabel then return end
+        imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
+        imageLabel.ImageTransparency = 0
+
+        local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
+        if hubLogoCache[src] then
+            imageLabel.Image = hubLogoCache[src]
+            return
+        end
+
+        task.spawn(function()
+            local resolved = ResolveLogoSource(src)
+            if imageLabel and imageLabel.Parent and type(resolved) == "string" and resolved ~= "" then
+                imageLabel.Image = resolved
+            end
+        end)
+    end
+
+    local function SetAllHubLogos(sourceUrlOrAsset)
+        for _, imgLabel in ipairs(hubLogoTargets) do
+            if imgLabel and imgLabel.Parent then
+                ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+            end
+        end
+    end
+
+    return {
+        API_GAMES_URL = API_GAMES_URL,
+        HUB_LOGO_GIST_URL = HUB_LOGO_GIST_URL,
+        HUB_LOGO_FALLBACK_ASSET = HUB_LOGO_FALLBACK_ASSET,
+        SETTINGS_FILE = SETTINGS_FILE,
+        SETTINGS_CACHE_KEY = SETTINGS_CACHE_KEY,
+        writefile = writefile,
+        readfile = readfile,
+        FetchAsync = FetchAsync,
+        LoadGameIconToLabel = LoadGameIconToLabel,
+        ApplyHubLogo = ApplyHubLogo,
+        SetAllHubLogos = SetAllHubLogos,
+        RegisterHubLogo = function(imgLabel)
+            table.insert(hubLogoTargets, imgLabel)
+            ApplyHubLogo(imgLabel, HUB_LOGO_GIST_URL)
+        end,
+    }
+end)()
+
+-- ===== src/runtime/10_settings.lua =====
+local currentThemeName = "Black"
+local transparentBgEnabled = false
+for k, v in pairs(THEMES.Black) do THEME[k] = v end
+
+-- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
+local loadedSettings = {
+    Version = 4,
+    Toggles = {},
+    Dropdowns = {},
+    Sliders = {},
+    Inputs = {},
+    Keybinds = {},
+    Colors = {},
+    UI = {},
+}
+local hasSavedToggleProfile = false
+
+do
+    local function DecodeSettings(raw)
+        if type(raw) ~= "string" or raw == "" then return nil end
+
+        local decodeOk, decoded = pcall(function()
+            return HttpService:JSONDecode(raw)
+        end)
+        if not decodeOk or type(decoded) ~= "table" then return nil end
+
+        local activeToggles = {}
+        if type(decoded.Toggles) == "table" then
+            hasSavedToggleProfile = true
+            for stateKey, enabled in pairs(decoded.Toggles) do
+                if type(stateKey) == "string" and enabled == true then
+                    activeToggles[stateKey] = true
+                end
+            end
+        elseif decoded.Version ~= nil then
+            hasSavedToggleProfile = true
+        end
+
+        local savedDropdowns = {}
+        if type(decoded.Dropdowns) == "table" then
+            for stateKey, val in pairs(decoded.Dropdowns) do
+                local vt = type(val)
+                if type(stateKey) == "string" then
+                    if vt == "string" or vt == "number" or vt == "boolean" then
+                        savedDropdowns[stateKey] = val
+                    elseif vt == "table" then
+                        local arr = {}
+                        for _, itemVal in ipairs(val) do
+                            local ivt = type(itemVal)
+                            if ivt == "string" or ivt == "number" or ivt == "boolean" then
+                                table.insert(arr, itemVal)
+                            end
+                        end
+                        savedDropdowns[stateKey] = arr
+                    end
+                end
+            end
+        end
+
+        local savedSliders = {}
+        if type(decoded.Sliders) == "table" then
+            for stateKey, val in pairs(decoded.Sliders) do
+                if type(stateKey) == "string" and type(val) == "number" then
+                    savedSliders[stateKey] = val
+                end
+            end
+        end
+
+        local savedInputs = {}
+        if type(decoded.Inputs) == "table" then
+            for stateKey, val in pairs(decoded.Inputs) do
+                if type(stateKey) == "string" and type(val) == "string" then
+                    savedInputs[stateKey] = val
+                end
+            end
+        end
+
+        local savedKeybinds = {}
+        if type(decoded.Keybinds) == "table" then
+            for stateKey, val in pairs(decoded.Keybinds) do
+                if type(stateKey) == "string" and type(val) == "string" then
+                    if val == "None" or ResolveKeyCodeByName(val) then
+                        savedKeybinds[stateKey] = val
+                    end
+                end
+            end
+        end
+
+        local savedColors = {}
+        if type(decoded.Colors) == "table" then
+            for stateKey, val in pairs(decoded.Colors) do
+                if type(stateKey) == "string" and type(val) == "string" and HexToColor3(val) then
+                    savedColors[stateKey] = val
+                end
+            end
+        end
+
+        local savedUI = {}
+        if type(decoded.UI) == "table" then
+            if type(decoded.UI.Theme) == "string" and THEMES[decoded.UI.Theme] then
+                savedUI.Theme = decoded.UI.Theme
+            end
+            if type(decoded.UI.TransparentBackground) == "boolean" then
+                savedUI.TransparentBackground = decoded.UI.TransparentBackground
+            end
+            if type(decoded.UI.DisableNotifications) == "boolean" then
+                savedUI.DisableNotifications = decoded.UI.DisableNotifications
+            end
+            if ResolveKeyCodeByName(decoded.UI.ToggleKey) then
+                savedUI.ToggleKey = decoded.UI.ToggleKey
+            end
+            if type(decoded.UI.SnowBank) == "boolean" then
+                savedUI.SnowBank = decoded.UI.SnowBank
+            end
+            if type(decoded.UI.FallingSnow) == "boolean" then
+                savedUI.FallingSnow = decoded.UI.FallingSnow
+            end
+            if type(decoded.UI.Snowman) == "boolean" then
+                savedUI.Snowman = decoded.UI.Snowman
+            end
+            if type(decoded.UI.SnowBorder) == "boolean" then
+                savedUI.SnowBorder = decoded.UI.SnowBorder
+            end
+        end
+
+        return {
+            Version = 4,
+            Toggles = activeToggles,
+            Dropdowns = savedDropdowns,
+            Sliders = savedSliders,
+            Inputs = savedInputs,
+            Keybinds = savedKeybinds,
+            Colors = savedColors,
+            UI = savedUI,
+        }
+    end
+
+    local cachedSettingsRaw
+    pcall(function()
+        cachedSettingsRaw = executionEnv[Assets.SETTINGS_CACHE_KEY]
+    end)
+
+    local cachedSettings = DecodeSettings(cachedSettingsRaw)
+    if cachedSettings then
+        loadedSettings = cachedSettings
+    end
+
+    local settingsLoadedFromFile = false
+    if type(Assets.readfile) == "function" then
+        local readOk, raw = pcall(Assets.readfile, Assets.SETTINGS_FILE)
+        if readOk and type(raw) == "string" and raw ~= "" then
+            local fileSettings = DecodeSettings(raw)
+            if fileSettings then
+                loadedSettings = fileSettings
+                settingsLoadedFromFile = true
+                pcall(function()
+                    executionEnv[Assets.SETTINGS_CACHE_KEY] = raw
+                end)
+            else
+                warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
+            end
+        end
+    end
+
+    if settingsLoadedFromFile then
+        print("[YanzHub] Settings loaded from file:", Assets.SETTINGS_FILE)
+    elseif cachedSettings then
+        print("[YanzHub] Settings restored from executor session cache.")
+    else
+        print("[YanzHub] No saved settings found; using defaults.")
+    end
+end
+
+local function GetCardTransparency(isHovered)
+    if not transparentBgEnabled then
+        return 0
+    end
+    return isHovered and 0.14 or 0.28
+end
+
 local notificationsDisabled = false
+local isGuiVisible = true
+local windowToggleKey = Enum.KeyCode.RightShift
+local isCapturingWindowToggleKey = false
+local keybindValueLabel = nil
+local ConfigStore = {
+    sliders = {},
+    pendingSliders = {},
+    inputs = {},
+    pendingInputs = {},
+    keybinds = {},
+    pendingKeybinds = {},
+    colors = {},
+    pendingColors = {},
+    customKeybinds = {},
+    capturingKeybind = nil,
+    flags = {},
+}
+
+-- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
+local activePage = "Races"
+local currentSidebarTarget = "Races"
+local isGamesPanelOpen = false
+local toggleStates = {}
+local apiToggleKeys = {}
+local pendingSavedToggleStates = {}
+local dropdownStore = {
+    values = {},
+    pending = {},
+}
+
+for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
+    if type(stateKey) == "string" and enabled == true then
+        toggleStates[stateKey] = true
+        pendingSavedToggleStates[stateKey] = true
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
+    local vt = type(val)
+    if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean" or vt == "table") then
+        dropdownStore.pending[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Sliders) == "table" and loadedSettings.Sliders or {}) do
+    if type(stateKey) == "string" and type(val) == "number" then
+        ConfigStore.pendingSliders[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Inputs) == "table" and loadedSettings.Inputs or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingInputs[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Keybinds) == "table" and loadedSettings.Keybinds or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingKeybinds[stateKey] = val
+    end
+end
+for stateKey, val in pairs(type(loadedSettings.Colors) == "table" and loadedSettings.Colors or {}) do
+    if type(stateKey) == "string" and type(val) == "string" then
+        ConfigStore.pendingColors[stateKey] = val
+    end
+end
+
+local ToggleGamesPanel
+local ShowPage
+local ApplyTheme
+local SetTransparentBackground
+local Winter3D
+
+local saveWarningShown = false
+local saveSuccessReported = false
+
+SaveSettings = function()
+    local activeToggles = {}
+    for stateKey, enabled in pairs(pendingSavedToggleStates) do
+        if type(stateKey) == "string" and enabled == true then
+            activeToggles[stateKey] = true
+        end
+    end
+    for stateKey in pairs(apiToggleKeys) do
+        if toggleStates[stateKey] == true then
+            activeToggles[stateKey] = true
+        end
+    end
+
+    local function mergeStore(pendingTbl, activeTbl)
+        local merged = {}
+        for k, v in pairs(pendingTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        for k, v in pairs(activeTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        return merged
+    end
+
+    local savedDropdowns = mergeStore(dropdownStore.pending, dropdownStore.values)
+    local savedSliders = mergeStore(ConfigStore.pendingSliders, ConfigStore.sliders)
+    local savedInputs = mergeStore(ConfigStore.pendingInputs, ConfigStore.inputs)
+    local savedKeybinds = mergeStore(ConfigStore.pendingKeybinds, ConfigStore.keybinds)
+    local savedColors = mergeStore(ConfigStore.pendingColors, ConfigStore.colors)
+
+    local winterState = (Winter3D and type(Winter3D.GetState) == "function") and Winter3D.GetState() or {}
+    local uiSettings = {
+        Theme = currentThemeName,
+        TransparentBackground = transparentBgEnabled == true,
+        DisableNotifications = notificationsDisabled == true,
+        ToggleKey = (typeof(windowToggleKey) == "EnumItem") and windowToggleKey.Name or "RightShift",
+        SnowBank = winterState.SnowBank == true,
+        FallingSnow = winterState.FallingSnow == true,
+        Snowman = winterState.Snowman == true,
+        SnowBorder = winterState.SnowBorder == true,
+    }
+
+    local data = {
+        Version = 4,
+        Toggles = activeToggles,
+        Dropdowns = savedDropdowns,
+        Sliders = savedSliders,
+        Inputs = savedInputs,
+        Keybinds = savedKeybinds,
+        Colors = savedColors,
+        UI = uiSettings,
+    }
+
+    local encodeOk, encoded = pcall(function()
+        return HttpService:JSONEncode(data)
+    end)
+    if not encodeOk or type(encoded) ~= "string" then
+        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
+        return false
+    end
+
+    pcall(function()
+        executionEnv[Assets.SETTINGS_CACHE_KEY] = encoded
+    end)
+
+    if type(Assets.writefile) ~= "function" then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Settings are kept in session cache only.")
+        end
+        return false
+    end
+
+    local writeOk, writeResult = pcall(Assets.writefile, Assets.SETTINGS_FILE, encoded)
+    if not writeOk or writeResult == false then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Failed to write settings: " .. tostring(writeResult))
+        end
+        return false
+    end
+
+    local verified = false
+    if type(Assets.readfile) == "function" then
+        local readOk, savedContent = pcall(Assets.readfile, Assets.SETTINGS_FILE)
+        if readOk and type(savedContent) == "string" then
+            if savedContent ~= encoded then
+                warn("[YanzHub] Settings write verification failed: file content does not match.")
+                return false
+            end
+            verified = true
+        else
+            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
+        end
+    else
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] writefile is available but readfile is missing; settings write cannot be verified.")
+        end
+    end
+
+    if not saveSuccessReported then
+        saveSuccessReported = true
+        if verified then
+            print("[YanzHub] Settings saved and verified:", Assets.SETTINGS_FILE)
+        else
+            print("[YanzHub] Settings written:", Assets.SETTINGS_FILE)
+        end
+    end
+    return true
+end
+
+-- ===== src/runtime/20_notifications.lua =====
+-- [ STACKED TOAST NOTIFICATION SYSTEM ]
+notificationsDisabled = false
 local ShowNotification
 local SetNotificationsDisabled
 do
@@ -1838,6 +2039,7 @@ do
     end
 end
 
+-- ===== src/runtime/30_demo_tabs.lua =====
 -- =============================================================
 -- [ TAB MODULES — แยกฟังก์ชั่นตามแต่ละ Tab เพื่อให้อ่านและแก้ไขง่าย ]
 -- =============================================================
@@ -2118,6 +2320,7 @@ function TabModules.Character(ctx)
     }
 end
 
+-- ===== src/runtime/31_settings_tab.lua =====
 -- [ TAB 7: SETTINGS ]
 function TabModules.Settings(ctx)
     return {
@@ -2218,6 +2421,7 @@ local TAB_ORDER = {
     "Settings",
 }
 
+-- ===== src/runtime/40_window.lua =====
 local UI = {}
 
 -- [ MAIN WINDOW CONTAINER ]
@@ -2401,24 +2605,6 @@ UI.FloatingPill.MouseLeave:Connect(function()
     }):Play()
     TweenService:Create(UI.PillStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
 end)
-
-local isGuiVisible = true
-local windowToggleKey = Enum.KeyCode.RightShift
-local isCapturingWindowToggleKey = false
-local keybindValueLabel = nil
-local ConfigStore = {
-    sliders = {},
-    pendingSliders = {},
-    inputs = {},
-    pendingInputs = {},
-    keybinds = {},
-    pendingKeybinds = {},
-    colors = {},
-    pendingColors = {},
-    customKeybinds = {},
-    capturingKeybind = nil,
-    flags = {},
-}
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
@@ -3152,176 +3338,6 @@ do
     PagePadding.PaddingRight = UDim.new(0, 10)
 end
 
--- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
-local activePage = "Races"
-local currentSidebarTarget = "Races"
-local isGamesPanelOpen = false
-local toggleStates = {}
-local apiToggleKeys = {}
-local pendingSavedToggleStates = {}
-local dropdownStore = {
-    values = {},
-    pending = {},
-}
-
-for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
-    if type(stateKey) == "string" and enabled == true then
-        toggleStates[stateKey] = true
-        pendingSavedToggleStates[stateKey] = true
-    end
-end
-for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
-    local vt = type(val)
-    if type(stateKey) == "string" and (vt == "string" or vt == "number" or vt == "boolean" or vt == "table") then
-        dropdownStore.pending[stateKey] = val
-    end
-end
-for stateKey, val in pairs(type(loadedSettings.Sliders) == "table" and loadedSettings.Sliders or {}) do
-    if type(stateKey) == "string" and type(val) == "number" then
-        ConfigStore.pendingSliders[stateKey] = val
-    end
-end
-for stateKey, val in pairs(type(loadedSettings.Inputs) == "table" and loadedSettings.Inputs or {}) do
-    if type(stateKey) == "string" and type(val) == "string" then
-        ConfigStore.pendingInputs[stateKey] = val
-    end
-end
-for stateKey, val in pairs(type(loadedSettings.Keybinds) == "table" and loadedSettings.Keybinds or {}) do
-    if type(stateKey) == "string" and type(val) == "string" then
-        ConfigStore.pendingKeybinds[stateKey] = val
-    end
-end
-for stateKey, val in pairs(type(loadedSettings.Colors) == "table" and loadedSettings.Colors or {}) do
-    if type(stateKey) == "string" and type(val) == "string" then
-        ConfigStore.pendingColors[stateKey] = val
-    end
-end
-
-local ToggleGamesPanel
-local ShowPage
-local ApplyTheme
-local SetTransparentBackground
-local Winter3D
-
-local saveWarningShown = false
-local saveSuccessReported = false
-
-SaveSettings = function()
-    local activeToggles = {}
-    for stateKey, enabled in pairs(pendingSavedToggleStates) do
-        if type(stateKey) == "string" and enabled == true then
-            activeToggles[stateKey] = true
-        end
-    end
-    for stateKey in pairs(apiToggleKeys) do
-        if toggleStates[stateKey] == true then
-            activeToggles[stateKey] = true
-        end
-    end
-
-    local function mergeStore(pendingTbl, activeTbl)
-        local merged = {}
-        for k, v in pairs(pendingTbl) do
-            if type(k) == "string" and v ~= nil then
-                merged[k] = v
-            end
-        end
-        for k, v in pairs(activeTbl) do
-            if type(k) == "string" and v ~= nil then
-                merged[k] = v
-            end
-        end
-        return merged
-    end
-
-    local savedDropdowns = mergeStore(dropdownStore.pending, dropdownStore.values)
-    local savedSliders = mergeStore(ConfigStore.pendingSliders, ConfigStore.sliders)
-    local savedInputs = mergeStore(ConfigStore.pendingInputs, ConfigStore.inputs)
-    local savedKeybinds = mergeStore(ConfigStore.pendingKeybinds, ConfigStore.keybinds)
-    local savedColors = mergeStore(ConfigStore.pendingColors, ConfigStore.colors)
-
-    local winterState = (Winter3D and type(Winter3D.GetState) == "function") and Winter3D.GetState() or {}
-    local uiSettings = {
-        Theme = currentThemeName,
-        TransparentBackground = transparentBgEnabled == true,
-        DisableNotifications = notificationsDisabled == true,
-        ToggleKey = (typeof(windowToggleKey) == "EnumItem") and windowToggleKey.Name or "RightShift",
-        SnowBank = winterState.SnowBank == true,
-        FallingSnow = winterState.FallingSnow == true,
-        Snowman = winterState.Snowman == true,
-        SnowBorder = winterState.SnowBorder == true,
-    }
-
-    local data = {
-        Version = 4,
-        Toggles = activeToggles,
-        Dropdowns = savedDropdowns,
-        Sliders = savedSliders,
-        Inputs = savedInputs,
-        Keybinds = savedKeybinds,
-        Colors = savedColors,
-        UI = uiSettings,
-    }
-
-    local encodeOk, encoded = pcall(function()
-        return HttpService:JSONEncode(data)
-    end)
-    if not encodeOk or type(encoded) ~= "string" then
-        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
-        return false
-    end
-
-    pcall(function()
-        executionEnv[Assets.SETTINGS_CACHE_KEY] = encoded
-    end)
-
-    if type(Assets.writefile) ~= "function" then
-        if not saveWarningShown then
-            saveWarningShown = true
-            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Settings are kept in session cache only.")
-        end
-        return false
-    end
-
-    local writeOk, writeResult = pcall(Assets.writefile, Assets.SETTINGS_FILE, encoded)
-    if not writeOk or writeResult == false then
-        if not saveWarningShown then
-            saveWarningShown = true
-            warn("[YanzHub] Failed to write settings: " .. tostring(writeResult))
-        end
-        return false
-    end
-
-    local verified = false
-    if type(Assets.readfile) == "function" then
-        local readOk, savedContent = pcall(Assets.readfile, Assets.SETTINGS_FILE)
-        if readOk and type(savedContent) == "string" then
-            if savedContent ~= encoded then
-                warn("[YanzHub] Settings write verification failed: file content does not match.")
-                return false
-            end
-            verified = true
-        else
-            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
-        end
-    else
-        if not saveWarningShown then
-            saveWarningShown = true
-            warn("[YanzHub] writefile is available but readfile is missing; settings write cannot be verified.")
-        end
-    end
-
-    if not saveSuccessReported then
-        saveSuccessReported = true
-        if verified then
-            print("[YanzHub] Settings saved and verified:", Assets.SETTINGS_FILE)
-        else
-            print("[YanzHub] Settings written:", Assets.SETTINGS_FILE)
-        end
-    end
-    return true
-end
-
 local tabContext = {
     Notify = ShowNotification,
     OpenTab = function(tabName)
@@ -3405,6 +3421,7 @@ end
 
 local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
+-- ===== src/runtime/50_controls.lua =====
 local function ClearPageRows()
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if child:IsA("Frame") or child:IsA("TextLabel") or child:IsA("TextButton") then
@@ -4920,6 +4937,7 @@ local function CreateFeatureRow(definition, order)
     end
 end
 
+-- ===== src/runtime/60_pages.lua =====
 local function SetSidebarSelection(targetName)
     currentSidebarTarget = targetName
     local allItems = {}
@@ -5580,7 +5598,7 @@ do
     end))
 end
 
--- -------------------------------------------------------------
+-- ===== src/runtime/70_winter.lua =====
 -- [ 3D UI-ONLY WINTER ENGINE: 4 SEPARATE LAYERED 3D SYSTEMS ]
 -- -------------------------------------------------------------
 Winter3D = (function()
@@ -6532,6 +6550,7 @@ Winter3D = (function()
     }
 end)()
 
+-- ===== src/runtime/80_theme_engine.lua =====
 -- [ LIVE THEME & TRANSPARENT BACKGROUND ENGINE ]
 local function SyncWindowSurfaces(animated)
     local isGlass = transparentBgEnabled
@@ -6755,7 +6774,7 @@ end
 ShowPage("Races")
 ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)
 
-
+-- ===== src/runtime/90_dialog.lua =====
 -- [ MODAL / CONFIRMATION DIALOG SYSTEM ]
 local function ShowModalDialog(options)
     options = type(options) == "table" and options or {}
@@ -6931,6 +6950,7 @@ local function ShowModalDialog(options)
     }
 end
 
+-- ===== src/runtime/95_window_api.lua =====
 -- [ PUBLIC UI LIBRARY API ]
 local YanzHubLibrary = {
     Version = "2.3.0",
@@ -8004,4 +8024,5 @@ function YanzHubLibrary:CreateWindow(options)
     return window
 end
 
+-- ===== src/public.lua =====
 return YanzHubLibrary
