@@ -1,23 +1,5 @@
--- [ PUBLIC UI LIBRARY API ]
-local YanzHubLibrary = {
-    Version = "2.3.0",
-    Name = "Yanz Hub UI Library",
-    Flags = ConfigStore.flags,
-}
-
-function YanzHubLibrary:GetFlag(flagName)
-    return ConfigStore.flags[flagName]
-end
-
-function YanzHubLibrary:GetIcons()
-    return IconEngine.GetNames()
-end
-
-function YanzHubLibrary:SaveSettings()
-    return SaveSettings and SaveSettings() == true or false
-end
-
-function YanzHubLibrary:ResetSettings()
+-- [ RUNTIME SETTINGS & WINDOW CONTROLLER ]
+local function ResetRuntimeSettings()
     table.clear(toggleStates)
     table.clear(pendingSavedToggleStates)
     table.clear(dropdownStore.values)
@@ -47,19 +29,19 @@ function YanzHubLibrary:ResetSettings()
     return true
 end
 
-function YanzHubLibrary:GetSettingsStatus()
+local function GetRuntimeSettingsStatus()
     return {
         Version = 4,
+        ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
         CanWrite = type(Assets.writefile) == "function",
         SessionCacheAvailable = type(executionEnv) == "table",
         Theme = currentThemeName,
         ToggleKey = windowToggleKey.Name,
+        Active = not isRuntimeDestroyed,
     }
 end
-
-local apiWindow = nil
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
@@ -67,12 +49,8 @@ local function refreshApiTab(tabName)
     end
 end
 
-function YanzHubLibrary:CreateWindow(options)
+local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
-
-    if apiWindow then
-        return apiWindow
-    end
 
     local clearDefaultTabs = options.ClearDefaultTabs == true
 
@@ -1046,6 +1024,11 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
+        if isRuntimeDestroyed then
+            return
+        end
+        isRuntimeDestroyed = true
+
         for _, fn in ipairs(unloadCallbacks) do
             if type(fn) == "function" then
                 pcall(fn)
@@ -1060,13 +1043,37 @@ function YanzHubLibrary:CreateWindow(options)
                 connection:Disconnect()
             end)
         end
+        table.clear(persistentConnections)
+
+        if executionEnv["__YanzHubUIUnloadCallbacks"] == unloadCallbacks then
+            executionEnv["__YanzHubUIUnloadCallbacks"] = nil
+        end
+        if executionEnv["__YanzHubUIConnections"] == persistentConnections then
+            executionEnv["__YanzHubUIConnections"] = nil
+        end
 
         YanzHubUI:Destroy()
-        apiWindow = nil
+    end
+
+    if not clearDefaultTabs and RegisteredTabs["General"] then
+        ShowPage("General")
+    elseif not activePage then
+        UI.PageTitleLabel.Text = "Welcome"
+        UI.ActiveTabHeaderLabel.Text = window.Name
     end
 
     window.Tabs = {}
-    apiWindow = window
-
     return window
-end
+end)(windowOptions)
+
+return {
+    Window = BuiltWindow,
+    Alive = function()
+        return not isRuntimeDestroyed and YanzHubUI.Parent ~= nil
+    end,
+    SaveSettings = function()
+        return SaveSettings and SaveSettings() == true or false
+    end,
+    ResetSettings = ResetRuntimeSettings,
+    GetSettingsStatus = GetRuntimeSettingsStatus,
+}

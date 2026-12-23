@@ -2,7 +2,7 @@
 -- Edit modules under src/ instead of modifying library.lua directly.
 
 -- ===== src/shared/00_header.lua =====
--- Yanz Hub - (v8.4 - Android & PC)
+-- Yanz Hub - (v8.5 - Android & PC)
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -20,13 +20,42 @@ local function GetViewportSize()
     return Vector2.new(1280, 720)
 end
 
--- [ PERSISTENT CONNECTION CLEANUP ]
+-- [ EXECUTION ENVIRONMENT & EXECUTOR FUNCTION RESOLVER ]
 local executionEnv = _G
 pcall(function()
     if typeof(getgenv) == "function" then
         executionEnv = getgenv()
     end
 end)
+
+local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
+    if type(primary) == "function" then
+        return primary
+    end
+    if type(legacy) == "function" then
+        return legacy
+    end
+
+    local environments = {executionEnv, _G}
+    for _, environment in ipairs(environments) do
+        if type(environment) == "table" then
+            if type(primaryName) == "string" and type(environment[primaryName]) == "function" then
+                return environment[primaryName]
+            end
+            if type(legacyName) == "string" and type(environment[legacyName]) == "function" then
+                return environment[legacyName]
+            end
+        end
+    end
+    return nil
+end
+
+local function SanitizeIdentifier(rawName)
+    if type(rawName) ~= "string" then
+        return ""
+    end
+    return (string.gsub(rawName, "[^%w_%-]", ""))
+end
 
 -- ===== src/shared/10_themes.lua =====
 -- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
@@ -1049,7 +1078,12 @@ local function HexToColor3(hex)
     return nil
 end
 
+-- ===== src/runtime_wrap.lua =====
+local function BootRuntime(windowOptions, sharedState)
+    windowOptions = type(windowOptions) == "table" and windowOptions or {}
+
 -- ===== src/runtime/00_mount.lua =====
+local isRuntimeDestroyed = false
 local persistentConnections = {}
 local unloadCallbacks = {}
 do
@@ -1129,50 +1163,51 @@ local RegisteredTabs
 
 local Assets = (function()
     -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
-    local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
+    local API_GAMES_URL = (type(windowOptions.GamesApiUrl) == "string" and windowOptions.GamesApiUrl ~= "")
+        and windowOptions.GamesApiUrl
+        or "https://yanzhub.pages.dev/api/games"
     local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
     local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
+    local initialLogoSource = (type(windowOptions.Logo) == "string" and windowOptions.Logo ~= "")
+        and windowOptions.Logo
+        or HUB_LOGO_GIST_URL
 
-    local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
-    local makefolder = makefolder or make_folder
-    local isfolder = isfolder or is_folder
-    local isfile = isfile or is_file
+    local getCustomAssetFn = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
+    local makeFolderFn = ResolveExecutorFunction(makefolder, make_folder, "makefolder", "make_folder")
+    local isFolderFn = ResolveExecutorFunction(isfolder, is_folder, "isfolder", "is_folder")
+    local isFileFn = ResolveExecutorFunction(isfile, is_file, "isfile", "is_file")
+    local writeFileFn = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+    local readFileFn = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local delFileFn = ResolveExecutorFunction(delfile, del_file, "delfile", "del_file")
+    local listFilesFn = ResolveExecutorFunction(listfiles, list_files, "listfiles", "list_files")
 
-    local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
-        if type(primary) == "function" then
-            return primary
-        end
-        if type(legacy) == "function" then
-            return legacy
-        end
-
-        local environments = {executionEnv, _G}
-        for _, environment in ipairs(environments) do
-            if type(environment) == "table" then
-                local candidate = environment[primaryName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-                candidate = environment[legacyName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-            end
-        end
-        return nil
-    end
-
-    local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
-    local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local cleanConfigName = SanitizeIdentifier(windowOptions.ConfigName)
     local SETTINGS_FILE = "YanzHub_Settings.json"
     local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+    if cleanConfigName ~= "" then
+        SETTINGS_FILE = "YanzHub/" .. cleanConfigName .. ".json"
+        SETTINGS_CACHE_KEY = "__YanzHubSettingsCache_" .. cleanConfigName
+    end
 
-    if makefolder and isfolder then
-        pcall(function()
-            if not isfolder("yanzhub_icons") then
-                makefolder("yanzhub_icons")
+    local function EnsureFolder(folderPath)
+        if not makeFolderFn or not isFolderFn then
+            return false
+        end
+        local ok = pcall(function()
+            local cur = ""
+            for part in string.gmatch(folderPath, "[^/]+") do
+                cur = (cur == "") and part or (cur .. "/" .. part)
+                if not isFolderFn(cur) then
+                    makeFolderFn(cur)
+                end
             end
         end)
+        return ok
+    end
+
+    EnsureFolder("yanzhub_icons")
+    if cleanConfigName ~= "" then
+        EnsureFolder("YanzHub")
     end
 
     local function FetchAsync(url)
@@ -1239,9 +1274,9 @@ local Assets = (function()
             end
 
             local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
-            if isfile and isfile(filename) and getcustomasset then
+            if isFileFn and isFileFn(filename) and getCustomAssetFn then
                 local ok, asset = pcall(function()
-                    return getcustomasset(filename)
+                    return getCustomAssetFn(filename)
                 end)
                 if ok and asset then
                     applyLoadedImage(asset)
@@ -1266,7 +1301,7 @@ local Assets = (function()
                 return
             end
 
-            if writefile and getcustomasset then
+            if writeFileFn and getCustomAssetFn then
                 local cdnUrl = nil
                 if iconUrl and iconUrl:find("http") then
                     local rawThumb = FetchAsync(iconUrl)
@@ -1287,8 +1322,8 @@ local Assets = (function()
                 local imgData = FetchAsync(cdnUrl)
                 if imgData and #imgData > 100 then
                     pcall(function()
-                        writefile(filename, imgData)
-                        applyLoadedImage(getcustomasset(filename))
+                        writeFileFn(filename, imgData)
+                        applyLoadedImage(getCustomAssetFn(filename))
                     end)
                 end
             end
@@ -1380,16 +1415,16 @@ local Assets = (function()
     end
 
     local function SaveBytesToCustomAsset(bytes, cacheName)
-        if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+        if type(writeFileFn) ~= "function" or type(getCustomAssetFn) ~= "function" then
             return nil
         end
         local ext = DetectImageExtension(bytes) or "png"
         local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
-        local writeOk = pcall(writefile, filePath, bytes)
+        local writeOk = pcall(writeFileFn, filePath, bytes)
         if not writeOk then
             return nil
         end
-        local assetOk, asset = pcall(getcustomasset, filePath)
+        local assetOk, asset = pcall(getCustomAssetFn, filePath)
         if assetOk and type(asset) == "string" and asset ~= "" then
             return asset
         end
@@ -1477,7 +1512,7 @@ local Assets = (function()
         imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
         imageLabel.ImageTransparency = 0
 
-        local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
+        local src = sourceUrlOrAsset or initialLogoSource
         if hubLogoCache[src] then
             imageLabel.Image = hubLogoCache[src]
             return
@@ -1492,9 +1527,10 @@ local Assets = (function()
     end
 
     local function SetAllHubLogos(sourceUrlOrAsset)
+        initialLogoSource = sourceUrlOrAsset or initialLogoSource
         for _, imgLabel in ipairs(hubLogoTargets) do
             if imgLabel and imgLabel.Parent then
-                ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+                ApplyHubLogo(imgLabel, initialLogoSource)
             end
         end
     end
@@ -1503,17 +1539,24 @@ local Assets = (function()
         API_GAMES_URL = API_GAMES_URL,
         HUB_LOGO_GIST_URL = HUB_LOGO_GIST_URL,
         HUB_LOGO_FALLBACK_ASSET = HUB_LOGO_FALLBACK_ASSET,
+        CONFIG_NAME = cleanConfigName,
         SETTINGS_FILE = SETTINGS_FILE,
         SETTINGS_CACHE_KEY = SETTINGS_CACHE_KEY,
-        writefile = writefile,
-        readfile = readfile,
+        EnsureFolder = EnsureFolder,
+        writefile = writeFileFn,
+        readfile = readFileFn,
+        isfile = isFileFn,
+        isfolder = isFolderFn,
+        makefolder = makeFolderFn,
+        delfile = delFileFn,
+        listfiles = listFilesFn,
         FetchAsync = FetchAsync,
         LoadGameIconToLabel = LoadGameIconToLabel,
         ApplyHubLogo = ApplyHubLogo,
         SetAllHubLogos = SetAllHubLogos,
         RegisterHubLogo = function(imgLabel)
             table.insert(hubLogoTargets, imgLabel)
-            ApplyHubLogo(imgLabel, HUB_LOGO_GIST_URL)
+            ApplyHubLogo(imgLabel, initialLogoSource)
         end,
     }
 end)()
@@ -1704,6 +1747,9 @@ local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
 local isCapturingWindowToggleKey = false
 local keybindValueLabel = nil
+local sharedFlags = (type(sharedState) == "table" and type(sharedState.Flags) == "table") and sharedState.Flags or {}
+table.clear(sharedFlags)
+
 local ConfigStore = {
     sliders = {},
     pendingSliders = {},
@@ -1715,12 +1761,12 @@ local ConfigStore = {
     pendingColors = {},
     customKeybinds = {},
     capturingKeybind = nil,
-    flags = {},
+    flags = sharedFlags,
 }
 
 -- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
-local activePage = "Races"
-local currentSidebarTarget = "Races"
+local activePage = nil
+local currentSidebarTarget = nil
 local isGamesPanelOpen = false
 local toggleStates = {}
 local apiToggleKeys = {}
@@ -6771,9 +6817,6 @@ do
     end
 end
 
-ShowPage("Races")
-ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)
-
 -- ===== src/runtime/90_dialog.lua =====
 -- [ MODAL / CONFIRMATION DIALOG SYSTEM ]
 local function ShowModalDialog(options)
@@ -6951,26 +6994,8 @@ local function ShowModalDialog(options)
 end
 
 -- ===== src/runtime/95_window_api.lua =====
--- [ PUBLIC UI LIBRARY API ]
-local YanzHubLibrary = {
-    Version = "2.3.0",
-    Name = "Yanz Hub UI Library",
-    Flags = ConfigStore.flags,
-}
-
-function YanzHubLibrary:GetFlag(flagName)
-    return ConfigStore.flags[flagName]
-end
-
-function YanzHubLibrary:GetIcons()
-    return IconEngine.GetNames()
-end
-
-function YanzHubLibrary:SaveSettings()
-    return SaveSettings and SaveSettings() == true or false
-end
-
-function YanzHubLibrary:ResetSettings()
+-- [ RUNTIME SETTINGS & WINDOW CONTROLLER ]
+local function ResetRuntimeSettings()
     table.clear(toggleStates)
     table.clear(pendingSavedToggleStates)
     table.clear(dropdownStore.values)
@@ -7000,19 +7025,19 @@ function YanzHubLibrary:ResetSettings()
     return true
 end
 
-function YanzHubLibrary:GetSettingsStatus()
+local function GetRuntimeSettingsStatus()
     return {
         Version = 4,
+        ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
         CanWrite = type(Assets.writefile) == "function",
         SessionCacheAvailable = type(executionEnv) == "table",
         Theme = currentThemeName,
         ToggleKey = windowToggleKey.Name,
+        Active = not isRuntimeDestroyed,
     }
 end
-
-local apiWindow = nil
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
@@ -7020,12 +7045,8 @@ local function refreshApiTab(tabName)
     end
 end
 
-function YanzHubLibrary:CreateWindow(options)
+local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
-
-    if apiWindow then
-        return apiWindow
-    end
 
     local clearDefaultTabs = options.ClearDefaultTabs == true
 
@@ -7999,6 +8020,11 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:Destroy()
+        if isRuntimeDestroyed then
+            return
+        end
+        isRuntimeDestroyed = true
+
         for _, fn in ipairs(unloadCallbacks) do
             if type(fn) == "function" then
                 pcall(fn)
@@ -8013,16 +8039,103 @@ function YanzHubLibrary:CreateWindow(options)
                 connection:Disconnect()
             end)
         end
+        table.clear(persistentConnections)
+
+        if executionEnv["__YanzHubUIUnloadCallbacks"] == unloadCallbacks then
+            executionEnv["__YanzHubUIUnloadCallbacks"] = nil
+        end
+        if executionEnv["__YanzHubUIConnections"] == persistentConnections then
+            executionEnv["__YanzHubUIConnections"] = nil
+        end
 
         YanzHubUI:Destroy()
-        apiWindow = nil
+    end
+
+    if not clearDefaultTabs and RegisteredTabs["General"] then
+        ShowPage("General")
+    elseif not activePage then
+        UI.PageTitleLabel.Text = "Welcome"
+        UI.ActiveTabHeaderLabel.Text = window.Name
     end
 
     window.Tabs = {}
-    apiWindow = window
-
     return window
+end)(windowOptions)
+
+return {
+    Window = BuiltWindow,
+    Alive = function()
+        return not isRuntimeDestroyed and YanzHubUI.Parent ~= nil
+    end,
+    SaveSettings = function()
+        return SaveSettings and SaveSettings() == true or false
+    end,
+    ResetSettings = ResetRuntimeSettings,
+    GetSettingsStatus = GetRuntimeSettingsStatus,
+}
 end
 
 -- ===== src/public.lua =====
+-- [ PUBLIC UI LIBRARY FACADE ]
+local SharedState = {
+    Flags = {},
+}
+
+local activeRuntime = nil
+
+local YanzHubLibrary = {
+    Version = "2.3.0",
+    Name = "Yanz Hub UI Library",
+    Flags = SharedState.Flags,
+}
+
+function YanzHubLibrary:GetFlag(flagName)
+    return SharedState.Flags[flagName]
+end
+
+function YanzHubLibrary:GetIcons()
+    return IconEngine.GetNames()
+end
+
+function YanzHubLibrary:SaveSettings()
+    if activeRuntime and activeRuntime.Alive() then
+        return activeRuntime.SaveSettings()
+    end
+    return false
+end
+
+function YanzHubLibrary:ResetSettings()
+    if activeRuntime and activeRuntime.Alive() then
+        return activeRuntime.ResetSettings()
+    end
+    return false
+end
+
+function YanzHubLibrary:GetSettingsStatus()
+    if activeRuntime and activeRuntime.Alive() then
+        return activeRuntime.GetSettingsStatus()
+    end
+    local rf = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local wf = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+    return {
+        Version = 4,
+        File = "YanzHub_Settings.json",
+        CanRead = type(rf) == "function",
+        CanWrite = type(wf) == "function",
+        SessionCacheAvailable = type(executionEnv) == "table",
+        Theme = "Black",
+        ToggleKey = "RightShift",
+        Active = false,
+    }
+end
+
+function YanzHubLibrary:CreateWindow(options)
+    options = type(options) == "table" and options or {}
+    if activeRuntime and activeRuntime.Alive() then
+        return activeRuntime.Window
+    end
+    activeRuntime = BootRuntime(options, SharedState)
+    return activeRuntime.Window
+end
+
 return YanzHubLibrary

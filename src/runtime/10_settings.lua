@@ -183,6 +183,9 @@ local isGuiVisible = true
 local windowToggleKey = Enum.KeyCode.RightShift
 local isCapturingWindowToggleKey = false
 local keybindValueLabel = nil
+local sharedFlags = (type(sharedState) == "table" and type(sharedState.Flags) == "table") and sharedState.Flags or {}
+table.clear(sharedFlags)
+
 local ConfigStore = {
     sliders = {},
     pendingSliders = {},
@@ -194,12 +197,12 @@ local ConfigStore = {
     pendingColors = {},
     customKeybinds = {},
     capturingKeybind = nil,
-    flags = {},
+    flags = sharedFlags,
 }
 
 -- [ TAB REGISTRY & PAGE RENDERING ENGINE ]
-local activePage = "Races"
-local currentSidebarTarget = "Races"
+local activePage = nil
+local currentSidebarTarget = nil
 local isGamesPanelOpen = false
 local toggleStates = {}
 local apiToggleKeys = {}

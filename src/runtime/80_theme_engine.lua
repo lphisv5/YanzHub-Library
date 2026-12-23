@@ -217,6 +217,3 @@ do
         SetNotificationsDisabled(true, true)
     end
 end
-
-ShowPage("Races")
-ShowNotification("YanzHub loaded. Press " .. windowToggleKey.Name .. " to toggle.", "YanzHub", THEME.Accent)

@@ -1,3 +1,4 @@
+local isRuntimeDestroyed = false
 local persistentConnections = {}
 local unloadCallbacks = {}
 do
@@ -77,50 +78,51 @@ local RegisteredTabs
 
 local Assets = (function()
     -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
-    local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
+    local API_GAMES_URL = (type(windowOptions.GamesApiUrl) == "string" and windowOptions.GamesApiUrl ~= "")
+        and windowOptions.GamesApiUrl
+        or "https://yanzhub.pages.dev/api/games"
     local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
     local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
+    local initialLogoSource = (type(windowOptions.Logo) == "string" and windowOptions.Logo ~= "")
+        and windowOptions.Logo
+        or HUB_LOGO_GIST_URL
 
-    local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
-    local makefolder = makefolder or make_folder
-    local isfolder = isfolder or is_folder
-    local isfile = isfile or is_file
+    local getCustomAssetFn = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
+    local makeFolderFn = ResolveExecutorFunction(makefolder, make_folder, "makefolder", "make_folder")
+    local isFolderFn = ResolveExecutorFunction(isfolder, is_folder, "isfolder", "is_folder")
+    local isFileFn = ResolveExecutorFunction(isfile, is_file, "isfile", "is_file")
+    local writeFileFn = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
+    local readFileFn = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local delFileFn = ResolveExecutorFunction(delfile, del_file, "delfile", "del_file")
+    local listFilesFn = ResolveExecutorFunction(listfiles, list_files, "listfiles", "list_files")
 
-    local function ResolveExecutorFunction(primary, legacy, primaryName, legacyName)
-        if type(primary) == "function" then
-            return primary
-        end
-        if type(legacy) == "function" then
-            return legacy
-        end
-
-        local environments = {executionEnv, _G}
-        for _, environment in ipairs(environments) do
-            if type(environment) == "table" then
-                local candidate = environment[primaryName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-                candidate = environment[legacyName]
-                if type(candidate) == "function" then
-                    return candidate
-                end
-            end
-        end
-        return nil
-    end
-
-    local writefile = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
-    local readfile = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
+    local cleanConfigName = SanitizeIdentifier(windowOptions.ConfigName)
     local SETTINGS_FILE = "YanzHub_Settings.json"
     local SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+    if cleanConfigName ~= "" then
+        SETTINGS_FILE = "YanzHub/" .. cleanConfigName .. ".json"
+        SETTINGS_CACHE_KEY = "__YanzHubSettingsCache_" .. cleanConfigName
+    end
 
-    if makefolder and isfolder then
-        pcall(function()
-            if not isfolder("yanzhub_icons") then
-                makefolder("yanzhub_icons")
+    local function EnsureFolder(folderPath)
+        if not makeFolderFn or not isFolderFn then
+            return false
+        end
+        local ok = pcall(function()
+            local cur = ""
+            for part in string.gmatch(folderPath, "[^/]+") do
+                cur = (cur == "") and part or (cur .. "/" .. part)
+                if not isFolderFn(cur) then
+                    makeFolderFn(cur)
+                end
             end
         end)
+        return ok
+    end
+
+    EnsureFolder("yanzhub_icons")
+    if cleanConfigName ~= "" then
+        EnsureFolder("YanzHub")
     end
 
     local function FetchAsync(url)
@@ -187,9 +189,9 @@ local Assets = (function()
             end
 
             local filename = "yanzhub_icons/" .. tostring(placeId) .. ".png"
-            if isfile and isfile(filename) and getcustomasset then
+            if isFileFn and isFileFn(filename) and getCustomAssetFn then
                 local ok, asset = pcall(function()
-                    return getcustomasset(filename)
+                    return getCustomAssetFn(filename)
                 end)
                 if ok and asset then
                     applyLoadedImage(asset)
@@ -214,7 +216,7 @@ local Assets = (function()
                 return
             end
 
-            if writefile and getcustomasset then
+            if writeFileFn and getCustomAssetFn then
                 local cdnUrl = nil
                 if iconUrl and iconUrl:find("http") then
                     local rawThumb = FetchAsync(iconUrl)
@@ -235,8 +237,8 @@ local Assets = (function()
                 local imgData = FetchAsync(cdnUrl)
                 if imgData and #imgData > 100 then
                     pcall(function()
-                        writefile(filename, imgData)
-                        applyLoadedImage(getcustomasset(filename))
+                        writeFileFn(filename, imgData)
+                        applyLoadedImage(getCustomAssetFn(filename))
                     end)
                 end
             end
@@ -328,16 +330,16 @@ local Assets = (function()
     end
 
     local function SaveBytesToCustomAsset(bytes, cacheName)
-        if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+        if type(writeFileFn) ~= "function" or type(getCustomAssetFn) ~= "function" then
             return nil
         end
         local ext = DetectImageExtension(bytes) or "png"
         local filePath = "yanzhub_icons/" .. cacheName .. "." .. ext
-        local writeOk = pcall(writefile, filePath, bytes)
+        local writeOk = pcall(writeFileFn, filePath, bytes)
         if not writeOk then
             return nil
         end
-        local assetOk, asset = pcall(getcustomasset, filePath)
+        local assetOk, asset = pcall(getCustomAssetFn, filePath)
         if assetOk and type(asset) == "string" and asset ~= "" then
             return asset
         end
@@ -425,7 +427,7 @@ local Assets = (function()
         imageLabel.Image = HUB_LOGO_FALLBACK_ASSET
         imageLabel.ImageTransparency = 0
 
-        local src = sourceUrlOrAsset or HUB_LOGO_GIST_URL
+        local src = sourceUrlOrAsset or initialLogoSource
         if hubLogoCache[src] then
             imageLabel.Image = hubLogoCache[src]
             return
@@ -440,9 +442,10 @@ local Assets = (function()
     end
 
     local function SetAllHubLogos(sourceUrlOrAsset)
+        initialLogoSource = sourceUrlOrAsset or initialLogoSource
         for _, imgLabel in ipairs(hubLogoTargets) do
             if imgLabel and imgLabel.Parent then
-                ApplyHubLogo(imgLabel, sourceUrlOrAsset)
+                ApplyHubLogo(imgLabel, initialLogoSource)
             end
         end
     end
@@ -451,17 +454,24 @@ local Assets = (function()
         API_GAMES_URL = API_GAMES_URL,
         HUB_LOGO_GIST_URL = HUB_LOGO_GIST_URL,
         HUB_LOGO_FALLBACK_ASSET = HUB_LOGO_FALLBACK_ASSET,
+        CONFIG_NAME = cleanConfigName,
         SETTINGS_FILE = SETTINGS_FILE,
         SETTINGS_CACHE_KEY = SETTINGS_CACHE_KEY,
-        writefile = writefile,
-        readfile = readfile,
+        EnsureFolder = EnsureFolder,
+        writefile = writeFileFn,
+        readfile = readFileFn,
+        isfile = isFileFn,
+        isfolder = isFolderFn,
+        makefolder = makeFolderFn,
+        delfile = delFileFn,
+        listfiles = listFilesFn,
         FetchAsync = FetchAsync,
         LoadGameIconToLabel = LoadGameIconToLabel,
         ApplyHubLogo = ApplyHubLogo,
         SetAllHubLogos = SetAllHubLogos,
         RegisterHubLogo = function(imgLabel)
             table.insert(hubLogoTargets, imgLabel)
-            ApplyHubLogo(imgLabel, HUB_LOGO_GIST_URL)
+            ApplyHubLogo(imgLabel, initialLogoSource)
         end,
     }
 end)()
