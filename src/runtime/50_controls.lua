@@ -1,10 +1,24 @@
 local function ClearPageRows()
+    if activePage and RegisteredTabs[activePage] and type(RegisteredTabs[activePage].Items) == "table" then
+        for _, item in ipairs(RegisteredTabs[activePage].Items) do
+            item._sync = nil
+            item._row = nil
+        end
+    end
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if child:IsA("Frame") or child:IsA("TextLabel") or child:IsA("TextButton") then
             child:Destroy()
         end
     end
     keybindValueLabel = nil
+end
+
+local function SyncItem(item)
+    if type(item) == "table" and type(item._sync) == "function" then
+        item._sync()
+        return true
+    end
+    return false
 end
 
 local function CreateSectionHeader(text, order)
@@ -237,6 +251,9 @@ function ControlRenderers.Slider(row, definition)
     thumbStroke.Parent = thumb
 
     local function snapValue(rawVal)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
+        step = definition.increment or 1
         local clamped = math.clamp(rawVal, minVal, maxVal)
         if step > 0 then
             clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
@@ -247,10 +264,16 @@ function ControlRenderers.Slider(row, definition)
     end
 
     local function renderValue(val, animated)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
+        step = definition.increment or 1
+        suffix = definition.suffix or ""
         curVal = val
         local span = math.max(maxVal - minVal, 0.0001)
         local pct = math.clamp((val - minVal) / span, 0, 1)
-        valueBox.Text = FormatSliderNumber(val, step) .. suffix
+        if UserInputService:GetFocusedTextBox() ~= valueBox then
+            valueBox.Text = FormatSliderNumber(val, step) .. suffix
+        end
         if animated then
             TweenService:Create(fill, TWEEN_FAST, {Size = UDim2.new(pct, 0, 1, 0)}):Play()
             TweenService:Create(thumb, TWEEN_FAST, {Position = UDim2.new(pct, 0, 0.5, 0)}):Play()
@@ -261,6 +284,12 @@ function ControlRenderers.Slider(row, definition)
     end
 
     renderValue(snapValue(curVal), false)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        renderValue(snapValue(definition.value or (definition.min or 0)), true)
+    end
 
     local function commitValue(newVal, fireCb, shouldSave)
         local snapped = snapValue(newVal)
@@ -279,6 +308,8 @@ function ControlRenderers.Slider(row, definition)
 
     local dragging = false
     local function updateFromScreenX(screenX)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
         local absPos = trackBg.AbsolutePosition.X
         local absWidth = math.max(trackBg.AbsoluteSize.X, 1)
         local pct = math.clamp((screenX - absPos) / absWidth, 0, 1)
@@ -417,6 +448,15 @@ function ControlRenderers.Input(row, definition)
             task.spawn(definition.onChange, cleaned, enterPressed)
         end
     end)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        tb.PlaceholderText = definition.placeholder or "Type here..."
+        if UserInputService:GetFocusedTextBox() ~= tb then
+            tb.Text = sanitize(definition.value or "")
+        end
+    end
 end
 
 -- [ 4. DROPDOWN RENDERER ]
@@ -654,6 +694,12 @@ function ControlRenderers.Dropdown(row, definition, rowHeight)
 
     refreshOptionVisuals()
 
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        refreshOptionVisuals()
+    end
+
     selector.MouseButton1Click:Connect(function()
         isOpen = not isOpen
         local visibleCount = math.min(#options, 5)
@@ -879,7 +925,9 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         hueThumb.Position = UDim2.new(h, 0, 0.5, 0)
         previewSwatch.BackgroundColor3 = curColor
         pillHexLabel.Text = hex
-        hexInput.Text = hex
+        if UserInputService:GetFocusedTextBox() ~= hexInput then
+            hexInput.Text = hex
+        end
 
         if shouldSave and definition.save ~= false and type(definition.stateKey) == "string" then
             ConfigStore.colors[definition.stateKey] = hex
@@ -889,6 +937,14 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         if fireCb and type(definition.onChange) == "function" then
             task.spawn(definition.onChange, curColor)
         end
+    end
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        local targetColor = definition.value or Color3.fromRGB(255, 255, 255)
+        h, s, v = Color3.toHSV(targetColor)
+        syncColorVisuals(false, false)
     end
 
     local presets = {
@@ -1170,13 +1226,9 @@ function ControlRenderers.Toggle(row, definition)
     knobCorner.CornerRadius = UDim.new(1, 0)
     knobCorner.Parent = knob
 
-    local stateKey = activePage .. ":" .. definition.title
+    local stateKey = definition.stateKey or ((activePage or "") .. ":" .. tostring(definition.title))
 
-    local function applyState(enabled, animated)
-        toggleStates[stateKey] = enabled
-        if animated and apiToggleKeys[stateKey] and SaveSettings then
-            SaveSettings()
-        end
+    local function syncToggleVisual(enabled, animated)
         local info = animated and TWEEN_TOGGLE or TweenInfo.new(0)
         TweenService:Create(track, info, {
             BackgroundColor3 = enabled and THEME.Accent or THEME.Elevated
@@ -1190,11 +1242,21 @@ function ControlRenderers.Toggle(row, definition)
         }):Play()
     end
 
-    applyState(toggleStates[stateKey] == true, false)
+    syncToggleVisual(toggleStates[stateKey] == true, false)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        syncToggleVisual(toggleStates[stateKey] == true, true)
+    end
 
     row.MouseButton1Click:Connect(function()
-        local nextState = not toggleStates[stateKey]
-        applyState(nextState, true)
+        local nextState = not (toggleStates[stateKey] == true)
+        toggleStates[stateKey] = nextState
+        if apiToggleKeys[stateKey] and SaveSettings then
+            SaveSettings()
+        end
+        syncToggleVisual(nextState, true)
         if type(definition.onToggle) == "function" then
             task.spawn(definition.onToggle, nextState)
         end

@@ -2,9 +2,10 @@ local currentThemeName = "Black"
 local transparentBgEnabled = false
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
--- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
+-- [ FULL SETTINGS PERSISTENCE v5 — ALL CONTROLS & UI PREFERENCES ]
 local loadedSettings = {
-    Version = 4,
+    Version = 5,
+    SourceVersion = nil,
     Toggles = {},
     Dropdowns = {},
     Sliders = {},
@@ -13,7 +14,6 @@ local loadedSettings = {
     Colors = {},
     UI = {},
 }
-local hasSavedToggleProfile = false
 
 do
     local function DecodeSettings(raw)
@@ -24,16 +24,14 @@ do
         end)
         if not decodeOk or type(decoded) ~= "table" then return nil end
 
-        local activeToggles = {}
+        local sourceVersion = tonumber(decoded.Version) or 4
+        local savedToggles = {}
         if type(decoded.Toggles) == "table" then
-            hasSavedToggleProfile = true
             for stateKey, enabled in pairs(decoded.Toggles) do
-                if type(stateKey) == "string" and enabled == true then
-                    activeToggles[stateKey] = true
+                if type(stateKey) == "string" and type(enabled) == "boolean" then
+                    savedToggles[stateKey] = enabled
                 end
             end
-        elseif decoded.Version ~= nil then
-            hasSavedToggleProfile = true
         end
 
         local savedDropdowns = {}
@@ -124,8 +122,9 @@ do
         end
 
         return {
-            Version = 4,
-            Toggles = activeToggles,
+            Version = 5,
+            SourceVersion = sourceVersion,
+            Toggles = savedToggles,
             Dropdowns = savedDropdowns,
             Sliders = savedSliders,
             Inputs = savedInputs,
@@ -212,10 +211,31 @@ local dropdownStore = {
     pending = {},
 }
 
+local usedStateKeys = {}
+local function AllocateStateKey(tabName, title, explicitSaveKey)
+    local suffixKey = (type(explicitSaveKey) == "string" and explicitSaveKey ~= "") and explicitSaveKey or title
+    local baseKey = tabName .. ":" .. suffixKey
+    local count = usedStateKeys[baseKey]
+    if not count then
+        usedStateKeys[baseKey] = 1
+        return baseKey
+    end
+    count = count + 1
+    usedStateKeys[baseKey] = count
+    local disambiguated = baseKey .. "#" .. tostring(count)
+    warn(string.format(
+        "[YanzHub] Duplicate control name '%s' in tab '%s'; state key disambiguated to '%s'. Pass SaveKey to assign a custom key.",
+        tostring(suffixKey),
+        tostring(tabName),
+        disambiguated
+    ))
+    return disambiguated
+end
+
 for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
-    if type(stateKey) == "string" and enabled == true then
-        toggleStates[stateKey] = true
-        pendingSavedToggleStates[stateKey] = true
+    if type(stateKey) == "string" and type(enabled) == "boolean" then
+        toggleStates[stateKey] = enabled
+        pendingSavedToggleStates[stateKey] = enabled
     end
 end
 for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
@@ -255,16 +275,14 @@ local saveWarningShown = false
 local saveSuccessReported = false
 
 SaveSettings = function()
-    local activeToggles = {}
+    local savedToggles = {}
     for stateKey, enabled in pairs(pendingSavedToggleStates) do
-        if type(stateKey) == "string" and enabled == true then
-            activeToggles[stateKey] = true
+        if type(stateKey) == "string" and type(enabled) == "boolean" then
+            savedToggles[stateKey] = enabled
         end
     end
     for stateKey in pairs(apiToggleKeys) do
-        if toggleStates[stateKey] == true then
-            activeToggles[stateKey] = true
-        end
+        savedToggles[stateKey] = (toggleStates[stateKey] == true)
     end
 
     local function mergeStore(pendingTbl, activeTbl)
@@ -301,8 +319,8 @@ SaveSettings = function()
     }
 
     local data = {
-        Version = 4,
-        Toggles = activeToggles,
+        Version = 5,
+        Toggles = savedToggles,
         Dropdowns = savedDropdowns,
         Sliders = savedSliders,
         Inputs = savedInputs,

@@ -942,7 +942,7 @@ function IconEngine.ResolveName(iconName)
     if type(iconName) ~= "string" then
         return nil
     end
-    local key = string.lower(string.gsub(iconName, "^%s*(.-)%s*$", "%1"))
+    local key = string.lower((string.gsub(iconName, "^%s*(.-)%s*$", "%1")))
     if IconBuilders[key] then
         return key
     end
@@ -1566,9 +1566,10 @@ local currentThemeName = "Black"
 local transparentBgEnabled = false
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
--- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
+-- [ FULL SETTINGS PERSISTENCE v5 — ALL CONTROLS & UI PREFERENCES ]
 local loadedSettings = {
-    Version = 4,
+    Version = 5,
+    SourceVersion = nil,
     Toggles = {},
     Dropdowns = {},
     Sliders = {},
@@ -1577,7 +1578,6 @@ local loadedSettings = {
     Colors = {},
     UI = {},
 }
-local hasSavedToggleProfile = false
 
 do
     local function DecodeSettings(raw)
@@ -1588,16 +1588,14 @@ do
         end)
         if not decodeOk or type(decoded) ~= "table" then return nil end
 
-        local activeToggles = {}
+        local sourceVersion = tonumber(decoded.Version) or 4
+        local savedToggles = {}
         if type(decoded.Toggles) == "table" then
-            hasSavedToggleProfile = true
             for stateKey, enabled in pairs(decoded.Toggles) do
-                if type(stateKey) == "string" and enabled == true then
-                    activeToggles[stateKey] = true
+                if type(stateKey) == "string" and type(enabled) == "boolean" then
+                    savedToggles[stateKey] = enabled
                 end
             end
-        elseif decoded.Version ~= nil then
-            hasSavedToggleProfile = true
         end
 
         local savedDropdowns = {}
@@ -1688,8 +1686,9 @@ do
         end
 
         return {
-            Version = 4,
-            Toggles = activeToggles,
+            Version = 5,
+            SourceVersion = sourceVersion,
+            Toggles = savedToggles,
             Dropdowns = savedDropdowns,
             Sliders = savedSliders,
             Inputs = savedInputs,
@@ -1776,10 +1775,31 @@ local dropdownStore = {
     pending = {},
 }
 
+local usedStateKeys = {}
+local function AllocateStateKey(tabName, title, explicitSaveKey)
+    local suffixKey = (type(explicitSaveKey) == "string" and explicitSaveKey ~= "") and explicitSaveKey or title
+    local baseKey = tabName .. ":" .. suffixKey
+    local count = usedStateKeys[baseKey]
+    if not count then
+        usedStateKeys[baseKey] = 1
+        return baseKey
+    end
+    count = count + 1
+    usedStateKeys[baseKey] = count
+    local disambiguated = baseKey .. "#" .. tostring(count)
+    warn(string.format(
+        "[YanzHub] Duplicate control name '%s' in tab '%s'; state key disambiguated to '%s'. Pass SaveKey to assign a custom key.",
+        tostring(suffixKey),
+        tostring(tabName),
+        disambiguated
+    ))
+    return disambiguated
+end
+
 for stateKey, enabled in pairs(type(loadedSettings.Toggles) == "table" and loadedSettings.Toggles or {}) do
-    if type(stateKey) == "string" and enabled == true then
-        toggleStates[stateKey] = true
-        pendingSavedToggleStates[stateKey] = true
+    if type(stateKey) == "string" and type(enabled) == "boolean" then
+        toggleStates[stateKey] = enabled
+        pendingSavedToggleStates[stateKey] = enabled
     end
 end
 for stateKey, val in pairs(type(loadedSettings.Dropdowns) == "table" and loadedSettings.Dropdowns or {}) do
@@ -1819,16 +1839,14 @@ local saveWarningShown = false
 local saveSuccessReported = false
 
 SaveSettings = function()
-    local activeToggles = {}
+    local savedToggles = {}
     for stateKey, enabled in pairs(pendingSavedToggleStates) do
-        if type(stateKey) == "string" and enabled == true then
-            activeToggles[stateKey] = true
+        if type(stateKey) == "string" and type(enabled) == "boolean" then
+            savedToggles[stateKey] = enabled
         end
     end
     for stateKey in pairs(apiToggleKeys) do
-        if toggleStates[stateKey] == true then
-            activeToggles[stateKey] = true
-        end
+        savedToggles[stateKey] = (toggleStates[stateKey] == true)
     end
 
     local function mergeStore(pendingTbl, activeTbl)
@@ -1865,8 +1883,8 @@ SaveSettings = function()
     }
 
     local data = {
-        Version = 4,
-        Toggles = activeToggles,
+        Version = 5,
+        Toggles = savedToggles,
         Dropdowns = savedDropdowns,
         Sliders = savedSliders,
         Inputs = savedInputs,
@@ -2952,13 +2970,14 @@ local function CreateNavItem(name, iconName, order)
 
     local isImageIcon = false
     local resolvedIconAsset = nil
-    if type(iconName) == "string" then
-        if string.match(iconName, "^rbxassetid://") or string.match(iconName, "^rbxthumb://") then
+    local iconStr = type(iconName) == "string" and iconName or ""
+    if iconStr ~= "" then
+        if string.match(iconStr, "^rbxassetid://") or string.match(iconStr, "^rbxthumb://") then
             isImageIcon = true
-            resolvedIconAsset = iconName
-        elseif string.match(iconName, "^%d+$") then
+            resolvedIconAsset = iconStr
+        elseif string.match(iconStr, "^%d+$") then
             isImageIcon = true
-            resolvedIconAsset = "rbxassetid://" .. iconName
+            resolvedIconAsset = "rbxassetid://" .. iconStr
         end
     end
 
@@ -3469,12 +3488,26 @@ local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 -- ===== src/runtime/50_controls.lua =====
 local function ClearPageRows()
+    if activePage and RegisteredTabs[activePage] and type(RegisteredTabs[activePage].Items) == "table" then
+        for _, item in ipairs(RegisteredTabs[activePage].Items) do
+            item._sync = nil
+            item._row = nil
+        end
+    end
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
         if child:IsA("Frame") or child:IsA("TextLabel") or child:IsA("TextButton") then
             child:Destroy()
         end
     end
     keybindValueLabel = nil
+end
+
+local function SyncItem(item)
+    if type(item) == "table" and type(item._sync) == "function" then
+        item._sync()
+        return true
+    end
+    return false
 end
 
 local function CreateSectionHeader(text, order)
@@ -3707,6 +3740,9 @@ function ControlRenderers.Slider(row, definition)
     thumbStroke.Parent = thumb
 
     local function snapValue(rawVal)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
+        step = definition.increment or 1
         local clamped = math.clamp(rawVal, minVal, maxVal)
         if step > 0 then
             clamped = minVal + math.floor(((clamped - minVal) / step) + 0.5) * step
@@ -3717,10 +3753,16 @@ function ControlRenderers.Slider(row, definition)
     end
 
     local function renderValue(val, animated)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
+        step = definition.increment or 1
+        suffix = definition.suffix or ""
         curVal = val
         local span = math.max(maxVal - minVal, 0.0001)
         local pct = math.clamp((val - minVal) / span, 0, 1)
-        valueBox.Text = FormatSliderNumber(val, step) .. suffix
+        if UserInputService:GetFocusedTextBox() ~= valueBox then
+            valueBox.Text = FormatSliderNumber(val, step) .. suffix
+        end
         if animated then
             TweenService:Create(fill, TWEEN_FAST, {Size = UDim2.new(pct, 0, 1, 0)}):Play()
             TweenService:Create(thumb, TWEEN_FAST, {Position = UDim2.new(pct, 0, 0.5, 0)}):Play()
@@ -3731,6 +3773,12 @@ function ControlRenderers.Slider(row, definition)
     end
 
     renderValue(snapValue(curVal), false)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        renderValue(snapValue(definition.value or (definition.min or 0)), true)
+    end
 
     local function commitValue(newVal, fireCb, shouldSave)
         local snapped = snapValue(newVal)
@@ -3749,6 +3797,8 @@ function ControlRenderers.Slider(row, definition)
 
     local dragging = false
     local function updateFromScreenX(screenX)
+        minVal = definition.min or 0
+        maxVal = definition.max or 100
         local absPos = trackBg.AbsolutePosition.X
         local absWidth = math.max(trackBg.AbsoluteSize.X, 1)
         local pct = math.clamp((screenX - absPos) / absWidth, 0, 1)
@@ -3887,6 +3937,15 @@ function ControlRenderers.Input(row, definition)
             task.spawn(definition.onChange, cleaned, enterPressed)
         end
     end)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        tb.PlaceholderText = definition.placeholder or "Type here..."
+        if UserInputService:GetFocusedTextBox() ~= tb then
+            tb.Text = sanitize(definition.value or "")
+        end
+    end
 end
 
 -- [ 4. DROPDOWN RENDERER ]
@@ -4124,6 +4183,12 @@ function ControlRenderers.Dropdown(row, definition, rowHeight)
 
     refreshOptionVisuals()
 
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        refreshOptionVisuals()
+    end
+
     selector.MouseButton1Click:Connect(function()
         isOpen = not isOpen
         local visibleCount = math.min(#options, 5)
@@ -4349,7 +4414,9 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         hueThumb.Position = UDim2.new(h, 0, 0.5, 0)
         previewSwatch.BackgroundColor3 = curColor
         pillHexLabel.Text = hex
-        hexInput.Text = hex
+        if UserInputService:GetFocusedTextBox() ~= hexInput then
+            hexInput.Text = hex
+        end
 
         if shouldSave and definition.save ~= false and type(definition.stateKey) == "string" then
             ConfigStore.colors[definition.stateKey] = hex
@@ -4359,6 +4426,14 @@ function ControlRenderers.ColorPicker(row, definition, rowHeight)
         if fireCb and type(definition.onChange) == "function" then
             task.spawn(definition.onChange, curColor)
         end
+    end
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        local targetColor = definition.value or Color3.fromRGB(255, 255, 255)
+        h, s, v = Color3.toHSV(targetColor)
+        syncColorVisuals(false, false)
     end
 
     local presets = {
@@ -4640,13 +4715,9 @@ function ControlRenderers.Toggle(row, definition)
     knobCorner.CornerRadius = UDim.new(1, 0)
     knobCorner.Parent = knob
 
-    local stateKey = activePage .. ":" .. definition.title
+    local stateKey = definition.stateKey or ((activePage or "") .. ":" .. tostring(definition.title))
 
-    local function applyState(enabled, animated)
-        toggleStates[stateKey] = enabled
-        if animated and apiToggleKeys[stateKey] and SaveSettings then
-            SaveSettings()
-        end
+    local function syncToggleVisual(enabled, animated)
         local info = animated and TWEEN_TOGGLE or TweenInfo.new(0)
         TweenService:Create(track, info, {
             BackgroundColor3 = enabled and THEME.Accent or THEME.Elevated
@@ -4660,11 +4731,21 @@ function ControlRenderers.Toggle(row, definition)
         }):Play()
     end
 
-    applyState(toggleStates[stateKey] == true, false)
+    syncToggleVisual(toggleStates[stateKey] == true, false)
+
+    definition._row = row
+    definition._sync = function()
+        if not row.Parent then return end
+        syncToggleVisual(toggleStates[stateKey] == true, true)
+    end
 
     row.MouseButton1Click:Connect(function()
-        local nextState = not toggleStates[stateKey]
-        applyState(nextState, true)
+        local nextState = not (toggleStates[stateKey] == true)
+        toggleStates[stateKey] = nextState
+        if apiToggleKeys[stateKey] and SaveSettings then
+            SaveSettings()
+        end
+        syncToggleVisual(nextState, true)
         if type(definition.onToggle) == "function" then
             task.spawn(definition.onToggle, nextState)
         end
@@ -5018,9 +5099,11 @@ local function SetSidebarSelection(targetName)
     end
 end
 
-local function RenderCurrentPage(filterQuery)
+local function RenderCurrentPage(filterQuery, opts)
+    local preserveScroll = type(opts) == "table" and opts.preserveScroll == true
+    local previousScroll = UI.PageScroll.CanvasPosition
     ClearPageRows()
-    UI.PageScroll.CanvasPosition = Vector2.new(0, 0)
+    UI.PageScroll.CanvasPosition = preserveScroll and previousScroll or Vector2.new(0, 0)
 
     local query = string.lower(filterQuery or "")
     local tabConfig = RegisteredTabs[activePage]
@@ -6755,7 +6838,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
             RenderGameCards(UI.SearchInput.Text)
         end
     else
-        RenderCurrentPage(UI.SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 
     if not skipSave and SaveSettings then
@@ -7027,7 +7110,7 @@ end
 
 local function GetRuntimeSettingsStatus()
     return {
-        Version = 4,
+        Version = 5,
         ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
@@ -7041,7 +7124,7 @@ end
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
-        RenderCurrentPage(UI.SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 end
 
@@ -7049,6 +7132,7 @@ local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
 
     local clearDefaultTabs = options.ClearDefaultTabs == true
+    local showSupportedGames = options.ShowSupportedGames ~= false
 
     if clearDefaultTabs then
         local retainedSettingsNavItem = nil
@@ -7082,22 +7166,27 @@ local BuiltWindow = (function(options)
             end
         end
 
-        if navGamesItem and navGamesItem.Button then
-            navGamesItem.Button.Visible = true
-        end
-
         ClearPageRows()
         activePage = nil
         currentSidebarTarget = nil
         UI.PageTitleLabel.Text = "Welcome"
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
-    elseif navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
     end
 
-    -- Supported Games is a permanent sidebar entry; caller options cannot hide it.
     if navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
+        navGamesItem.Button.Visible = showSupportedGames
+    end
+    if not showSupportedGames then
+        if isGamesPanelOpen and ToggleGamesPanel then
+            ToggleGamesPanel(false)
+        end
+        if RegisteredTabs.General and type(RegisteredTabs.General.Items) == "table" then
+            for i = #RegisteredTabs.General.Items, 1, -1 do
+                if RegisteredTabs.General.Items[i].title == "Supported games" then
+                    table.remove(RegisteredTabs.General.Items, i)
+                end
+            end
+        end
     end
 
     if type(options.Name) == "string" and options.Name ~= "" then
@@ -7285,7 +7374,7 @@ local BuiltWindow = (function(options)
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
             local isMulti = controlOptions.Multi == true
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedDropdownVal = dropdownStore.pending[stateKey]
             if savedDropdownVal == nil then
                 savedDropdownVal = dropdownStore.values[stateKey]
@@ -7379,7 +7468,7 @@ local BuiltWindow = (function(options)
                 end
 
                 local flag = controlOptions.Flag
-                local control = {Name = title, Flag = flag}
+                local control = {Name = title, Flag = flag, StateKey = stateKey}
                 if type(flag) == "string" and flag ~= "" then
                     ConfigStore.flags[flag] = control
                 end
@@ -7393,7 +7482,7 @@ local BuiltWindow = (function(options)
                     applyMultiSource(valuesTable)
                     recordMulti()
                     if SaveSettings then SaveSettings() end
-                    refreshApiTab(tabName)
+                    SyncItem(item)
                     if not silent and callback then
                         task.spawn(callback, item.selectedMap, getSelectedList())
                     end
@@ -7467,7 +7556,7 @@ local BuiltWindow = (function(options)
                 end
 
                 local flag = controlOptions.Flag
-                local control = {Name = title, Flag = flag}
+                local control = {Name = title, Flag = flag, StateKey = stateKey}
                 if type(flag) == "string" and flag ~= "" then
                     ConfigStore.flags[flag] = control
                 end
@@ -7481,7 +7570,7 @@ local BuiltWindow = (function(options)
                             item.selectedLabel = option.label
                             recordDropdownState(option.value, option.label)
                             if SaveSettings then SaveSettings() end
-                            refreshApiTab(tabName)
+                            SyncItem(item)
                             if not silent and callback then
                                 task.spawn(callback, option.value)
                             end
@@ -7532,7 +7621,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Slider Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingSliders[stateKey]
             if savedVal == nil then savedVal = ConfigStore.sliders[stateKey] end
 
@@ -7571,7 +7660,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -7588,7 +7677,7 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingSliders[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, num)
                 end
@@ -7599,7 +7688,7 @@ local BuiltWindow = (function(options)
                 item.min = newMin
                 item.max = newMax
                 item.value = math.clamp(item.value, newMin, newMax)
-                refreshApiTab(tabName)
+                SyncItem(item)
             end
             return control
         end
@@ -7612,7 +7701,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Input Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingInputs[stateKey]
             if savedVal == nil then savedVal = ConfigStore.inputs[stateKey] end
 
@@ -7649,7 +7738,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -7664,14 +7753,14 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingInputs[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, val, false)
                 end
             end
             function control:SetPlaceholder(placeholder)
                 item.placeholder = tostring(placeholder or "")
-                refreshApiTab(tabName)
+                SyncItem(item)
             end
             return control
         end
@@ -7686,7 +7775,7 @@ local BuiltWindow = (function(options)
             assert(callback == nil or type(callback) == "function", "Keybind Callback must be a function")
             assert(onChanged == nil or type(onChanged) == "function", "Keybind OnChanged must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedKeyName = ConfigStore.pendingKeybinds[stateKey]
             if savedKeyName == nil then savedKeyName = ConfigStore.keybinds[stateKey] end
 
@@ -7698,7 +7787,7 @@ local BuiltWindow = (function(options)
             end
 
             if controlOptions.Save ~= false and type(savedKeyName) == "string" then
-                resolvedKey = (savedKeyName == "None") and nil or ResolveKeyCodeByName(savedKeyName)
+                resolvedKey = if savedKeyName == "None" then nil else ResolveKeyCodeByName(savedKeyName)
             end
 
             if controlOptions.Save ~= false then
@@ -7723,13 +7812,14 @@ local BuiltWindow = (function(options)
                 description = controlOptions.Description or ("Mode: " .. mode .. " • Click to rebind"),
                 customKeybind = kbEntry,
                 save = controlOptions.Save ~= false,
+                stateKey = stateKey,
             }
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -7754,8 +7844,6 @@ local BuiltWindow = (function(options)
                 end
                 if type(kbEntry.syncVisual) == "function" then
                     kbEntry.syncVisual()
-                else
-                    refreshApiTab(tabName)
                 end
                 if not silent and onChanged then
                     task.spawn(onChanged, newKey)
@@ -7772,7 +7860,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "ColorPicker Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedHex = ConfigStore.pendingColors[stateKey]
             if savedHex == nil then savedHex = ConfigStore.colors[stateKey] end
 
@@ -7811,7 +7899,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -7830,7 +7918,7 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingColors[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, col)
                 end
@@ -7946,9 +8034,11 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
-            if hasSavedToggleProfile then
-                toggleStates[stateKey] = toggleStates[stateKey] == true
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
+            if pendingSavedToggleStates[stateKey] ~= nil then
+                toggleStates[stateKey] = pendingSavedToggleStates[stateKey] == true
+            elseif loadedSettings.SourceVersion ~= nil and loadedSettings.SourceVersion < 5 then
+                toggleStates[stateKey] = false
             elseif toggleStates[stateKey] == nil then
                 toggleStates[stateKey] = controlOptions.Default == true
             end
@@ -7960,6 +8050,7 @@ local BuiltWindow = (function(options)
                 title = title,
                 description = controlOptions.Description or "",
                 toggle = true,
+                stateKey = stateKey,
                 onToggle = function(enabled)
                     if callback then
                         callback(enabled)
@@ -7978,6 +8069,7 @@ local BuiltWindow = (function(options)
             local control = {
                 Name = title,
                 Flag = flag,
+                StateKey = stateKey,
             }
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
@@ -7991,7 +8083,7 @@ local BuiltWindow = (function(options)
                 enabled = enabled == true
                 toggleStates[stateKey] = enabled
                 if SaveSettings then SaveSettings() end
-                refreshApiTab(tabName)
+                SyncItem(item)
 
                 if not silent and callback then
                     task.spawn(callback, enabled)

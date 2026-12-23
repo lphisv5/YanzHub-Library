@@ -482,13 +482,14 @@ local function CreateNavItem(name, iconName, order)
 
     local isImageIcon = false
     local resolvedIconAsset = nil
-    if type(iconName) == "string" then
-        if string.match(iconName, "^rbxassetid://") or string.match(iconName, "^rbxthumb://") then
+    local iconStr = type(iconName) == "string" and iconName or ""
+    if iconStr ~= "" then
+        if string.match(iconStr, "^rbxassetid://") or string.match(iconStr, "^rbxthumb://") then
             isImageIcon = true
-            resolvedIconAsset = iconName
-        elseif string.match(iconName, "^%d+$") then
+            resolvedIconAsset = iconStr
+        elseif string.match(iconStr, "^%d+$") then
             isImageIcon = true
-            resolvedIconAsset = "rbxassetid://" .. iconName
+            resolvedIconAsset = "rbxassetid://" .. iconStr
         end
     end
 

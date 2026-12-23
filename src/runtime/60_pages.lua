@@ -32,9 +32,11 @@ local function SetSidebarSelection(targetName)
     end
 end
 
-local function RenderCurrentPage(filterQuery)
+local function RenderCurrentPage(filterQuery, opts)
+    local preserveScroll = type(opts) == "table" and opts.preserveScroll == true
+    local previousScroll = UI.PageScroll.CanvasPosition
     ClearPageRows()
-    UI.PageScroll.CanvasPosition = Vector2.new(0, 0)
+    UI.PageScroll.CanvasPosition = preserveScroll and previousScroll or Vector2.new(0, 0)
 
     local query = string.lower(filterQuery or "")
     local tabConfig = RegisteredTabs[activePage]

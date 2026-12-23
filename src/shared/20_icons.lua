@@ -741,7 +741,7 @@ function IconEngine.ResolveName(iconName)
     if type(iconName) ~= "string" then
         return nil
     end
-    local key = string.lower(string.gsub(iconName, "^%s*(.-)%s*$", "%1"))
+    local key = string.lower((string.gsub(iconName, "^%s*(.-)%s*$", "%1")))
     if IconBuilders[key] then
         return key
     end

@@ -156,7 +156,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
             RenderGameCards(UI.SearchInput.Text)
         end
     else
-        RenderCurrentPage(UI.SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 
     if not skipSave and SaveSettings then

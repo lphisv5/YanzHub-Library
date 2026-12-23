@@ -31,7 +31,7 @@ end
 
 local function GetRuntimeSettingsStatus()
     return {
-        Version = 4,
+        Version = 5,
         ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
@@ -45,7 +45,7 @@ end
 
 local function refreshApiTab(tabName)
     if activePage == tabName then
-        RenderCurrentPage(UI.SearchInput.Text)
+        RenderCurrentPage(UI.SearchInput.Text, { preserveScroll = true })
     end
 end
 
@@ -53,6 +53,7 @@ local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
 
     local clearDefaultTabs = options.ClearDefaultTabs == true
+    local showSupportedGames = options.ShowSupportedGames ~= false
 
     if clearDefaultTabs then
         local retainedSettingsNavItem = nil
@@ -86,22 +87,27 @@ local BuiltWindow = (function(options)
             end
         end
 
-        if navGamesItem and navGamesItem.Button then
-            navGamesItem.Button.Visible = true
-        end
-
         ClearPageRows()
         activePage = nil
         currentSidebarTarget = nil
         UI.PageTitleLabel.Text = "Welcome"
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
-    elseif navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
     end
 
-    -- Supported Games is a permanent sidebar entry; caller options cannot hide it.
     if navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
+        navGamesItem.Button.Visible = showSupportedGames
+    end
+    if not showSupportedGames then
+        if isGamesPanelOpen and ToggleGamesPanel then
+            ToggleGamesPanel(false)
+        end
+        if RegisteredTabs.General and type(RegisteredTabs.General.Items) == "table" then
+            for i = #RegisteredTabs.General.Items, 1, -1 do
+                if RegisteredTabs.General.Items[i].title == "Supported games" then
+                    table.remove(RegisteredTabs.General.Items, i)
+                end
+            end
+        end
     end
 
     if type(options.Name) == "string" and options.Name ~= "" then
@@ -289,7 +295,7 @@ local BuiltWindow = (function(options)
             assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
 
             local isMulti = controlOptions.Multi == true
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedDropdownVal = dropdownStore.pending[stateKey]
             if savedDropdownVal == nil then
                 savedDropdownVal = dropdownStore.values[stateKey]
@@ -383,7 +389,7 @@ local BuiltWindow = (function(options)
                 end
 
                 local flag = controlOptions.Flag
-                local control = {Name = title, Flag = flag}
+                local control = {Name = title, Flag = flag, StateKey = stateKey}
                 if type(flag) == "string" and flag ~= "" then
                     ConfigStore.flags[flag] = control
                 end
@@ -397,7 +403,7 @@ local BuiltWindow = (function(options)
                     applyMultiSource(valuesTable)
                     recordMulti()
                     if SaveSettings then SaveSettings() end
-                    refreshApiTab(tabName)
+                    SyncItem(item)
                     if not silent and callback then
                         task.spawn(callback, item.selectedMap, getSelectedList())
                     end
@@ -471,7 +477,7 @@ local BuiltWindow = (function(options)
                 end
 
                 local flag = controlOptions.Flag
-                local control = {Name = title, Flag = flag}
+                local control = {Name = title, Flag = flag, StateKey = stateKey}
                 if type(flag) == "string" and flag ~= "" then
                     ConfigStore.flags[flag] = control
                 end
@@ -485,7 +491,7 @@ local BuiltWindow = (function(options)
                             item.selectedLabel = option.label
                             recordDropdownState(option.value, option.label)
                             if SaveSettings then SaveSettings() end
-                            refreshApiTab(tabName)
+                            SyncItem(item)
                             if not silent and callback then
                                 task.spawn(callback, option.value)
                             end
@@ -536,7 +542,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Slider Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingSliders[stateKey]
             if savedVal == nil then savedVal = ConfigStore.sliders[stateKey] end
 
@@ -575,7 +581,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -592,7 +598,7 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingSliders[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, num)
                 end
@@ -603,7 +609,7 @@ local BuiltWindow = (function(options)
                 item.min = newMin
                 item.max = newMax
                 item.value = math.clamp(item.value, newMin, newMax)
-                refreshApiTab(tabName)
+                SyncItem(item)
             end
             return control
         end
@@ -616,7 +622,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Input Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingInputs[stateKey]
             if savedVal == nil then savedVal = ConfigStore.inputs[stateKey] end
 
@@ -653,7 +659,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -668,14 +674,14 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingInputs[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, val, false)
                 end
             end
             function control:SetPlaceholder(placeholder)
                 item.placeholder = tostring(placeholder or "")
-                refreshApiTab(tabName)
+                SyncItem(item)
             end
             return control
         end
@@ -690,7 +696,7 @@ local BuiltWindow = (function(options)
             assert(callback == nil or type(callback) == "function", "Keybind Callback must be a function")
             assert(onChanged == nil or type(onChanged) == "function", "Keybind OnChanged must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedKeyName = ConfigStore.pendingKeybinds[stateKey]
             if savedKeyName == nil then savedKeyName = ConfigStore.keybinds[stateKey] end
 
@@ -702,7 +708,7 @@ local BuiltWindow = (function(options)
             end
 
             if controlOptions.Save ~= false and type(savedKeyName) == "string" then
-                resolvedKey = (savedKeyName == "None") and nil or ResolveKeyCodeByName(savedKeyName)
+                resolvedKey = if savedKeyName == "None" then nil else ResolveKeyCodeByName(savedKeyName)
             end
 
             if controlOptions.Save ~= false then
@@ -727,13 +733,14 @@ local BuiltWindow = (function(options)
                 description = controlOptions.Description or ("Mode: " .. mode .. " • Click to rebind"),
                 customKeybind = kbEntry,
                 save = controlOptions.Save ~= false,
+                stateKey = stateKey,
             }
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -758,8 +765,6 @@ local BuiltWindow = (function(options)
                 end
                 if type(kbEntry.syncVisual) == "function" then
                     kbEntry.syncVisual()
-                else
-                    refreshApiTab(tabName)
                 end
                 if not silent and onChanged then
                     task.spawn(onChanged, newKey)
@@ -776,7 +781,7 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "ColorPicker Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedHex = ConfigStore.pendingColors[stateKey]
             if savedHex == nil then savedHex = ConfigStore.colors[stateKey] end
 
@@ -815,7 +820,7 @@ local BuiltWindow = (function(options)
             end
 
             local flag = controlOptions.Flag
-            local control = {Name = title, Flag = flag}
+            local control = {Name = title, Flag = flag, StateKey = stateKey}
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
             end
@@ -834,7 +839,7 @@ local BuiltWindow = (function(options)
                     ConfigStore.pendingColors[stateKey] = nil
                     if SaveSettings then SaveSettings() end
                 end
-                refreshApiTab(tabName)
+                SyncItem(item)
                 if not silent and callback then
                     task.spawn(callback, col)
                 end
@@ -950,9 +955,11 @@ local BuiltWindow = (function(options)
             local callback = controlOptions.Callback or controlOptions.callback
             assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
 
-            local stateKey = tabName .. ":" .. title
-            if hasSavedToggleProfile then
-                toggleStates[stateKey] = toggleStates[stateKey] == true
+            local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
+            if pendingSavedToggleStates[stateKey] ~= nil then
+                toggleStates[stateKey] = pendingSavedToggleStates[stateKey] == true
+            elseif loadedSettings.SourceVersion ~= nil and loadedSettings.SourceVersion < 5 then
+                toggleStates[stateKey] = false
             elseif toggleStates[stateKey] == nil then
                 toggleStates[stateKey] = controlOptions.Default == true
             end
@@ -964,6 +971,7 @@ local BuiltWindow = (function(options)
                 title = title,
                 description = controlOptions.Description or "",
                 toggle = true,
+                stateKey = stateKey,
                 onToggle = function(enabled)
                     if callback then
                         callback(enabled)
@@ -982,6 +990,7 @@ local BuiltWindow = (function(options)
             local control = {
                 Name = title,
                 Flag = flag,
+                StateKey = stateKey,
             }
             if type(flag) == "string" and flag ~= "" then
                 ConfigStore.flags[flag] = control
@@ -995,7 +1004,7 @@ local BuiltWindow = (function(options)
                 enabled = enabled == true
                 toggleStates[stateKey] = enabled
                 if SaveSettings then SaveSettings() end
-                refreshApiTab(tabName)
+                SyncItem(item)
 
                 if not silent and callback then
                     task.spawn(callback, enabled)
