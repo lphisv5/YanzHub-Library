@@ -44,7 +44,9 @@ local function RenderCurrentPage(filterQuery, opts)
     local shownCount = 0
 
     for order, def in ipairs(defs) do
-        if def.section then
+        if def.hidden == true then
+            -- Hidden via control:SetVisible(false)
+        elseif def.section then
             if query == "" then
                 CreateSectionHeader(def.section, order)
             end

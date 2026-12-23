@@ -29,6 +29,7 @@ local THEMES = {
         Danger = Color3.fromRGB(248, 113, 113),        -- Close hover / error
         DangerSurface = Color3.fromRGB(44, 18, 22),    -- Subtle crimson tint
         SpecularAlpha = 0.84,
+        IsLight = false,
     },
     White = {
         Void = Color3.fromRGB(255, 255, 255),          -- Pure white
@@ -50,8 +51,93 @@ local THEMES = {
         Danger = Color3.fromRGB(220, 38, 38),          -- Crisp red
         DangerSurface = Color3.fromRGB(254, 226, 226), -- Soft rose tint
         SpecularAlpha = 0.96,
+        IsLight = true,
     },
 }
+
+local THEME_ORDER = {"Black", "White"}
+
+local function ColorLuminance(col)
+    if typeof(col) ~= "Color3" then
+        return 0
+    end
+    return 0.2126 * col.R + 0.7152 * col.G + 0.0722 * col.B
+end
+
+local function ParseThemeColor(val)
+    if typeof(val) == "Color3" then
+        return val
+    elseif type(val) == "string" then
+        local cleaned = string.gsub(val, "^#", "")
+        if #cleaned == 6 and string.match(cleaned, "^%x%x%x%x%x%x$") then
+            local r = tonumber(string.sub(cleaned, 1, 2), 16)
+            local g = tonumber(string.sub(cleaned, 3, 4), 16)
+            local b = tonumber(string.sub(cleaned, 5, 6), 16)
+            if r and g and b then
+                return Color3.fromRGB(r, g, b)
+            end
+        end
+    end
+    return nil
+end
+
+local function RegisterCustomTheme(themeName, palette)
+    assert(type(themeName) == "string" and themeName ~= "", "AddTheme expects a non-empty theme name")
+    assert(type(palette) == "table", "AddTheme expects a theme color table")
+
+    local canvasOverride = ParseThemeColor(palette.Canvas)
+    local isLight
+    if type(palette.IsLight) == "boolean" then
+        isLight = palette.IsLight
+    elseif canvasOverride then
+        isLight = ColorLuminance(canvasOverride) > 0.55
+    elseif palette.Base == "White" then
+        isLight = true
+    else
+        isLight = false
+    end
+
+    local baseTheme = isLight and THEMES.White or THEMES.Black
+    local merged = {}
+    for k, v in pairs(baseTheme) do
+        merged[k] = v
+    end
+    merged.IsLight = isLight
+
+    for k, v in pairs(palette) do
+        if k == "SpecularAlpha" and type(v) == "number" then
+            merged.SpecularAlpha = math.clamp(v, 0, 1)
+        elseif k == "IsLight" and type(v) == "boolean" then
+            merged.IsLight = v
+        elseif k ~= "Base" and baseTheme[k] ~= nil then
+            local parsed = ParseThemeColor(v)
+            if parsed then
+                merged[k] = parsed
+            end
+        end
+    end
+
+    if palette.Accent ~= nil and palette.AccentInverse == nil then
+        merged.AccentInverse = ColorLuminance(merged.Accent) > 0.55
+            and Color3.fromRGB(9, 9, 11)
+            or Color3.fromRGB(255, 255, 255)
+    end
+
+    local existed = THEMES[themeName] ~= nil
+    THEMES[themeName] = merged
+    if not existed then
+        table.insert(THEME_ORDER, themeName)
+    end
+    return merged
+end
+
+local function GetThemeNames()
+    local list = {}
+    for i, name in ipairs(THEME_ORDER) do
+        list[i] = name
+    end
+    return list
+end
 
 local THEME = {}
 for k, v in pairs(THEMES.Black) do THEME[k] = v end

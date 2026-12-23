@@ -2,9 +2,20 @@ local currentThemeName = "Black"
 local transparentBgEnabled = false
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
+local onCallbackError = type(windowOptions.OnCallbackError) == "function" and windowOptions.OnCallbackError or nil
+local function WrapCallback(kind, name, fn)
+    if type(fn) ~= "function" then
+        return nil
+    end
+    local label = string.format('%s "%s"', tostring(kind), tostring(name))
+    return function(...)
+        SafeCall(label, onCallbackError, fn, ...)
+    end
+end
+
 -- [ FULL SETTINGS PERSISTENCE v5 — ALL CONTROLS & UI PREFERENCES ]
 local loadedSettings = {
-    Version = 5,
+    Version = YANZHUB_SCHEMA_VERSION,
     SourceVersion = nil,
     Toggles = {},
     Dropdowns = {},
@@ -15,8 +26,9 @@ local loadedSettings = {
     UI = {},
 }
 
+local DecodeSettings
 do
-    local function DecodeSettings(raw)
+    DecodeSettings = function(raw)
         if type(raw) ~= "string" or raw == "" then return nil end
 
         local decodeOk, decoded = pcall(function()
@@ -122,7 +134,7 @@ do
         end
 
         return {
-            Version = 5,
+            Version = YANZHUB_SCHEMA_VERSION,
             SourceVersion = sourceVersion,
             Toggles = savedToggles,
             Dropdowns = savedDropdowns,
@@ -327,7 +339,7 @@ FlushSave = function()
     }
 
     local data = {
-        Version = 5,
+        Version = YANZHUB_SCHEMA_VERSION,
         Toggles = savedToggles,
         Dropdowns = savedDropdowns,
         Sliders = savedSliders,
@@ -417,3 +429,213 @@ table.insert(unloadCallbacks, function()
         FlushSave()
     end
 end)
+
+local controlsByKey = {}
+
+local function GetConfigProfilesDir()
+    local hubFolder = (Assets.CONFIG_NAME ~= "") and Assets.CONFIG_NAME or "default"
+    return "YanzHub/configs/" .. hubFolder
+end
+
+local function BuildControlValuesSnapshot()
+    local savedToggles = {}
+    for stateKey, enabled in pairs(pendingSavedToggleStates) do
+        if type(stateKey) == "string" and type(enabled) == "boolean" then
+            savedToggles[stateKey] = enabled
+        end
+    end
+    for stateKey in pairs(apiToggleKeys) do
+        savedToggles[stateKey] = (toggleStates[stateKey] == true)
+    end
+
+    local function mergeStore(pendingTbl, activeTbl)
+        local merged = {}
+        for k, v in pairs(pendingTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        for k, v in pairs(activeTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+        return merged
+    end
+
+    return {
+        Version = YANZHUB_SCHEMA_VERSION,
+        Toggles = savedToggles,
+        Dropdowns = mergeStore(dropdownStore.pending, dropdownStore.values),
+        Sliders = mergeStore(ConfigStore.pendingSliders, ConfigStore.sliders),
+        Inputs = mergeStore(ConfigStore.pendingInputs, ConfigStore.inputs),
+        Keybinds = mergeStore(ConfigStore.pendingKeybinds, ConfigStore.keybinds),
+        Colors = mergeStore(ConfigStore.pendingColors, ConfigStore.colors),
+    }
+end
+
+local function SaveConfigProfile(profileName)
+    local cleanName = SanitizeIdentifier(profileName)
+    if cleanName == "" then
+        return false, "invalid_name"
+    end
+    if type(Assets.writefile) ~= "function" then
+        return false, "unsupported"
+    end
+
+    local dir = GetConfigProfilesDir()
+    Assets.EnsureFolder(dir)
+
+    local payload = BuildControlValuesSnapshot()
+    payload.Profile = cleanName
+
+    local encodeOk, encoded = pcall(function()
+        return HttpService:JSONEncode(payload)
+    end)
+    if not encodeOk or type(encoded) ~= "string" then
+        return false, "encode_failed"
+    end
+
+    local filePath = dir .. "/" .. cleanName .. ".json"
+    local writeOk, writeRes = pcall(Assets.writefile, filePath, encoded)
+    if not writeOk or writeRes == false then
+        return false, "write_failed"
+    end
+    return true, filePath
+end
+
+local function LoadConfigProfile(profileName, silent)
+    local cleanName = SanitizeIdentifier(profileName)
+    if cleanName == "" then
+        return false, "invalid_name"
+    end
+    if type(Assets.readfile) ~= "function" then
+        return false, "unsupported"
+    end
+
+    local filePath = GetConfigProfilesDir() .. "/" .. cleanName .. ".json"
+    if type(Assets.isfile) == "function" and not Assets.isfile(filePath) then
+        return false, "not_found"
+    end
+
+    local readOk, raw = pcall(Assets.readfile, filePath)
+    if not readOk or type(raw) ~= "string" or raw == "" then
+        return false, "not_found"
+    end
+
+    local decoded = DecodeSettings(raw)
+    if not decoded then
+        return false, "invalid_json"
+    end
+
+    local isSilent = (silent == true)
+
+    for stateKey, enabled in pairs(decoded.Toggles or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and entry.kind == "toggle" then
+            entry.control:SetValue(enabled, isSilent)
+        else
+            toggleStates[stateKey] = enabled
+            pendingSavedToggleStates[stateKey] = enabled
+        end
+    end
+
+    for stateKey, val in pairs(decoded.Dropdowns or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and (entry.kind == "dropdown" or entry.kind == "multi_dropdown") then
+            entry.control:SetValue(val, isSilent)
+        else
+            dropdownStore.pending[stateKey] = val
+        end
+    end
+
+    for stateKey, val in pairs(decoded.Sliders or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and entry.kind == "slider" then
+            entry.control:SetValue(val, isSilent)
+        else
+            ConfigStore.pendingSliders[stateKey] = val
+        end
+    end
+
+    for stateKey, val in pairs(decoded.Inputs or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and entry.kind == "input" then
+            entry.control:SetValue(val, isSilent)
+        else
+            ConfigStore.pendingInputs[stateKey] = val
+        end
+    end
+
+    for stateKey, keyName in pairs(decoded.Keybinds or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and entry.kind == "keybind" then
+            entry.control:SetKey(keyName == "None" and nil or keyName, isSilent)
+        else
+            ConfigStore.pendingKeybinds[stateKey] = keyName
+        end
+    end
+
+    for stateKey, hex in pairs(decoded.Colors or {}) do
+        local entry = controlsByKey[stateKey]
+        if entry and entry.kind == "color" then
+            entry.control:SetValue(hex, isSilent)
+        else
+            ConfigStore.pendingColors[stateKey] = hex
+        end
+    end
+
+    if SaveSettings then
+        SaveSettings()
+    end
+    return true
+end
+
+local function DeleteConfigProfile(profileName)
+    local cleanName = SanitizeIdentifier(profileName)
+    if cleanName == "" then
+        return false, "invalid_name"
+    end
+    if type(Assets.delfile) ~= "function" then
+        return false, "unsupported"
+    end
+
+    local filePath = GetConfigProfilesDir() .. "/" .. cleanName .. ".json"
+    if type(Assets.isfile) == "function" and not Assets.isfile(filePath) then
+        return false, "not_found"
+    end
+
+    local delOk, err = pcall(Assets.delfile, filePath)
+    if not delOk then
+        return false, tostring(err)
+    end
+    return true
+end
+
+local function ListConfigProfiles()
+    if type(Assets.listfiles) ~= "function" then
+        return {}, "unsupported"
+    end
+    local dir = GetConfigProfilesDir()
+    if type(Assets.isfolder) == "function" and not Assets.isfolder(dir) then
+        return {}
+    end
+
+    local listOk, files = pcall(Assets.listfiles, dir)
+    if not listOk or type(files) ~= "table" then
+        return {}
+    end
+
+    local names = {}
+    for _, rawPath in ipairs(files) do
+        if type(rawPath) == "string" then
+            local normalized = string.gsub(rawPath, "\\", "/")
+            local baseName = string.match(normalized, "([^/]+)%.json$")
+            if baseName and baseName ~= "" then
+                table.insert(names, baseName)
+            end
+        end
+    end
+    table.sort(names)
+    return names
+end

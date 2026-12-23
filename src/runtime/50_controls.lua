@@ -3,6 +3,7 @@ local function ClearPageRows()
     if activePage and RegisteredTabs[activePage] and type(RegisteredTabs[activePage].Items) == "table" then
         for _, item in ipairs(RegisteredTabs[activePage].Items) do
             item._sync = nil
+            item._syncLock = nil
             item._row = nil
         end
     end
@@ -1252,6 +1253,7 @@ function ControlRenderers.Toggle(row, definition)
     end
 
     row.MouseButton1Click:Connect(function()
+        if definition.locked == true then return end
         local nextState = not (toggleStates[stateKey] == true)
         toggleStates[stateKey] = nextState
         if apiToggleKeys[stateKey] and SaveSettings then
@@ -1320,6 +1322,7 @@ function ControlRenderers.CustomKeybind(row, definition)
     syncVisual()
 
     row.MouseEnter:Connect(function()
+        if definition.locked == true then return end
         TweenService:Create(pill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
         TweenService:Create(keyText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
     end)
@@ -1330,6 +1333,7 @@ function ControlRenderers.CustomKeybind(row, definition)
     end)
 
     row.MouseButton1Click:Connect(function()
+        if definition.locked == true then return end
         isCapturingWindowToggleKey = false
         keyText.Text = "Press key..."
         pillStroke.Color = THEME.Accent
@@ -1414,6 +1418,7 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     end
 
     row.MouseEnter:Connect(function()
+        if definition.locked == true then return end
         TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
         if hasText then
             TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
@@ -1434,6 +1439,7 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     end)
 
     row.MouseButton1Click:Connect(function()
+        if definition.locked == true then return end
         if isKeybind then
             ConfigStore.capturingKeybind = nil
             isCapturingWindowToggleKey = true
@@ -1464,6 +1470,39 @@ local function CreateFeatureRow(definition, order)
         line.BorderSizePixel = 0
         line.ZIndex = 5
         return
+    end
+
+    if definition.themeSelector == true then
+        local themeNames = GetThemeNames()
+        if #themeNames <= 2 then
+            local segOpts = {}
+            for _, tName in ipairs(themeNames) do
+                local tData = THEMES[tName]
+                local sw = (tName == "Black" and Color3.fromRGB(14, 14, 18))
+                    or (tName == "White" and Color3.fromRGB(248, 248, 250))
+                    or (tData and tData.Accent)
+                    or THEME.Accent
+                table.insert(segOpts, {
+                    label = tName,
+                    value = tName,
+                    swatch = sw,
+                })
+            end
+            definition.segmented = segOpts
+            definition.dropdown = nil
+        else
+            local ddOpts = {}
+            for _, tName in ipairs(themeNames) do
+                table.insert(ddOpts, {
+                    label = tName,
+                    value = tName,
+                })
+            end
+            definition.dropdown = ddOpts
+            definition.selectedValue = currentThemeName
+            definition.selectedLabel = currentThemeName
+            definition.segmented = nil
+        end
     end
 
     local isParagraph = definition.paragraph == true
@@ -1503,8 +1542,71 @@ local function CreateFeatureRow(definition, order)
     rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     rowStroke.Parent = row
 
+    local titleLabelRef = nil
+    local descLabelRef = nil
+
+    local function syncLockVisual()
+        if not row.Parent then return end
+        local isLocked = definition.locked == true
+        local overlay = row:FindFirstChild("LockOverlay")
+        if isLocked then
+            if not overlay then
+                overlay = Instance.new("TextButton")
+                overlay.Name = "LockOverlay"
+                overlay.Parent = row
+                overlay.Size = UDim2.new(1, 0, 1, 0)
+                overlay.BackgroundColor3 = THEME.Canvas
+                overlay.BackgroundTransparency = 0.45
+                overlay.BorderSizePixel = 0
+                overlay.Text = ""
+                overlay.AutoButtonColor = false
+                overlay.Active = true
+                overlay.ZIndex = 30
+                local oc = Instance.new("UICorner")
+                oc.CornerRadius = UDim.new(0, 9)
+                oc.Parent = overlay
+            end
+            overlay.BackgroundColor3 = THEME.Canvas
+            overlay.Visible = true
+            if titleLabelRef then
+                titleLabelRef.TextTransparency = 0.45
+            end
+            if descLabelRef then
+                local baseDesc = tostring(definition.description or "")
+                local reasonText = definition.lockReason
+                    or (baseDesc ~= "" and (baseDesc .. " • Locked") or "Locked")
+                descLabelRef.Text = reasonText
+                descLabelRef.Visible = true
+                descLabelRef.TextTransparency = 0.35
+            end
+        else
+            if overlay then
+                overlay.Visible = false
+            end
+            if titleLabelRef then
+                titleLabelRef.TextTransparency = 0
+            end
+            if descLabelRef then
+                local baseDesc = tostring(definition.description or "")
+                descLabelRef.Text = baseDesc
+                if isParagraph then
+                    descLabelRef.Visible = (baseDesc ~= "")
+                end
+                descLabelRef.TextTransparency = 0
+            end
+        end
+    end
+
+    definition._row = row
+    definition._syncLock = syncLockVisual
+
     if isParagraph then
         ControlRenderers.Paragraph(row, definition)
+        if definition._refs then
+            titleLabelRef = definition._refs.titleLabel
+            descLabelRef = definition._refs.bodyLabel
+        end
+        syncLockVisual()
         return
     end
 
@@ -1525,6 +1627,7 @@ local function CreateFeatureRow(definition, order)
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.TextTruncate = Enum.TextTruncate.AtEnd
     title.ZIndex = 6
+    titleLabelRef = title
 
     if not isCompact then
         local desc = Instance.new("TextLabel")
@@ -1539,9 +1642,11 @@ local function CreateFeatureRow(definition, order)
         desc.TextXAlignment = Enum.TextXAlignment.Left
         desc.TextTruncate = Enum.TextTruncate.AtEnd
         desc.ZIndex = 6
+        descLabelRef = desc
     end
 
     row.MouseEnter:Connect(function()
+        if definition.locked == true then return end
         TweenService:Create(row, TWEEN_FAST, {
             BackgroundColor3 = THEME.CardHover,
             BackgroundTransparency = GetCardTransparency(true)
@@ -1574,4 +1679,6 @@ local function CreateFeatureRow(definition, order)
     else
         ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     end
+
+    syncLockVisual()
 end

@@ -1,4 +1,9 @@
 -- Yanz Hub - (v8.5 - Android & PC)
+local YANZHUB_BUILD = "8.5"
+local YANZHUB_VERSION = "8.5.0"
+local YANZHUB_API_VERSION = "2.4.0"
+local YANZHUB_SCHEMA_VERSION = 5
+
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")

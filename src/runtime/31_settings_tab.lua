@@ -8,19 +8,8 @@ function TabModules.Settings(ctx)
         Items = {
             {
                 title = "Theme",
-                description = "Switch between Black and White themes",
-                segmented = {
-                    {
-                        label = "Black",
-                        value = "Black",
-                        swatch = Color3.fromRGB(14, 14, 18),
-                    },
-                    {
-                        label = "White",
-                        value = "White",
-                        swatch = Color3.fromRGB(248, 248, 250),
-                    },
-                },
+                description = "Switch interface color theme",
+                themeSelector = true,
                 getValue = function()
                     return ctx.GetTheme()
                 end,
@@ -88,12 +77,11 @@ function TabModules.Settings(ctx)
     }
 end
 
-local TAB_ORDER = {
+local DEMO_TAB_ORDER = {
     "General",
     "Raids",
     "Hogyoku",
     "Races",
     "Visuals",
     "Character",
-    "Settings",
 }

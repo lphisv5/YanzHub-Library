@@ -3,6 +3,11 @@
 
 -- ===== src/shared/00_header.lua =====
 -- Yanz Hub - (v8.5 - Android & PC)
+local YANZHUB_BUILD = "8.5"
+local YANZHUB_VERSION = "8.5.0"
+local YANZHUB_API_VERSION = "2.4.0"
+local YANZHUB_SCHEMA_VERSION = 5
+
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -1078,6 +1083,23 @@ local function HexToColor3(hex)
     return nil
 end
 
+local function SafeCall(label, errorHandler, fn, ...)
+    if type(fn) ~= "function" then
+        return
+    end
+    local args = table.pack(...)
+    local ok, err = xpcall(function()
+        return fn(table.unpack(args, 1, args.n))
+    end, debug.traceback)
+    if not ok then
+        local formatted = string.format("[YanzHub] Callback error in %s:\n%s", tostring(label), tostring(err))
+        warn(formatted)
+        if type(errorHandler) == "function" then
+            pcall(errorHandler, tostring(label), tostring(err))
+        end
+    end
+end
+
 -- ===== src/runtime_wrap.lua =====
 local function BootRuntime(windowOptions, sharedState)
     windowOptions = type(windowOptions) == "table" and windowOptions or {}
@@ -1601,9 +1623,20 @@ local currentThemeName = "Black"
 local transparentBgEnabled = false
 for k, v in pairs(THEMES.Black) do THEME[k] = v end
 
+local onCallbackError = type(windowOptions.OnCallbackError) == "function" and windowOptions.OnCallbackError or nil
+local function WrapCallback(kind, name, fn)
+    if type(fn) ~= "function" then
+        return nil
+    end
+    local label = string.format('%s "%s"', tostring(kind), tostring(name))
+    return function(...)
+        SafeCall(label, onCallbackError, fn, ...)
+    end
+end
+
 -- [ FULL SETTINGS PERSISTENCE v5 — ALL CONTROLS & UI PREFERENCES ]
 local loadedSettings = {
-    Version = 5,
+    Version = YANZHUB_SCHEMA_VERSION,
     SourceVersion = nil,
     Toggles = {},
     Dropdowns = {},
@@ -1721,7 +1754,7 @@ do
         end
 
         return {
-            Version = 5,
+            Version = YANZHUB_SCHEMA_VERSION,
             SourceVersion = sourceVersion,
             Toggles = savedToggles,
             Dropdowns = savedDropdowns,
@@ -1926,7 +1959,7 @@ FlushSave = function()
     }
 
     local data = {
-        Version = 5,
+        Version = YANZHUB_SCHEMA_VERSION,
         Toggles = savedToggles,
         Dropdowns = savedDropdowns,
         Sliders = savedSliders,
@@ -2540,14 +2573,13 @@ function TabModules.Settings(ctx)
     }
 end
 
-local TAB_ORDER = {
+local DEMO_TAB_ORDER = {
     "General",
     "Raids",
     "Hogyoku",
     "Races",
     "Visuals",
     "Character",
-    "Settings",
 }
 
 -- ===== src/runtime/40_window.lua =====
@@ -3525,18 +3557,30 @@ local tabContext = {
 }
 
 RegisteredTabs = {}
-CreateNavSectionTitle("Modules", 1)
+local modulesSectionLabel = CreateNavSectionTitle("Modules", 1)
 CreateNavSectionTitle("System", 10)
 
+local showDemoTabs = (windowOptions.ShowDemoTabs == true) and (windowOptions.ClearDefaultTabs ~= true)
+modulesSectionLabel.Visible = showDemoTabs
+
 local navItems = {}
-for _, tabKey in ipairs(TAB_ORDER) do
-    local builder = TabModules[tabKey]
-    if type(builder) == "function" then
-        local tabConfig = builder(tabContext)
-        RegisteredTabs[tabConfig.Name] = tabConfig
-        local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
-        table.insert(navItems, navItem)
+if showDemoTabs then
+    for _, tabKey in ipairs(DEMO_TAB_ORDER) do
+        local builder = TabModules[tabKey]
+        if type(builder) == "function" then
+            local tabConfig = builder(tabContext)
+            RegisteredTabs[tabConfig.Name] = tabConfig
+            local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
+            table.insert(navItems, navItem)
+        end
     end
+end
+
+do
+    local settingsConfig = TabModules.Settings(tabContext)
+    RegisteredTabs[settingsConfig.Name] = settingsConfig
+    local settingsNavItem = CreateNavItem(settingsConfig.Name, settingsConfig.Icon, settingsConfig.Order)
+    table.insert(navItems, settingsNavItem)
 end
 
 for tabName, tabConfig in pairs(RegisteredTabs) do
@@ -7141,11 +7185,11 @@ local function ShowModalDialog(options)
             bs.Parent = btn
         end
 
+        local safeBtnCb = WrapCallback("DialogButton", bDef.Title or "OK", bDef.Callback or bDef.callback)
         btn.MouseButton1Click:Connect(function()
             closeDialog()
-            local cb = bDef.Callback or bDef.callback
-            if type(cb) == "function" then
-                task.spawn(cb)
+            if safeBtnCb then
+                task.spawn(safeBtnCb)
             end
         end)
     end
@@ -7196,7 +7240,9 @@ end
 
 local function GetRuntimeSettingsStatus()
     return {
-        Version = 5,
+        Version = YANZHUB_SCHEMA_VERSION,
+        LibraryVersion = YANZHUB_VERSION,
+        ApiVersion = YANZHUB_API_VERSION,
         ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
@@ -7219,44 +7265,9 @@ end
 local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
 
-    local clearDefaultTabs = options.ClearDefaultTabs == true
     local showSupportedGames = options.ShowSupportedGames ~= false
 
-    if clearDefaultTabs then
-        local retainedSettingsNavItem = nil
-        for index = #navItems, 1, -1 do
-            local navItem = navItems[index]
-            if navItem.Name == "Settings" and RegisteredTabs.Settings then
-                retainedSettingsNavItem = navItem
-            elseif navItem.Button then
-                pcall(function()
-                    navItem.Button:Destroy()
-                end)
-            end
-            navItems[index] = nil
-        end
-
-        if retainedSettingsNavItem then
-            table.insert(navItems, retainedSettingsNavItem)
-        end
-
-        for tabName in pairs(RegisteredTabs) do
-            if tabName ~= "Settings" then
-                RegisteredTabs[tabName] = nil
-            end
-        end
-
-        for _, sectionLabel in ipairs(navSectionLabels) do
-            if sectionLabel.Name == "NavGroup_System" then
-                sectionLabel.Visible = true
-            elseif sectionLabel.Name == "NavGroup_Modules" then
-                sectionLabel.Visible = false
-            end
-        end
-
-        ClearPageRows()
-        activePage = nil
-        currentSidebarTarget = nil
+    if not showDemoTabs then
         UI.PageTitleLabel.Text = "Welcome"
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
     end
@@ -7364,7 +7375,7 @@ local BuiltWindow = (function(options)
 
     function window:OnUnload(callback)
         assert(type(callback) == "function", "OnUnload expects a function")
-        table.insert(unloadCallbacks, callback)
+        table.insert(unloadCallbacks, WrapCallback("OnUnload", self.Name, callback))
         return self
     end
 
@@ -7392,6 +7403,9 @@ local BuiltWindow = (function(options)
         }
 
         RegisteredTabs[tabName] = tabConfig
+        if modulesSectionLabel then
+            modulesSectionLabel.Visible = true
+        end
 
         local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
@@ -7428,8 +7442,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Button Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Button Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Button Callback must be a function")
+            local callback = WrapCallback("Button", title, rawCallback)
 
             local item = {
                 title = title,
@@ -7458,8 +7473,9 @@ local BuiltWindow = (function(options)
             local sourceOptions = controlOptions.Options or controlOptions.options
             assert(type(sourceOptions) == "table" and #sourceOptions > 0, "Dropdown Options must be a non-empty array")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Dropdown Callback must be a function")
+            local callback = WrapCallback("Dropdown", title, rawCallback)
 
             local isMulti = controlOptions.Multi == true
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
@@ -7706,8 +7722,9 @@ local BuiltWindow = (function(options)
             local step = tonumber(controlOptions.Increment or controlOptions.Step) or 1
             if step <= 0 then step = 1 end
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Slider Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Slider Callback must be a function")
+            local callback = WrapCallback("Slider", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingSliders[stateKey]
@@ -7786,8 +7803,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Input Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Input Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Input Callback must be a function")
+            local callback = WrapCallback("Input", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingInputs[stateKey]
@@ -7858,10 +7876,12 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Keybind Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            local onChanged = controlOptions.OnChanged or controlOptions.onChanged
-            assert(callback == nil or type(callback) == "function", "Keybind Callback must be a function")
-            assert(onChanged == nil or type(onChanged) == "function", "Keybind OnChanged must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            local rawOnChanged = controlOptions.OnChanged or controlOptions.onChanged
+            assert(rawCallback == nil or type(rawCallback) == "function", "Keybind Callback must be a function")
+            assert(rawOnChanged == nil or type(rawOnChanged) == "function", "Keybind OnChanged must be a function")
+            local callback = WrapCallback("Keybind", title, rawCallback)
+            local onChanged = WrapCallback("Keybind.OnChanged", title, rawOnChanged)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedKeyName = ConfigStore.pendingKeybinds[stateKey]
@@ -7945,8 +7965,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "ColorPicker Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "ColorPicker Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "ColorPicker Callback must be a function")
+            local callback = WrapCallback("ColorPicker", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedHex = ConfigStore.pendingColors[stateKey]
@@ -8119,8 +8140,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Toggle Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Toggle Callback must be a function")
+            local callback = WrapCallback("Toggle", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             if pendingSavedToggleStates[stateKey] ~= nil then
@@ -8238,7 +8260,7 @@ local BuiltWindow = (function(options)
         YanzHubUI:Destroy()
     end
 
-    if not clearDefaultTabs and RegisteredTabs["General"] then
+    if showDemoTabs and RegisteredTabs["General"] then
         ShowPage("General")
     elseif not activePage then
         UI.PageTitleLabel.Text = "Welcome"
@@ -8271,7 +8293,10 @@ local SharedState = {
 local activeRuntime = nil
 
 local YanzHubLibrary = {
-    Version = "2.3.0",
+    Version = YANZHUB_VERSION,
+    Build = YANZHUB_BUILD,
+    ApiVersion = YANZHUB_API_VERSION,
+    SchemaVersion = YANZHUB_SCHEMA_VERSION,
     Name = "Yanz Hub UI Library",
     Flags = SharedState.Flags,
 }
@@ -8305,7 +8330,9 @@ function YanzHubLibrary:GetSettingsStatus()
     local rf = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
     local wf = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
     return {
-        Version = 4,
+        Version = YANZHUB_SCHEMA_VERSION,
+        LibraryVersion = YANZHUB_VERSION,
+        ApiVersion = YANZHUB_API_VERSION,
         File = "YanzHub_Settings.json",
         CanRead = type(rf) == "function",
         CanWrite = type(wf) == "function",

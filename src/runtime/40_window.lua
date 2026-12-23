@@ -247,7 +247,8 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
 
     if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
         for _, kb in ipairs(ConfigStore.customKeybinds) do
-            if kb.keyCode and kb.keyCode == input.KeyCode then
+            local kbDisabled = kb.item and (kb.item.locked == true or kb.item.hidden == true)
+            if not kbDisabled and kb.keyCode and kb.keyCode == input.KeyCode then
                 local mode = kb.mode or "Press"
                 if mode == "Toggle" then
                     kb.active = not kb.active
@@ -972,18 +973,30 @@ local tabContext = {
 }
 
 RegisteredTabs = {}
-CreateNavSectionTitle("Modules", 1)
+local modulesSectionLabel = CreateNavSectionTitle("Modules", 1)
 CreateNavSectionTitle("System", 10)
 
+local showDemoTabs = (windowOptions.ShowDemoTabs == true) and (windowOptions.ClearDefaultTabs ~= true)
+modulesSectionLabel.Visible = showDemoTabs
+
 local navItems = {}
-for _, tabKey in ipairs(TAB_ORDER) do
-    local builder = TabModules[tabKey]
-    if type(builder) == "function" then
-        local tabConfig = builder(tabContext)
-        RegisteredTabs[tabConfig.Name] = tabConfig
-        local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
-        table.insert(navItems, navItem)
+if showDemoTabs then
+    for _, tabKey in ipairs(DEMO_TAB_ORDER) do
+        local builder = TabModules[tabKey]
+        if type(builder) == "function" then
+            local tabConfig = builder(tabContext)
+            RegisteredTabs[tabConfig.Name] = tabConfig
+            local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
+            table.insert(navItems, navItem)
+        end
     end
+end
+
+do
+    local settingsConfig = TabModules.Settings(tabContext)
+    RegisteredTabs[settingsConfig.Name] = settingsConfig
+    local settingsNavItem = CreateNavItem(settingsConfig.Name, settingsConfig.Icon, settingsConfig.Order)
+    table.insert(navItems, settingsNavItem)
 end
 
 for tabName, tabConfig in pairs(RegisteredTabs) do

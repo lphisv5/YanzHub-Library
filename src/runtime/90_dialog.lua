@@ -152,11 +152,11 @@ local function ShowModalDialog(options)
             bs.Parent = btn
         end
 
+        local safeBtnCb = WrapCallback("DialogButton", bDef.Title or "OK", bDef.Callback or bDef.callback)
         btn.MouseButton1Click:Connect(function()
             closeDialog()
-            local cb = bDef.Callback or bDef.callback
-            if type(cb) == "function" then
-                task.spawn(cb)
+            if safeBtnCb then
+                task.spawn(safeBtnCb)
             end
         end)
     end

@@ -31,3 +31,20 @@ local function HexToColor3(hex)
     end
     return nil
 end
+
+local function SafeCall(label, errorHandler, fn, ...)
+    if type(fn) ~= "function" then
+        return
+    end
+    local args = table.pack(...)
+    local ok, err = xpcall(function()
+        return fn(table.unpack(args, 1, args.n))
+    end, debug.traceback)
+    if not ok then
+        local formatted = string.format("[YanzHub] Callback error in %s:\n%s", tostring(label), tostring(err))
+        warn(formatted)
+        if type(errorHandler) == "function" then
+            pcall(errorHandler, tostring(label), tostring(err))
+        end
+    end
+end

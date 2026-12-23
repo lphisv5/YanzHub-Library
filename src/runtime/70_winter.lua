@@ -796,7 +796,7 @@ Winter3D = (function()
     end
 
     local function updateTheme(themeName)
-        local isLight = (themeName == "White")
+        local isLight = (THEME.IsLight == true) or (themeName == "White")
         local ambientCol = isLight and Color3.fromRGB(142, 178, 216) or Color3.fromRGB(190, 212, 238)
         local lightCol = isLight and Color3.fromRGB(240, 248, 255) or Color3.fromRGB(255, 255, 255)
 

@@ -31,7 +31,9 @@ end
 
 local function GetRuntimeSettingsStatus()
     return {
-        Version = 5,
+        Version = YANZHUB_SCHEMA_VERSION,
+        LibraryVersion = YANZHUB_VERSION,
+        ApiVersion = YANZHUB_API_VERSION,
         ConfigName = Assets.CONFIG_NAME ~= "" and Assets.CONFIG_NAME or nil,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
@@ -54,44 +56,9 @@ end
 local BuiltWindow = (function(options)
     options = type(options) == "table" and options or {}
 
-    local clearDefaultTabs = options.ClearDefaultTabs == true
     local showSupportedGames = options.ShowSupportedGames ~= false
 
-    if clearDefaultTabs then
-        local retainedSettingsNavItem = nil
-        for index = #navItems, 1, -1 do
-            local navItem = navItems[index]
-            if navItem.Name == "Settings" and RegisteredTabs.Settings then
-                retainedSettingsNavItem = navItem
-            elseif navItem.Button then
-                pcall(function()
-                    navItem.Button:Destroy()
-                end)
-            end
-            navItems[index] = nil
-        end
-
-        if retainedSettingsNavItem then
-            table.insert(navItems, retainedSettingsNavItem)
-        end
-
-        for tabName in pairs(RegisteredTabs) do
-            if tabName ~= "Settings" then
-                RegisteredTabs[tabName] = nil
-            end
-        end
-
-        for _, sectionLabel in ipairs(navSectionLabels) do
-            if sectionLabel.Name == "NavGroup_System" then
-                sectionLabel.Visible = true
-            elseif sectionLabel.Name == "NavGroup_Modules" then
-                sectionLabel.Visible = false
-            end
-        end
-
-        ClearPageRows()
-        activePage = nil
-        currentSidebarTarget = nil
+    if not showDemoTabs then
         UI.PageTitleLabel.Text = "Welcome"
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
     end
@@ -170,8 +137,24 @@ local BuiltWindow = (function(options)
     end
 
     function window:SetTheme(themeName)
-        assert(THEMES[themeName], "Theme must be 'Black' or 'White'")
+        assert(type(themeName) == "string" and THEMES[themeName] ~= nil, "Unknown theme: " .. tostring(themeName))
         ApplyTheme(themeName, true)
+    end
+
+    function window:SaveConfig(profileName)
+        return SaveConfigProfile(profileName)
+    end
+
+    function window:LoadConfig(profileName, silent)
+        return LoadConfigProfile(profileName, silent)
+    end
+
+    function window:DeleteConfig(profileName)
+        return DeleteConfigProfile(profileName)
+    end
+
+    function window:ListConfigs()
+        return ListConfigProfiles()
     end
 
     function window:Notify(message, title, accentColor, iconName)
@@ -199,7 +182,7 @@ local BuiltWindow = (function(options)
 
     function window:OnUnload(callback)
         assert(type(callback) == "function", "OnUnload expects a function")
-        table.insert(unloadCallbacks, callback)
+        table.insert(unloadCallbacks, WrapCallback("OnUnload", self.Name, callback))
         return self
     end
 
@@ -210,6 +193,14 @@ local BuiltWindow = (function(options)
 
     function window:GetTab(tabName)
         return self.Tabs and self.Tabs[tabName] or nil
+    end
+
+    function window:RemoveTab(tabName)
+        local targetTab = self.Tabs and self.Tabs[tabName] or nil
+        if targetTab and type(targetTab.Remove) == "function" then
+            return targetTab:Remove()
+        end
+        return false
     end
 
     function window:CreateTab(tabName, tabOptions)
@@ -227,6 +218,9 @@ local BuiltWindow = (function(options)
         }
 
         RegisteredTabs[tabName] = tabConfig
+        if modulesSectionLabel then
+            modulesSectionLabel.Visible = true
+        end
 
         local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
         table.insert(navItems, navItem)
@@ -234,6 +228,68 @@ local BuiltWindow = (function(options)
         navItem.Button.MouseButton1Click:Connect(function()
             ShowPage(tabName)
         end)
+
+        local tabStateKeys = {}
+        local tabFlags = {}
+        local tabKeybindEntries = {}
+
+        local function attachControlLifecycle(control, item, controlOptions, stateKey, kind)
+            if type(controlOptions) == "table" then
+                if controlOptions.Visible == false then
+                    item.hidden = true
+                end
+                if controlOptions.Locked == true then
+                    item.locked = true
+                    if type(controlOptions.LockReason) == "string" and controlOptions.LockReason ~= "" then
+                        item.lockReason = controlOptions.LockReason
+                    end
+                end
+                local flag = controlOptions.Flag
+                if type(flag) == "string" and flag ~= "" then
+                    ConfigStore.flags[flag] = control
+                    table.insert(tabFlags, { name = flag, control = control })
+                end
+            end
+            if type(stateKey) == "string" and kind ~= nil then
+                controlsByKey[stateKey] = {
+                    kind = kind,
+                    control = control,
+                    item = item,
+                }
+                table.insert(tabStateKeys, stateKey)
+            end
+
+            function control:SetVisible(visible)
+                local shouldHide = (visible == false)
+                if item.hidden == shouldHide then
+                    return self
+                end
+                item.hidden = shouldHide
+                refreshApiTab(tabName)
+                return self
+            end
+
+            function control:IsVisible()
+                return item.hidden ~= true
+            end
+
+            function control:SetLocked(locked, reason)
+                item.locked = (locked == true)
+                item.lockReason = (item.locked and type(reason) == "string" and reason ~= "") and reason or nil
+                if type(item._syncLock) == "function" then
+                    item._syncLock()
+                else
+                    refreshApiTab(tabName)
+                end
+                return self
+            end
+
+            function control:IsLocked()
+                return item.locked == true
+            end
+
+            return control
+        end
 
         local tab = {
             Name = tabName,
@@ -263,10 +319,12 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Button Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Button Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Button Callback must be a function")
+            local callback = WrapCallback("Button", title, rawCallback)
 
             local item = {
+                Name = title,
                 title = title,
                 description = controlOptions.Description or "",
                 buttonLabel = controlOptions.ButtonText or controlOptions.Label,
@@ -278,6 +336,13 @@ local BuiltWindow = (function(options)
                     end
                 end,
             }
+
+            attachControlLifecycle(item, item, controlOptions, nil, nil)
+            function item:Fire()
+                if item.locked ~= true and callback then
+                    callback()
+                end
+            end
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
@@ -293,8 +358,9 @@ local BuiltWindow = (function(options)
             local sourceOptions = controlOptions.Options or controlOptions.options
             assert(type(sourceOptions) == "table" and #sourceOptions > 0, "Dropdown Options must be a non-empty array")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Dropdown Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Dropdown Callback must be a function")
+            local callback = WrapCallback("Dropdown", title, rawCallback)
 
             local isMulti = controlOptions.Multi == true
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
@@ -392,9 +458,7 @@ local BuiltWindow = (function(options)
 
                 local flag = controlOptions.Flag
                 local control = {Name = title, Flag = flag, StateKey = stateKey}
-                if type(flag) == "string" and flag ~= "" then
-                    ConfigStore.flags[flag] = control
-                end
+                attachControlLifecycle(control, item, controlOptions, stateKey, "multi_dropdown")
                 function control:GetValue()
                     return item.selectedMap
                 end
@@ -480,9 +544,7 @@ local BuiltWindow = (function(options)
 
                 local flag = controlOptions.Flag
                 local control = {Name = title, Flag = flag, StateKey = stateKey}
-                if type(flag) == "string" and flag ~= "" then
-                    ConfigStore.flags[flag] = control
-                end
+                attachControlLifecycle(control, item, controlOptions, stateKey, "dropdown")
                 function control:GetValue()
                     return item.selectedValue
                 end
@@ -541,8 +603,9 @@ local BuiltWindow = (function(options)
             local step = tonumber(controlOptions.Increment or controlOptions.Step) or 1
             if step <= 0 then step = 1 end
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Slider Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Slider Callback must be a function")
+            local callback = WrapCallback("Slider", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingSliders[stateKey]
@@ -584,9 +647,7 @@ local BuiltWindow = (function(options)
 
             local flag = controlOptions.Flag
             local control = {Name = title, Flag = flag, StateKey = stateKey}
-            if type(flag) == "string" and flag ~= "" then
-                ConfigStore.flags[flag] = control
-            end
+            attachControlLifecycle(control, item, controlOptions, stateKey, "slider")
             function control:GetValue()
                 return item.value
             end
@@ -621,8 +682,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Input Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Input Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Input Callback must be a function")
+            local callback = WrapCallback("Input", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedVal = ConfigStore.pendingInputs[stateKey]
@@ -662,9 +724,7 @@ local BuiltWindow = (function(options)
 
             local flag = controlOptions.Flag
             local control = {Name = title, Flag = flag, StateKey = stateKey}
-            if type(flag) == "string" and flag ~= "" then
-                ConfigStore.flags[flag] = control
-            end
+            attachControlLifecycle(control, item, controlOptions, stateKey, "input")
             function control:GetValue()
                 return item.value
             end
@@ -693,10 +753,12 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Keybind Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            local onChanged = controlOptions.OnChanged or controlOptions.onChanged
-            assert(callback == nil or type(callback) == "function", "Keybind Callback must be a function")
-            assert(onChanged == nil or type(onChanged) == "function", "Keybind OnChanged must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            local rawOnChanged = controlOptions.OnChanged or controlOptions.onChanged
+            assert(rawCallback == nil or type(rawCallback) == "function", "Keybind Callback must be a function")
+            assert(rawOnChanged == nil or type(rawOnChanged) == "function", "Keybind OnChanged must be a function")
+            local callback = WrapCallback("Keybind", title, rawCallback)
+            local onChanged = WrapCallback("Keybind.OnChanged", title, rawOnChanged)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedKeyName = ConfigStore.pendingKeybinds[stateKey]
@@ -727,8 +789,10 @@ local BuiltWindow = (function(options)
                 onTrigger = callback,
                 onChanged = onChanged,
                 syncVisual = nil,
+                item = nil,
             }
             table.insert(ConfigStore.customKeybinds, kbEntry)
+            table.insert(tabKeybindEntries, kbEntry)
 
             local item = {
                 title = title,
@@ -737,15 +801,14 @@ local BuiltWindow = (function(options)
                 save = controlOptions.Save ~= false,
                 stateKey = stateKey,
             }
+            kbEntry.item = item
 
             table.insert(tabConfig.Items, item)
             refreshApiTab(tabName)
 
             local flag = controlOptions.Flag
             local control = {Name = title, Flag = flag, StateKey = stateKey}
-            if type(flag) == "string" and flag ~= "" then
-                ConfigStore.flags[flag] = control
-            end
+            attachControlLifecycle(control, item, controlOptions, stateKey, "keybind")
             function control:GetKey()
                 return kbEntry.keyCode
             end
@@ -780,8 +843,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "ColorPicker Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "ColorPicker Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "ColorPicker Callback must be a function")
+            local callback = WrapCallback("ColorPicker", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             local savedHex = ConfigStore.pendingColors[stateKey]
@@ -823,9 +887,7 @@ local BuiltWindow = (function(options)
 
             local flag = controlOptions.Flag
             local control = {Name = title, Flag = flag, StateKey = stateKey}
-            if type(flag) == "string" and flag ~= "" then
-                ConfigStore.flags[flag] = control
-            end
+            attachControlLifecycle(control, item, controlOptions, stateKey, "color")
             function control:GetValue()
                 return item.value
             end
@@ -868,6 +930,7 @@ local BuiltWindow = (function(options)
             refreshApiTab(tabName)
 
             local control = {Name = item.title}
+            attachControlLifecycle(control, item, controlOptions, nil, nil)
             local function syncLiveRefs()
                 local refs = item._refs
                 if refs and refs.row and refs.row.Parent then
@@ -876,6 +939,9 @@ local BuiltWindow = (function(options)
                     refs.titleLabel.TextColor3 = item.textColor or THEME.TextPrimary
                     refs.bodyLabel.Text = item.description
                     refs.bodyLabel.Visible = (item.description ~= "")
+                    if type(item._syncLock) == "function" then
+                        item._syncLock()
+                    end
                 end
             end
 
@@ -923,6 +989,7 @@ local BuiltWindow = (function(options)
             refreshApiTab(tabName)
 
             local control = {Name = item.title}
+            attachControlLifecycle(control, item, controlOptions, nil, nil)
             local function syncLiveRefs()
                 local refs = item._refs
                 if refs and refs.row and refs.row.Parent then
@@ -931,6 +998,9 @@ local BuiltWindow = (function(options)
                     refs.titleLabel.TextColor3 = item.textColor or THEME.TextPrimary
                     refs.bodyLabel.Text = item.description
                     refs.bodyLabel.Visible = (item.description ~= "")
+                    if type(item._syncLock) == "function" then
+                        item._syncLock()
+                    end
                 end
             end
 
@@ -954,8 +1024,9 @@ local BuiltWindow = (function(options)
             local title = controlOptions.Name or controlOptions.Title
             assert(type(title) == "string" and title ~= "", "Toggle Name is required")
 
-            local callback = controlOptions.Callback or controlOptions.callback
-            assert(callback == nil or type(callback) == "function", "Toggle Callback must be a function")
+            local rawCallback = controlOptions.Callback or controlOptions.callback
+            assert(rawCallback == nil or type(rawCallback) == "function", "Toggle Callback must be a function")
+            local callback = WrapCallback("Toggle", title, rawCallback)
 
             local stateKey = AllocateStateKey(tabName, title, controlOptions.SaveKey)
             if pendingSavedToggleStates[stateKey] ~= nil then
@@ -994,9 +1065,7 @@ local BuiltWindow = (function(options)
                 Flag = flag,
                 StateKey = stateKey,
             }
-            if type(flag) == "string" and flag ~= "" then
-                ConfigStore.flags[flag] = control
-            end
+            attachControlLifecycle(control, item, controlOptions, stateKey, "toggle")
 
             function control:GetValue()
                 return toggleStates[stateKey] == true
@@ -1018,6 +1087,81 @@ local BuiltWindow = (function(options)
 
         function tab:GetToggle(toggleName)
             return toggleStates[tabName .. ":" .. toggleName] == true
+        end
+
+        function tab:Remove()
+            if not RegisteredTabs[tabName] then
+                return false
+            end
+
+            RegisteredTabs[tabName] = nil
+            if window.Tabs then
+                window.Tabs[tabName] = nil
+            end
+
+            for i = #navItems, 1, -1 do
+                if navItems[i] == navItem or navItems[i].Name == tabName then
+                    local removedNav = table.remove(navItems, i)
+                    if removedNav and removedNav.Button then
+                        pcall(function()
+                            removedNav.Button:Destroy()
+                        end)
+                    end
+                end
+            end
+
+            for _, flagInfo in ipairs(tabFlags) do
+                if ConfigStore.flags[flagInfo.name] == flagInfo.control then
+                    ConfigStore.flags[flagInfo.name] = nil
+                end
+            end
+            table.clear(tabFlags)
+
+            for _, kb in ipairs(tabKeybindEntries) do
+                for i = #ConfigStore.customKeybinds, 1, -1 do
+                    if ConfigStore.customKeybinds[i] == kb then
+                        table.remove(ConfigStore.customKeybinds, i)
+                    end
+                end
+            end
+            table.clear(tabKeybindEntries)
+
+            for _, sKey in ipairs(tabStateKeys) do
+                controlsByKey[sKey] = nil
+                apiToggleKeys[sKey] = nil
+                usedStateKeys[sKey] = nil
+            end
+            table.clear(tabStateKeys)
+
+            local hasModuleTabs = false
+            local fallbackTab = nil
+            for _, remaining in ipairs(navItems) do
+                if remaining.Name ~= "Settings" and RegisteredTabs[remaining.Name] then
+                    hasModuleTabs = true
+                    if not fallbackTab then
+                        fallbackTab = remaining.Name
+                    end
+                end
+            end
+            if modulesSectionLabel then
+                modulesSectionLabel.Visible = hasModuleTabs
+            end
+
+            if activePage == tabName then
+                if fallbackTab then
+                    ShowPage(fallbackTab)
+                elseif RegisteredTabs["Settings"] then
+                    ShowPage("Settings")
+                else
+                    ClearPageRows()
+                    activePage = nil
+                    currentSidebarTarget = nil
+                    UI.PageTitleLabel.Text = "Welcome"
+                    UI.ActiveTabHeaderLabel.Text = window.Name
+                end
+            end
+
+            return true
         end
 
         local isFirstApiTab = next(self.Tabs or {}) == nil
@@ -1051,6 +1195,7 @@ local BuiltWindow = (function(options)
         table.clear(unloadCallbacks)
         table.clear(ConfigStore.customKeybinds)
         table.clear(ConfigStore.flags)
+        table.clear(controlsByKey)
 
         ClearRowConnections()
         for _, connection in ipairs(persistentConnections) do
@@ -1073,7 +1218,7 @@ local BuiltWindow = (function(options)
         YanzHubUI:Destroy()
     end
 
-    if not clearDefaultTabs and RegisteredTabs["General"] then
+    if showDemoTabs and RegisteredTabs["General"] then
         ShowPage("General")
     elseif not activePage then
         UI.PageTitleLabel.Text = "Welcome"
@@ -1094,4 +1239,14 @@ return {
     end,
     ResetSettings = ResetRuntimeSettings,
     GetSettingsStatus = GetRuntimeSettingsStatus,
+    RefreshThemes = function(updatedThemeName)
+        if isRuntimeDestroyed then
+            return
+        end
+        if updatedThemeName and currentThemeName == updatedThemeName and ApplyTheme then
+            ApplyTheme(updatedThemeName, false, true)
+        elseif activePage == "Settings" and ScheduleRender then
+            ScheduleRender("Settings")
+        end
+    end,
 }

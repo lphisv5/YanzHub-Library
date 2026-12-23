@@ -6,7 +6,10 @@ local SharedState = {
 local activeRuntime = nil
 
 local YanzHubLibrary = {
-    Version = "2.3.0",
+    Version = YANZHUB_VERSION,
+    Build = YANZHUB_BUILD,
+    ApiVersion = YANZHUB_API_VERSION,
+    SchemaVersion = YANZHUB_SCHEMA_VERSION,
     Name = "Yanz Hub UI Library",
     Flags = SharedState.Flags,
 }
@@ -17,6 +20,18 @@ end
 
 function YanzHubLibrary:GetIcons()
     return IconEngine.GetNames()
+end
+
+function YanzHubLibrary:AddTheme(themeName, palette)
+    local registered = RegisterCustomTheme(themeName, palette)
+    if activeRuntime and activeRuntime.Alive() and type(activeRuntime.RefreshThemes) == "function" then
+        activeRuntime.RefreshThemes(themeName)
+    end
+    return registered
+end
+
+function YanzHubLibrary:GetThemes()
+    return GetThemeNames()
 end
 
 function YanzHubLibrary:SaveSettings()
@@ -40,7 +55,9 @@ function YanzHubLibrary:GetSettingsStatus()
     local rf = ResolveExecutorFunction(readfile, read_file, "readfile", "read_file")
     local wf = ResolveExecutorFunction(writefile, write_file, "writefile", "write_file")
     return {
-        Version = 4,
+        Version = YANZHUB_SCHEMA_VERSION,
+        LibraryVersion = YANZHUB_VERSION,
+        ApiVersion = YANZHUB_API_VERSION,
         File = "YanzHub_Settings.json",
         CanRead = type(rf) == "function",
         CanWrite = type(wf) == "function",
