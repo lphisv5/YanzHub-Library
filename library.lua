@@ -7127,14 +7127,33 @@ function EmotesIntegration.BuildAdapter()
 
     local function ActivateSubTab(name)
         CloseAllDropdowns()
+        local changed = (EmotesIntegration.activeSubTab ~= name)
         EmotesIntegration.activeSubTab = name
         for n, t in pairs(subTabs) do
             local active = (n == name)
             t.Scroll.Visible = active
-            t.Indicator.Visible = active
             t.Button.TextColor3 = active and THEME.TextPrimary or THEME.TextSecondary
             TweenService:Create(t.Button, TWEEN_FAST, {
                 BackgroundColor3 = active and THEME.CardHover or THEME.Card
+            }):Play()
+            if active then
+                t.Indicator.Visible = true
+                if changed then
+                    t.Indicator.Size = UDim2.new(0, 0, 0, 2)
+                    t.Indicator.Position = UDim2.new(0.5, 0, 1, -3)
+                    TweenService:Create(t.Indicator, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(1, -20, 0, 2),
+                        Position = UDim2.new(0, 10, 1, -3),
+                    }):Play()
+                end
+            else
+                t.Indicator.Visible = false
+            end
+        end
+        if changed and content and content.Parent then
+            content.Position = UDim2.new(0, 0, 0, 50)
+            TweenService:Create(content, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                Position = UDim2.new(0, 0, 0, 42)
             }):Play()
         end
     end
@@ -8091,7 +8110,8 @@ function EmotesIntegration.BuildAdapter()
     topControls.BackgroundColor3 = THEME.Card
     topControls.BackgroundTransparency = GetCardTransparency(false)
     topControls.BorderSizePixel = 0
-    topControls.Size = UDim2.new(0.95, 0, 0, 112)
+    topControls.Size = UDim2.new(0.95, 0, 0, 0)
+    topControls.AutomaticSize = Enum.AutomaticSize.Y
     topControls.ZIndex = 8
     topControls:SetAttribute("YanzCard", true)
     AddCorner(topControls, 10)
@@ -8151,18 +8171,20 @@ function EmotesIntegration.BuildAdapter()
     playIdBtn.ZIndex = 10
     AddCorner(playIdBtn, 7)
 
-    -- Row 2: Mode pills (All | Favs | Owned | Anims)
+    -- Row 2: Mode pills (All | Favs | Owned | Anims) — auto-wraps 4 → 2 cols
     local modeRow = Instance.new("Frame")
     modeRow.Parent = topControls
     modeRow.LayoutOrder = 2
     modeRow.BackgroundTransparency = 1
-    modeRow.Size = UDim2.new(1, 0, 0, 26)
+    modeRow.Size = UDim2.new(1, 0, 0, 0)
+    modeRow.AutomaticSize = Enum.AutomaticSize.Y
     modeRow.ZIndex = 9
 
-    local modeLayout = Instance.new("UIListLayout")
-    modeLayout.FillDirection = Enum.FillDirection.Horizontal
+    local modeLayout = Instance.new("UIGridLayout")
+    modeLayout.CellSize = UDim2.new(0.238, 0, 0, 26)
+    modeLayout.CellPadding = UDim2.new(0.016, 0, 0, 6)
     modeLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    modeLayout.Padding = UDim.new(0, 6)
+    modeLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
     modeLayout.Parent = modeRow
 
     local modeButtons = {}
@@ -8176,67 +8198,94 @@ function EmotesIntegration.BuildAdapter()
     local function StyleModeButtons()
         for id, b in pairs(modeButtons) do
             local active = (browserState.mode == id)
-            b.BackgroundColor3 = active and THEME.Accent or THEME.Elevated
-            b.TextColor3 = active and THEME.AccentInverse or THEME.TextSecondary
+            TweenService:Create(b, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundColor3 = active and THEME.Accent or THEME.Elevated,
+                TextColor3 = active and THEME.AccentInverse or THEME.TextSecondary,
+            }):Play()
         end
     end
 
-    -- Row 3: Quick action strip (Stop, Walk, Speed, Random, Reload, Wheel)
-    local actionRow = Instance.new("ScrollingFrame")
+    -- Row 3: Quick action strip — auto-wraps cleanly so AutoReload is NEVER clipped!
+    local actionRow = Instance.new("Frame")
     actionRow.Parent = topControls
     actionRow.LayoutOrder = 3
     actionRow.BackgroundTransparency = 1
     actionRow.BorderSizePixel = 0
-    actionRow.Size = UDim2.new(1, 0, 0, 26)
-    actionRow.CanvasSize = UDim2.new(0, 0, 0, 0)
-    actionRow.AutomaticCanvasSize = Enum.AutomaticSize.X
-    actionRow.ScrollingDirection = Enum.ScrollingDirection.X
-    actionRow.ScrollBarThickness = 0
-    actionRow.ClipsDescendants = true
+    actionRow.Size = UDim2.new(1, 0, 0, 0)
+    actionRow.AutomaticSize = Enum.AutomaticSize.Y
     actionRow.ZIndex = 9
 
-    local actionLayout = Instance.new("UIListLayout")
-    actionLayout.FillDirection = Enum.FillDirection.Horizontal
+    local actionLayout = Instance.new("UIGridLayout")
+    actionLayout.CellSize = UDim2.new(0.238, 0, 0, 24)
+    actionLayout.CellPadding = UDim2.new(0.016, 0, 0, 5)
     actionLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    actionLayout.Padding = UDim.new(0, 5)
-    actionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    actionLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
     actionLayout.Parent = actionRow
 
-    local function MakeMiniBtn(label, order, width)
+    local function BindButtonMicroAnim(btn)
+        local scale = Instance.new("UIScale")
+        scale.Scale = 1
+        scale.Parent = btn
+        btn.MouseEnter:Connect(function()
+            if btn.Parent then
+                TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
+            end
+        end)
+        btn.MouseLeave:Connect(function()
+            if btn.Parent then
+                TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+            end
+        end)
+        btn.MouseButton1Down:Connect(function()
+            if btn.Parent then
+                TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+            end
+        end)
+        btn.MouseButton1Up:Connect(function()
+            if btn.Parent then
+                TweenService:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
+            end
+        end)
+    end
+    BindButtonMicroAnim(playIdBtn)
+
+    local function MakeMiniBtn(label, order)
         local b = Instance.new("TextButton")
         b.Parent = actionRow
         b.LayoutOrder = order
-        b.Size = UDim2.new(0, width or 56, 0, 24)
+        b.Size = UDim2.new(0, 64, 0, 24)
         b.AutoButtonColor = false
         b.Font = Enum.Font.GothamBold
         b.Text = label
         b.TextColor3 = THEME.TextPrimary
         b.TextSize = 10
+        b.TextTruncate = Enum.TextTruncate.AtEnd
         StyleControl(b, 6)
+        BindButtonMicroAnim(b)
         return b
     end
 
-    local stopBtn = MakeMiniBtn("■ Stop", 1, 56)
-    local walkBtn = MakeMiniBtn("Walk: OFF", 2, 68)
-    local speedToggleBtn = MakeMiniBtn("Speed: OFF", 3, 74)
+    local stopBtn = MakeMiniBtn("■ Stop", 1)
+    local walkBtn = MakeMiniBtn("Walk: OFF", 2)
+    local speedToggleBtn = MakeMiniBtn("Speed: OFF", 3)
 
     local speedInput = Instance.new("TextBox")
     speedInput.Parent = actionRow
     speedInput.LayoutOrder = 4
-    speedInput.Size = UDim2.new(0, 42, 0, 24)
+    speedInput.Size = UDim2.new(0, 48, 0, 24)
     speedInput.Font = Enum.Font.GothamBold
     speedInput.Text = "1"
-    speedInput.PlaceholderText = "1.0"
+    speedInput.PlaceholderText = "Speed 1.0"
     speedInput.PlaceholderColor3 = THEME.TextMuted
     speedInput.TextColor3 = THEME.TextPrimary
     speedInput.TextSize = 10
     speedInput.ClearTextOnFocus = false
     StyleControl(speedInput, 6)
 
-    local randomBtn = MakeMiniBtn("Random", 5, 58)
-    local reloadBtn = MakeMiniBtn("Reload", 6, 56)
-    local wheelBtn = MakeMiniBtn("Wheel", 7, 52)
-    local autoReloadBtn = MakeMiniBtn("AutoReload: OFF", 8, 92)
+    local randomBtn = MakeMiniBtn("Random", 5)
+    local reloadBtn = MakeMiniBtn("Reload", 6)
+    local wheelBtn = MakeMiniBtn("Wheel", 7)
+    local autoReloadBtn = MakeMiniBtn("AutoReload: OFF", 8)
 
     local statusLabel = Instance.new("TextLabel")
     statusLabel.Name = "EmoteBrowserStatus"
@@ -8269,6 +8318,66 @@ function EmotesIntegration.BuildAdapter()
     gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
     gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
     gridLayout.Parent = gridFrame
+
+    -- Responsive auto-layout updater (runs immediately + on every window resize)
+    local function ApplyResponsiveLayout()
+        local w = panel.AbsoluteSize.X
+        if w <= 0 then return end
+
+        -- Compact sub-tab bar padding when window gets narrow
+        local compactTabs = (w < 540)
+        for _, t in pairs(subTabs) do
+            if t.Button and t.Button.Parent then
+                t.Button.TextSize = compactTabs and 11 or 12
+                local pad = t.Button:FindFirstChildOfClass("UIPadding")
+                if pad then
+                    local px = compactTabs and 9 or 14
+                    pad.PaddingLeft = UDim.new(0, px)
+                    pad.PaddingRight = UDim.new(0, px)
+                end
+            end
+        end
+
+        -- Mode pills: 4 cols wide, 2×2 narrow
+        if w >= 380 then
+            modeLayout.CellSize = UDim2.new(0.238, 0, 0, 26)
+            modeLayout.CellPadding = UDim2.new(0.016, 0, 0, 6)
+        else
+            modeLayout.CellSize = UDim2.new(0.485, 0, 0, 26)
+            modeLayout.CellPadding = UDim2.new(0.03, 0, 0, 6)
+        end
+
+        -- Quick action buttons: 8 cols on huge, 4 cols (2 neat rows) on normal, 2 cols on tiny
+        if w >= 720 then
+            actionLayout.CellSize = UDim2.new(0.116, 0, 0, 24)
+            actionLayout.CellPadding = UDim2.new(0.01, 0, 0, 5)
+        elseif w >= 380 then
+            actionLayout.CellSize = UDim2.new(0.238, 0, 0, 24)
+            actionLayout.CellPadding = UDim2.new(0.016, 0, 0, 5)
+        else
+            actionLayout.CellSize = UDim2.new(0.485, 0, 0, 24)
+            actionLayout.CellPadding = UDim2.new(0.03, 0, 0, 5)
+        end
+
+        -- Emote cards grid: auto 4 / 3 / 2 / 1 columns based on panel width
+        local innerW = w * 0.95
+        if innerW >= 620 then
+            gridLayout.CellSize = UDim2.new(0.235, 0, 0, 110)
+            gridLayout.CellPadding = UDim2.new(0.02, 0, 0, 8)
+        elseif innerW >= 370 then
+            gridLayout.CellSize = UDim2.new(0.315, 0, 0, 108)
+            gridLayout.CellPadding = UDim2.new(0.025, 0, 0, 8)
+        elseif innerW >= 230 then
+            gridLayout.CellSize = UDim2.new(0.48, 0, 0, 106)
+            gridLayout.CellPadding = UDim2.new(0.04, 0, 0, 8)
+        else
+            gridLayout.CellSize = UDim2.new(1, 0, 0, 104)
+            gridLayout.CellPadding = UDim2.new(0, 0, 0, 8)
+        end
+    end
+
+    panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(ApplyResponsiveLayout)
+    task.defer(ApplyResponsiveLayout)
 
     -- Pagination Bar
     local pageBar = Instance.new("Frame")
@@ -8513,16 +8622,43 @@ function EmotesIntegration.BuildAdapter()
                 metaLbl.TextTruncate = Enum.TextTruncate.AtEnd
                 metaLbl.ZIndex = 10
 
+                local cardScale = Instance.new("UIScale")
+                cardScale.Scale = 0.88
+                cardScale.Parent = card
+                local staggerDelay = math.min((i - startIdx) * 0.018, 0.18)
+                task.delay(staggerDelay, function()
+                    if card and card.Parent and cardScale and cardScale.Parent then
+                        TweenService:Create(cardScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                            Scale = 1
+                        }):Play()
+                    end
+                end)
+
+                local favScale = Instance.new("UIScale")
+                favScale.Scale = 1
+                favScale.Parent = favBtn
+
                 card.MouseEnter:Connect(function()
+                    if card.Parent and cardScale.Parent then
+                        TweenService:Create(cardScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
+                    end
                     if tostring(browserState.playingId) ~= idStr then
                         TweenService:Create(card, TWEEN_FAST, { BackgroundColor3 = THEME.CardHover }):Play()
                         TweenService:Create(cardStroke, TWEEN_FAST, { Color = THEME.BorderBright }):Play()
                     end
                 end)
                 card.MouseLeave:Connect(function()
+                    if card.Parent and cardScale.Parent then
+                        TweenService:Create(cardScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                    end
                     local activeNow = tostring(browserState.playingId) == idStr
                     TweenService:Create(card, TWEEN_FAST, { BackgroundColor3 = activeNow and THEME.CardHover or THEME.Card }):Play()
                     TweenService:Create(cardStroke, TWEEN_FAST, { Color = activeNow and THEME.Accent or THEME.Border }):Play()
+                end)
+                card.MouseButton1Down:Connect(function()
+                    if card.Parent and cardScale.Parent then
+                        TweenService:Create(cardScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+                    end
                 end)
 
                 card.MouseButton1Click:Connect(function()
@@ -8551,6 +8687,10 @@ function EmotesIntegration.BuildAdapter()
                 end)
 
                 favBtn.MouseButton1Click:Connect(function()
+                    if favScale and favScale.Parent then
+                        favScale.Scale = 1.32
+                        TweenService:Create(favScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                    end
                     if item.isAnim then
                         if sys.ToggleFavoriteAnimation then sys.ToggleFavoriteAnimation(item.raw) end
                     else
@@ -8562,11 +8702,14 @@ function EmotesIntegration.BuildAdapter()
         end
     end
 
+    BindButtonMicroAnim(prevBtn)
+    BindButtonMicroAnim(nextBtn)
+
     for idx, def in ipairs(modeDefs) do
         local mb = Instance.new("TextButton")
         mb.Parent = modeRow
         mb.LayoutOrder = idx
-        mb.Size = UDim2.new(0.235, 0, 1, 0)
+        mb.Size = UDim2.new(0.238, 0, 0, 26)
         mb.BackgroundColor3 = (def.id == browserState.mode) and THEME.Accent or THEME.Elevated
         mb.BorderSizePixel = 0
         mb.AutoButtonColor = false
@@ -8578,6 +8721,7 @@ function EmotesIntegration.BuildAdapter()
         mb.ZIndex = 10
         AddCorner(mb, 6)
         AddStroke(mb, THEME.Border)
+        BindButtonMicroAnim(mb)
         modeButtons[def.id] = mb
         mb.MouseButton1Click:Connect(function()
             browserState.mode = def.id
@@ -8703,6 +8847,7 @@ function EmotesIntegration.BuildAdapter()
     end)
 
     EmotesIntegration.RefreshBrowser = function()
+        ApplyResponsiveLayout()
         StyleModeButtons()
         RenderBrowserPage()
     end
