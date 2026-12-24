@@ -100,53 +100,23 @@ The Emotes module is fetched at runtime from the raw GitHub URL shown above. The
 Use this standalone script to download and load the latest `library.lua` from the repository's `main` branch, then create a YanzHub window. Copy it into your supported Luau execution environment:
 
 ```lua
-local LIBRARY_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
-
-local function loadYanzHubLibrary()
-    local success, source = pcall(function()
-        return game:HttpGet(LIBRARY_URL)
-    end)
-
-    if not success or type(source) ~= "string" or source == "" then
-        error("YanzHub Library: failed to download library.lua")
-    end
-
-    local compileSuccess, libraryChunk = pcall(loadstring, source)
-    if not compileSuccess or type(libraryChunk) ~= "function" then
-        error("YanzHub Library: failed to compile library.lua: " .. tostring(libraryChunk))
-    end
-
-    local runSuccess, Library = pcall(libraryChunk)
-    if not runSuccess or type(Library) ~= "table" then
-        error("YanzHub Library: failed to initialize: " .. tostring(Library))
-    end
-
-    return Library
-end
-
-local Library = loadYanzHubLibrary()
+local Library = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
+))()
 
 local Window = Library:CreateWindow({
     Name = "My Hub",
     Author = "My Script",
     Theme = "Black",
-    Keybind = Enum.KeyCode.RightShift,
 })
 
-local MainTab = Window:CreateTab("Main", {
-    Icon = "general",
-    Order = 1,
-    Select = true,
-})
+local Tab = Window:CreateTab("Main", {Icon = "general", Select = true})
 
-MainTab:CreateSection("Getting Started")
-
-MainTab:CreateButton({
+Tab:CreateButton({
     Name = "Test Library",
-    Description = "Verify that the library loaded successfully.",
     ButtonText = "Test",
     Callback = function()
-        Window:Notify("YanzHub Library loaded successfully.", "My Hub")
+        Window:Notify("Library loaded successfully!", "My Hub")
     end,
 })
 ```
