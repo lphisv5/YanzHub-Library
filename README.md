@@ -115,7 +115,7 @@ Tab:CreateButton({
     Name = "Test",
     ButtonText = "Test",
     Callback = function()
-        Window:Notify("loaded successfully!", "My Hub")
+        Window:Notify("loaded successfully!", "Yanz Hub")
     end,
 })
 ```
