@@ -1,5 +1,11 @@
 # YanzHub UI Library
 
+### Welcome **YANZ | Community**
+
+- **↓** LINK INVITE **↓**
+
+> https://discord.gg/mNGeUVcjKB
+
 A modular Roblox Luau UI library with a built-in tab system, reusable controls, settings persistence, notifications, dialogs, and an integrated Emotes browser.
 
 **Repository:** https://github.com/lphisv5/YanzHub-Library  
@@ -331,8 +337,3 @@ The main library and Emotes module are loaded from the repository's `main` branc
 
 ---
 
-### Welcome **YANZ | Community**
-
-- **↓** LINK INVITE **↓**
-
-> https://discord.gg/mNGeUVcjKB
