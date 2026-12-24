@@ -120,6 +120,7 @@ Tab:CreateButton({
     end,
 })
 ```
+<img width="993" height="647" alt="image" src="https://github.com/user-attachments/assets/af869f7a-7f97-471b-8936-c88f5dc5991d" />
 
 **Notes:**
 - This loads `library.lua` from the latest commit on `main`; it does not pin a specific version.
