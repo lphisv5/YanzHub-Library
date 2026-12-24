@@ -4,8 +4,7 @@
 - **↓** LINK INVITE **↓**
 > https://discord.gg/mNGeUVcjKB
 
-**Repository:** https://github.com/lphisv5/YanzHub-Library  
-**Current library API version:** `2.3.0`
+**library API version:** `2.3.0`
 
 ## Contents
 
