@@ -491,7 +491,8 @@ local Assets = (function()
     }
 end)()
 
--- [ DUAL THEME SYSTEM (BLACK & WHITE), LAYOUT & MOTION ]
+-- [ EXTERNAL THEME SYSTEM (loaded from themes.lua), LAYOUT & MOTION ]
+local THEMES_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/themes.lua"
 local WINDOW_RADIUS = 12
 local SIDEBAR_WIDTH = 212
 local HEADER_HEIGHT = 54
@@ -501,55 +502,161 @@ local MIN_WINDOW_WIDTH = 560
 local MIN_WINDOW_HEIGHT = 380
 local DEFAULT_SIZE = UDim2.new(0, DEFAULT_WIDTH, 0, DEFAULT_HEIGHT)
 
-local THEMES = {
-    Black = {
-        Void = Color3.fromRGB(7, 7, 9),                -- Deepest pitch black
-        TopBar = Color3.fromRGB(9, 9, 11),             -- Opaque matte header
-        Sidebar = Color3.fromRGB(10, 10, 12),          -- Matte carbon sidebar
-        Canvas = Color3.fromRGB(12, 12, 15),           -- Content backdrop
-        Card = Color3.fromRGB(18, 18, 21),             -- Surface card
-        CardHover = Color3.fromRGB(24, 24, 29),        -- Card hover state
-        Elevated = Color3.fromRGB(30, 30, 36),         -- Pills, badges, switches
-        Border = Color3.fromRGB(36, 36, 43),           -- 1px hairline divider
-        BorderBright = Color3.fromRGB(68, 68, 80),     -- Active/hover hairline
-        TextPrimary = Color3.fromRGB(246, 246, 248),   -- Crisp off-white
-        TextSecondary = Color3.fromRGB(142, 142, 154), -- Zinc gray
-        TextMuted = Color3.fromRGB(88, 88, 98),        -- Metadata / section labels
-        Accent = Color3.fromRGB(255, 255, 255),        -- Pure white accent
-        AccentInverse = Color3.fromRGB(9, 9, 11),      -- Black text/knob on white
-        ActiveTab = Color3.fromRGB(24, 24, 28),        -- Selected sidebar row
-        Success = Color3.fromRGB(74, 222, 128),        -- Online / Current game
-        Danger = Color3.fromRGB(248, 113, 113),        -- Close hover / error
-        DangerSurface = Color3.fromRGB(44, 18, 22),    -- Subtle crimson tint
+-- Minimal offline fallback (replaced immediately by themes.lua when fetched)
+local FALLBACK_THEMES = {
+    Dark = {
+        Void = Color3.fromRGB(9, 10, 10),
+        TopBar = Color3.fromRGB(11, 12, 12),
+        Sidebar = Color3.fromRGB(13, 14, 14),
+        Canvas = Color3.fromRGB(13, 14, 14),
+        Card = Color3.fromRGB(19, 20, 20),
+        CardHover = Color3.fromRGB(27, 28, 29),
+        Elevated = Color3.fromRGB(32, 33, 33),
+        Border = Color3.fromRGB(38, 39, 41),
+        BorderBright = Color3.fromRGB(74, 76, 80),
+        TextPrimary = Color3.fromRGB(236, 236, 238),
+        TextSecondary = Color3.fromRGB(148, 150, 156),
+        TextMuted = Color3.fromRGB(94, 96, 102),
+        Accent = Color3.fromRGB(236, 236, 238),
+        AccentInverse = Color3.fromRGB(13, 14, 14),
+        ActiveTab = Color3.fromRGB(26, 27, 28),
+        Success = Color3.fromRGB(74, 222, 128),
+        Danger = Color3.fromRGB(248, 113, 113),
+        DangerSurface = Color3.fromRGB(44, 18, 22),
         SpecularAlpha = 0.84,
+        IsLight = false,
+        Category = "Dark Themes",
+        Swatches = {
+            Color3.fromRGB(13, 14, 14),
+            Color3.fromRGB(19, 20, 20),
+            Color3.fromRGB(13, 14, 14),
+            Color3.fromRGB(236, 236, 238),
+        },
     },
-    White = {
-        Void = Color3.fromRGB(255, 255, 255),          -- Pure white
-        TopBar = Color3.fromRGB(250, 250, 252),        -- Clean matte top bar
-        Sidebar = Color3.fromRGB(244, 244, 247),       -- Soft alabaster sidebar
-        Canvas = Color3.fromRGB(255, 255, 255),        -- Crisp white canvas
-        Card = Color3.fromRGB(245, 245, 248),          -- Light surface card
-        CardHover = Color3.fromRGB(236, 236, 242),     -- Card hover state
-        Elevated = Color3.fromRGB(228, 228, 235),      -- Pills, badges, switches
-        Border = Color3.fromRGB(218, 218, 226),        -- 1px hairline divider
-        BorderBright = Color3.fromRGB(164, 164, 178),  -- Active/hover hairline
-        TextPrimary = Color3.fromRGB(14, 14, 18),      -- Deep ink black
-        TextSecondary = Color3.fromRGB(88, 88, 100),   -- Neutral slate
-        TextMuted = Color3.fromRGB(132, 132, 146),     -- Metadata / section labels
-        Accent = Color3.fromRGB(14, 14, 18),           -- Monochrome black accent
-        AccentInverse = Color3.fromRGB(255, 255, 255), -- White text/knob on black
-        ActiveTab = Color3.fromRGB(232, 232, 239),     -- Selected sidebar row
-        Success = Color3.fromRGB(22, 163, 74),         -- Crisp emerald green
-        Danger = Color3.fromRGB(220, 38, 38),          -- Crisp red
-        DangerSurface = Color3.fromRGB(254, 226, 226), -- Soft rose tint
-        SpecularAlpha = 0.96,
+    Light = {
+        Void = Color3.fromRGB(255, 255, 255),
+        TopBar = Color3.fromRGB(250, 250, 250),
+        Sidebar = Color3.fromRGB(244, 244, 246),
+        Canvas = Color3.fromRGB(247, 247, 247),
+        Card = Color3.fromRGB(255, 255, 255),
+        CardHover = Color3.fromRGB(240, 240, 242),
+        Elevated = Color3.fromRGB(235, 235, 238),
+        Border = Color3.fromRGB(220, 220, 225),
+        BorderBright = Color3.fromRGB(156, 156, 166),
+        TextPrimary = Color3.fromRGB(14, 14, 16),
+        TextSecondary = Color3.fromRGB(92, 92, 102),
+        TextMuted = Color3.fromRGB(136, 136, 146),
+        Accent = Color3.fromRGB(0, 0, 0),
+        AccentInverse = Color3.fromRGB(255, 255, 255),
+        ActiveTab = Color3.fromRGB(232, 232, 236),
+        Success = Color3.fromRGB(22, 163, 74),
+        Danger = Color3.fromRGB(220, 38, 38),
+        DangerSurface = Color3.fromRGB(254, 226, 226),
+        SpecularAlpha = 0.94,
+        IsLight = true,
+        Category = "Light Themes",
+        Swatches = {
+            Color3.fromRGB(247, 247, 247),
+            Color3.fromRGB(255, 255, 255),
+            Color3.fromRGB(247, 247, 247),
+            Color3.fromRGB(0, 0, 0),
+        },
     },
 }
 
-local currentThemeName = "Black"
+local ThemePack = nil
+local THEMES = FALLBACK_THEMES
+local THEME_ORDER = { "Dark", "Light" }
+local THEME_ALIASES = { Black = "Dark", White = "Light" }
+local THEME_CATEGORIES = { "Color Themes", "Dark Themes", "Light Themes", "Custom Themes" }
+local customThemesStore = {}
+
+local function LoadExternalThemes()
+    local ok, source = pcall(Assets.FetchAsync, THEMES_URL)
+    if not ok or type(source) ~= "string" or source == "" then
+        return false
+    end
+    local parseOk, chunk = pcall(loadstring, source, "@YanzHubThemes")
+    if not parseOk or type(chunk) ~= "function" then
+        return false
+    end
+    local runOk, pack = pcall(chunk)
+    if not runOk or type(pack) ~= "table" or type(pack.Themes) ~= "table" then
+        return false
+    end
+    ThemePack = pack
+    THEMES = pack.Themes
+    if type(pack.Order) == "table" and #pack.Order > 0 then
+        THEME_ORDER = pack.Order
+    end
+    if type(pack.Aliases) == "table" then
+        THEME_ALIASES = pack.Aliases
+    end
+    if type(pack.Categories) == "table" and #pack.Categories > 0 then
+        THEME_CATEGORIES = pack.Categories
+    end
+    return true
+end
+LoadExternalThemes()
+
+local function ResolveThemeName(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    if THEMES[name] then return name end
+    local aliased = THEME_ALIASES[name]
+    if aliased and THEMES[aliased] then
+        return aliased
+    end
+    return nil
+end
+
+local function BlendColor(a, b, t)
+    return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
+end
+
+local function BuildCustomThemePalette(bg, surface, accent, textPrimary)
+    if ThemePack and type(ThemePack.BuildCustomTheme) == "function" then
+        return ThemePack.BuildCustomTheme(bg, surface, accent, textPrimary)
+    end
+    bg = bg or Color3.fromRGB(16, 18, 24)
+    surface = surface or BlendColor(bg, Color3.new(1, 1, 1), 0.08)
+    accent = accent or Color3.fromRGB(138, 196, 239)
+    textPrimary = textPrimary or Color3.fromRGB(240, 242, 248)
+    local lum = 0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B
+    local isLight = lum > 0.55
+    local opp = isLight and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+    local accentLum = 0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B
+    return {
+        Void = BlendColor(bg, isLight and Color3.new(1, 1, 1) or Color3.new(0, 0, 0), 0.25),
+        TopBar = BlendColor(bg, opp, 0.03),
+        Sidebar = bg,
+        Canvas = bg,
+        Card = surface,
+        CardHover = BlendColor(surface, opp, isLight and 0.06 or 0.09),
+        Elevated = BlendColor(surface, opp, isLight and 0.10 or 0.14),
+        Border = BlendColor(surface, opp, isLight and 0.16 or 0.18),
+        BorderBright = BlendColor(accent, surface, 0.35),
+        TextPrimary = textPrimary,
+        TextSecondary = BlendColor(textPrimary, bg, 0.38),
+        TextMuted = BlendColor(textPrimary, bg, 0.58),
+        Accent = accent,
+        AccentInverse = (accentLum > 0.55) and Color3.fromRGB(12, 12, 16) or Color3.fromRGB(255, 255, 255),
+        ActiveTab = BlendColor(surface, bg, 0.25),
+        Success = isLight and Color3.fromRGB(22, 163, 74) or Color3.fromRGB(74, 222, 128),
+        Danger = isLight and Color3.fromRGB(220, 38, 38) or Color3.fromRGB(248, 113, 113),
+        DangerSurface = isLight and Color3.fromRGB(254, 226, 226) or Color3.fromRGB(52, 22, 26),
+        SpecularAlpha = isLight and 0.92 or 0.78,
+        IsLight = isLight,
+        IsCustom = true,
+        Category = "Custom Themes",
+        Swatches = { bg, surface, accent, textPrimary },
+    }
+end
+
+local currentThemeName = "Dark"
+local currentThemeCategory = "Color Themes"
 local transparentBgEnabled = false
 local THEME = {}
-for k, v in pairs(THEMES.Black) do THEME[k] = v end
+for k, v in pairs(THEMES.Dark or FALLBACK_THEMES.Dark) do THEME[k] = v end
 
 -- [ FULL SETTINGS PERSISTENCE v4 — ALL CONTROLS & UI PREFERENCES ]
 local loadedSettings = {
@@ -680,8 +787,30 @@ do
 
         local savedUI = {}
         if type(decoded.UI) == "table" then
-            if type(decoded.UI.Theme) == "string" and THEMES[decoded.UI.Theme] then
-                savedUI.Theme = decoded.UI.Theme
+            if type(decoded.UI.CustomThemes) == "table" then
+                savedUI.CustomThemes = {}
+                for cName, cData in pairs(decoded.UI.CustomThemes) do
+                    if type(cName) == "string" and cName ~= "" and type(cData) == "table" then
+                        local bg = HexToColor3(cData.Bg)
+                        local surf = HexToColor3(cData.Surface)
+                        local acc = HexToColor3(cData.Accent)
+                        local txt = HexToColor3(cData.Text)
+                        if bg and surf and acc and txt then
+                            savedUI.CustomThemes[cName] = {
+                                Bg = Color3ToHex(bg),
+                                Surface = Color3ToHex(surf),
+                                Accent = Color3ToHex(acc),
+                                Text = Color3ToHex(txt),
+                            }
+                            customThemesStore[cName] = savedUI.CustomThemes[cName]
+                            THEMES[cName] = BuildCustomThemePalette(bg, surf, acc, txt)
+                        end
+                    end
+                end
+            end
+            local resolvedTheme = ResolveThemeName(decoded.UI.Theme)
+            if resolvedTheme then
+                savedUI.Theme = resolvedTheme
             end
             if type(decoded.UI.TransparentBackground) == "boolean" then
                 savedUI.TransparentBackground = decoded.UI.TransparentBackground
@@ -2180,26 +2309,15 @@ function TabModules.Settings(ctx)
         Order = 12,
         Items = {
             {
+                section = "THEME",
+            },
+            {
                 title = "Theme",
-                description = "Switch between Black and White themes",
-                segmented = {
-                    {
-                        label = "Black",
-                        value = "Black",
-                        swatch = Color3.fromRGB(14, 14, 18),
-                    },
-                    {
-                        label = "White",
-                        value = "White",
-                        swatch = Color3.fromRGB(248, 248, 250),
-                    },
-                },
-                getValue = function()
-                    return ctx.GetTheme()
-                end,
-                onSelect = function(themeName)
-                    ctx.SetTheme(themeName)
-                end,
+                description = "Overall colour scheme applied to the entire application",
+                themeGrid = true,
+            },
+            {
+                section = "Interface",
             },
             {
                 title = "Transparent Background",
@@ -3319,9 +3437,22 @@ SaveSettings = function()
     local savedKeybinds = mergeStore(ConfigStore.pendingKeybinds, ConfigStore.keybinds)
     local savedColors = mergeStore(ConfigStore.pendingColors, ConfigStore.colors)
 
+    local savedCustomThemes = {}
+    for cName, cData in pairs(customThemesStore) do
+        if type(cName) == "string" and type(cData) == "table" then
+            savedCustomThemes[cName] = {
+                Bg = cData.Bg,
+                Surface = cData.Surface,
+                Accent = cData.Accent,
+                Text = cData.Text,
+            }
+        end
+    end
+
     local winterState = (Winter3D and type(Winter3D.GetState) == "function") and Winter3D.GetState() or {}
     local uiSettings = {
         Theme = currentThemeName,
+        CustomThemes = savedCustomThemes,
         TransparentBackground = transparentBgEnabled == true,
         DisableNotifications = notificationsDisabled == true,
         ToggleKey = (typeof(windowToggleKey) == "EnumItem") and windowToggleKey.Name or "RightShift",
@@ -5033,6 +5164,769 @@ local function SetSidebarSelection(targetName)
     end
 end
 
+local function OpenCustomThemeModal()
+    local existing = UI.MainFrame:FindFirstChild("YanzCustomThemeModal")
+    if existing then existing:Destroy() end
+
+    local overlay = Instance.new("TextButton")
+    overlay.Name = "YanzCustomThemeModal"
+    overlay.Parent = UI.MainFrame
+    overlay.Size = UDim2.new(1, 0, 1, 0)
+    overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+    overlay.BackgroundTransparency = 0.45
+    overlay.BorderSizePixel = 0
+    overlay.Text = ""
+    overlay.AutoButtonColor = false
+    overlay.Active = true
+    overlay.ZIndex = 160
+
+    local modal = Instance.new("Frame")
+    modal.Parent = overlay
+    modal.AnchorPoint = Vector2.new(0.5, 0.5)
+    modal.Position = UDim2.fromScale(0.5, 0.5)
+    modal.Size = UDim2.fromOffset(360, 344)
+    modal.BackgroundColor3 = THEME.Sidebar
+    modal.BorderSizePixel = 0
+    modal.Active = true
+    modal.ZIndex = 161
+    local mCorner = Instance.new("UICorner")
+    mCorner.CornerRadius = UDim.new(0, 12)
+    mCorner.Parent = modal
+    local mStroke = Instance.new("UIStroke")
+    mStroke.Color = THEME.BorderBright
+    mStroke.Thickness = 1
+    mStroke.Parent = modal
+
+    local mScale = Instance.new("UIScale")
+    mScale.Scale = 0.92
+    mScale.Parent = modal
+    TweenService:Create(mScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+
+    local mPad = Instance.new("UIPadding")
+    mPad.PaddingTop = UDim.new(0, 16)
+    mPad.PaddingBottom = UDim.new(0, 16)
+    mPad.PaddingLeft = UDim.new(0, 16)
+    mPad.PaddingRight = UDim.new(0, 16)
+    mPad.Parent = modal
+
+    local mTitle = Instance.new("TextLabel")
+    mTitle.Parent = modal
+    mTitle.BackgroundTransparency = 1
+    mTitle.Size = UDim2.new(1, -28, 0, 20)
+    mTitle.Font = Enum.Font.GothamBold
+    mTitle.Text = "Add Custom Theme"
+    mTitle.TextColor3 = THEME.TextPrimary
+    mTitle.TextSize = 15
+    mTitle.TextXAlignment = Enum.TextXAlignment.Left
+    mTitle.ZIndex = 162
+
+    local mSub = Instance.new("TextLabel")
+    mSub.Parent = modal
+    mSub.BackgroundTransparency = 1
+    mSub.Position = UDim2.new(0, 0, 0, 22)
+    mSub.Size = UDim2.new(1, 0, 0, 16)
+    mSub.Font = Enum.Font.Gotham
+    mSub.Text = "Enter 4 hex colors to create and save your theme"
+    mSub.TextColor3 = THEME.TextSecondary
+    mSub.TextSize = 11
+    mSub.TextXAlignment = Enum.TextXAlignment.Left
+    mSub.ZIndex = 162
+
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Parent = modal
+    closeBtn.AnchorPoint = Vector2.new(1, 0)
+    closeBtn.Position = UDim2.new(1, 0, 0, 0)
+    closeBtn.Size = UDim2.fromOffset(24, 24)
+    closeBtn.BackgroundColor3 = THEME.Elevated
+    closeBtn.BorderSizePixel = 0
+    closeBtn.AutoButtonColor = false
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.Text = "X"
+    closeBtn.TextColor3 = THEME.TextSecondary
+    closeBtn.TextSize = 11
+    closeBtn.ZIndex = 163
+    local cc = Instance.new("UICorner")
+    cc.CornerRadius = UDim.new(0, 6)
+    cc.Parent = closeBtn
+
+    local function dismiss()
+        if overlay and overlay.Parent then overlay:Destroy() end
+    end
+    closeBtn.MouseButton1Click:Connect(dismiss)
+    overlay.MouseButton1Click:Connect(function()
+        dismiss()
+    end)
+
+    -- Live 4-swatch preview bar
+    local previewFrame = Instance.new("Frame")
+    previewFrame.Parent = modal
+    previewFrame.Position = UDim2.new(0, 0, 0, 46)
+    previewFrame.Size = UDim2.new(1, 0, 0, 30)
+    previewFrame.BackgroundTransparency = 1
+    previewFrame.ClipsDescendants = true
+    previewFrame.ZIndex = 162
+    local pvCorner = Instance.new("UICorner")
+    pvCorner.CornerRadius = UDim.new(0, 6)
+    pvCorner.Parent = previewFrame
+    local pvStroke = Instance.new("UIStroke")
+    pvStroke.Color = THEME.BorderBright
+    pvStroke.Thickness = 1
+    pvStroke.Parent = previewFrame
+
+    local previewSwatches = {}
+    for i = 1, 4 do
+        local seg = Instance.new("Frame")
+        seg.Parent = previewFrame
+        seg.BorderSizePixel = 0
+        seg.Position = UDim2.new((i - 1) * 0.25, 0, 0, 0)
+        seg.Size = UDim2.new(0.251, 0, 1, 0)
+        seg.ZIndex = 162
+        previewSwatches[i] = seg
+    end
+
+    -- Name input
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Parent = modal
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Position = UDim2.new(0, 0, 0, 86)
+    nameLbl.Size = UDim2.new(0, 96, 0, 28)
+    nameLbl.Font = Enum.Font.GothamMedium
+    nameLbl.Text = "Theme Name"
+    nameLbl.TextColor3 = THEME.TextPrimary
+    nameLbl.TextSize = 11
+    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    nameLbl.ZIndex = 162
+
+    local nameBox = Instance.new("TextBox")
+    nameBox.Parent = modal
+    nameBox.Position = UDim2.new(0, 102, 0, 86)
+    nameBox.Size = UDim2.new(1, -102, 0, 28)
+    nameBox.BackgroundColor3 = THEME.Card
+    nameBox.BorderSizePixel = 0
+    nameBox.Font = Enum.Font.GothamMedium
+    nameBox.PlaceholderText = "e.g. Midnight Rose"
+    nameBox.PlaceholderColor3 = THEME.TextMuted
+    nameBox.Text = ""
+    nameBox.TextColor3 = THEME.TextPrimary
+    nameBox.TextSize = 11
+    nameBox.TextXAlignment = Enum.TextXAlignment.Left
+    nameBox.ClearTextOnFocus = false
+    nameBox.ZIndex = 162
+    local nbCorner = Instance.new("UICorner")
+    nbCorner.CornerRadius = UDim.new(0, 7)
+    nbCorner.Parent = nameBox
+    local nbStroke = Instance.new("UIStroke")
+    nbStroke.Color = THEME.Border
+    nbStroke.Thickness = 1
+    nbStroke.Parent = nameBox
+    local nbPad = Instance.new("UIPadding")
+    nbPad.PaddingLeft = UDim.new(0, 9)
+    nbPad.PaddingRight = UDim.new(0, 9)
+    nbPad.Parent = nameBox
+
+    local defaults = {
+        { label = "Background", hex = Color3ToHex(THEME.Canvas) },
+        { label = "Surface", hex = Color3ToHex(THEME.Elevated) },
+        { label = "Accent", hex = Color3ToHex(THEME.Accent) },
+        { label = "Text", hex = Color3ToHex(THEME.TextPrimary) },
+    }
+    local colorBoxes = {}
+    local colorChips = {}
+
+    local function syncPreview()
+        for i = 1, 4 do
+            local col = HexToColor3(colorBoxes[i].Text)
+            if col then
+                previewSwatches[i].BackgroundColor3 = col
+                colorChips[i].BackgroundColor3 = col
+            end
+        end
+    end
+
+    for i, item in ipairs(defaults) do
+        local yPos = 122 + (i - 1) * 35
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Parent = modal
+        lbl.BackgroundTransparency = 1
+        lbl.Position = UDim2.new(0, 0, 0, yPos)
+        lbl.Size = UDim2.new(0, 96, 0, 28)
+        lbl.Font = Enum.Font.GothamMedium
+        lbl.Text = item.label
+        lbl.TextColor3 = THEME.TextSecondary
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 162
+
+        local chip = Instance.new("Frame")
+        chip.Parent = modal
+        chip.Position = UDim2.new(0, 102, 0, yPos + 2)
+        chip.Size = UDim2.fromOffset(24, 24)
+        chip.BackgroundColor3 = HexToColor3(item.hex) or Color3.new(1, 1, 1)
+        chip.BorderSizePixel = 0
+        chip.ZIndex = 162
+        local chCorner = Instance.new("UICorner")
+        chCorner.CornerRadius = UDim.new(0, 6)
+        chCorner.Parent = chip
+        local chStroke = Instance.new("UIStroke")
+        chStroke.Color = THEME.BorderBright
+        chStroke.Thickness = 1
+        chStroke.Parent = chip
+        colorChips[i] = chip
+
+        local box = Instance.new("TextBox")
+        box.Parent = modal
+        box.Position = UDim2.new(0, 134, 0, yPos)
+        box.Size = UDim2.new(1, -134, 0, 28)
+        box.BackgroundColor3 = THEME.Card
+        box.BorderSizePixel = 0
+        box.Font = Enum.Font.GothamBold
+        box.PlaceholderText = "#RRGGBB"
+        box.PlaceholderColor3 = THEME.TextMuted
+        box.Text = item.hex
+        box.TextColor3 = THEME.TextPrimary
+        box.TextSize = 11
+        box.TextXAlignment = Enum.TextXAlignment.Left
+        box.ClearTextOnFocus = false
+        box.ZIndex = 162
+        local bxCorner = Instance.new("UICorner")
+        bxCorner.CornerRadius = UDim.new(0, 7)
+        bxCorner.Parent = box
+        local bxStroke = Instance.new("UIStroke")
+        bxStroke.Color = THEME.Border
+        bxStroke.Thickness = 1
+        bxStroke.Parent = box
+        local bxPad = Instance.new("UIPadding")
+        bxPad.PaddingLeft = UDim.new(0, 9)
+        bxPad.Parent = box
+        colorBoxes[i] = box
+
+        box:GetPropertyChangedSignal("Text"):Connect(syncPreview)
+    end
+    syncPreview()
+
+    local btnRow = Instance.new("Frame")
+    btnRow.Parent = modal
+    btnRow.AnchorPoint = Vector2.new(0, 1)
+    btnRow.Position = UDim2.new(0, 0, 1, 0)
+    btnRow.Size = UDim2.new(1, 0, 0, 34)
+    btnRow.BackgroundTransparency = 1
+    btnRow.ZIndex = 162
+
+    local cancelBtn = Instance.new("TextButton")
+    cancelBtn.Parent = btnRow
+    cancelBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    cancelBtn.BackgroundColor3 = THEME.Elevated
+    cancelBtn.BorderSizePixel = 0
+    cancelBtn.AutoButtonColor = false
+    cancelBtn.Font = Enum.Font.GothamBold
+    cancelBtn.Text = "Cancel"
+    cancelBtn.TextColor3 = THEME.TextPrimary
+    cancelBtn.TextSize = 12
+    cancelBtn.ZIndex = 163
+    local cbC = Instance.new("UICorner")
+    cbC.CornerRadius = UDim.new(0, 8)
+    cbC.Parent = cancelBtn
+    local cbS = Instance.new("UIStroke")
+    cbS.Color = THEME.Border
+    cbS.Thickness = 1
+    cbS.Parent = cancelBtn
+    cancelBtn.MouseButton1Click:Connect(dismiss)
+
+    local createBtn = Instance.new("TextButton")
+    createBtn.Parent = btnRow
+    createBtn.AnchorPoint = Vector2.new(1, 0)
+    createBtn.Position = UDim2.new(1, 0, 0, 0)
+    createBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    createBtn.BackgroundColor3 = THEME.Accent
+    createBtn.BorderSizePixel = 0
+    createBtn.AutoButtonColor = false
+    createBtn.Font = Enum.Font.GothamBold
+    createBtn.Text = "Create & Apply"
+    createBtn.TextColor3 = THEME.AccentInverse
+    createBtn.TextSize = 12
+    createBtn.ZIndex = 163
+    local crC = Instance.new("UICorner")
+    crC.CornerRadius = UDim.new(0, 8)
+    crC.Parent = createBtn
+
+    createBtn.MouseButton1Click:Connect(function()
+        local rawName = tostring(nameBox.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if rawName == "" then
+            ShowNotification("Please enter a theme name.", "Theme", THEME.Danger)
+            return
+        end
+        local bg = HexToColor3(colorBoxes[1].Text)
+        local surf = HexToColor3(colorBoxes[2].Text)
+        local acc = HexToColor3(colorBoxes[3].Text)
+        local txt = HexToColor3(colorBoxes[4].Text)
+        if not (bg and surf and acc and txt) then
+            ShowNotification("Please enter valid #RRGGBB hex colors.", "Theme", THEME.Danger)
+            return
+        end
+        if THEMES[rawName] and not THEMES[rawName].IsCustom then
+            ShowNotification("Cannot overwrite built-in theme \"" .. rawName .. "\".", "Theme", THEME.Danger)
+            return
+        end
+        customThemesStore[rawName] = {
+            Bg = Color3ToHex(bg),
+            Surface = Color3ToHex(surf),
+            Accent = Color3ToHex(acc),
+            Text = Color3ToHex(txt),
+        }
+        THEMES[rawName] = BuildCustomThemePalette(bg, surf, acc, txt)
+        dismiss()
+        ApplyTheme(rawName, true)
+    end)
+end
+
+local function CreateThemeAppearanceCard(definition, order)
+    local card = Instance.new("Frame")
+    card.Name = "Row_AppearanceThemeGrid"
+    card.LayoutOrder = order
+    card.Parent = UI.PageScroll
+    card.BackgroundColor3 = THEME.Card
+    card.BackgroundTransparency = GetCardTransparency(false)
+    card.BorderSizePixel = 0
+    card.Size = UDim2.new(1, 0, 0, 0)
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.ZIndex = 5
+
+    local cardCorner = Instance.new("UICorner")
+    cardCorner.CornerRadius = UDim.new(0, 12)
+    cardCorner.Parent = card
+
+    local cardStroke = Instance.new("UIStroke")
+    cardStroke.Color = THEME.Border
+    cardStroke.Thickness = 1
+    cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    cardStroke.Parent = card
+
+    local cardPad = Instance.new("UIPadding")
+    cardPad.PaddingTop = UDim.new(0, 14)
+    cardPad.PaddingBottom = UDim.new(0, 16)
+    cardPad.PaddingLeft = UDim.new(0, 16)
+    cardPad.PaddingRight = UDim.new(0, 16)
+    cardPad.Parent = card
+
+    local cardLayout = Instance.new("UIListLayout")
+    cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    cardLayout.Padding = UDim.new(0, 14)
+    cardLayout.Parent = card
+
+    -- Header row: palette icon + Theme title/subtitle + Category dropdown
+    local header = Instance.new("Frame")
+    header.Name = "AppearanceHeader"
+    header.LayoutOrder = 1
+    header.Parent = card
+    header.BackgroundTransparency = 1
+    header.Size = UDim2.new(1, 0, 0, 38)
+    header.ZIndex = 6
+
+    local iconHolder = Instance.new("Frame")
+    iconHolder.Parent = header
+    iconHolder.BackgroundTransparency = 1
+    iconHolder.AnchorPoint = Vector2.new(0, 0.5)
+    iconHolder.Position = UDim2.new(0, 0, 0.5, 0)
+    iconHolder.Size = UDim2.fromOffset(24, 24)
+    iconHolder.ZIndex = 7
+    local palIcon = IconEngine.Create("palette", iconHolder, 18, THEME.TextPrimary, 7)
+    if palIcon then
+        palIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+        palIcon.Position = UDim2.fromScale(0.5, 0.5)
+    end
+
+    local heading = Instance.new("TextLabel")
+    heading.Parent = header
+    heading.BackgroundTransparency = 1
+    heading.Position = UDim2.new(0, 34, 0, 1)
+    heading.Size = UDim2.new(1, -196, 0, 19)
+    heading.Font = Enum.Font.GothamBold
+    heading.Text = definition.title or "Theme"
+    heading.TextColor3 = THEME.TextPrimary
+    heading.TextSize = 14
+    heading.TextXAlignment = Enum.TextXAlignment.Left
+    heading.TextTruncate = Enum.TextTruncate.AtEnd
+    heading.ZIndex = 7
+
+    local subtitle = Instance.new("TextLabel")
+    subtitle.Parent = header
+    subtitle.BackgroundTransparency = 1
+    subtitle.Position = UDim2.new(0, 34, 0, 20)
+    subtitle.Size = UDim2.new(1, -196, 0, 16)
+    subtitle.Font = Enum.Font.Gotham
+    subtitle.Text = definition.description or "Overall colour scheme applied to the entire application"
+    subtitle.TextColor3 = THEME.TextSecondary
+    subtitle.TextSize = 11
+    subtitle.TextXAlignment = Enum.TextXAlignment.Left
+    subtitle.TextTruncate = Enum.TextTruncate.AtEnd
+    subtitle.ZIndex = 7
+
+    -- Right category dropdown ("Color Themes ⌄")
+    local ddBtn = Instance.new("TextButton")
+    ddBtn.Name = "ThemeCategoryDropdown"
+    ddBtn.Parent = header
+    ddBtn.AnchorPoint = Vector2.new(1, 0.5)
+    ddBtn.Position = UDim2.new(1, 0, 0.5, 0)
+    ddBtn.Size = UDim2.new(0, 146, 0, 32)
+    ddBtn.BackgroundColor3 = THEME.Elevated
+    ddBtn.BorderSizePixel = 0
+    ddBtn.AutoButtonColor = false
+    ddBtn.Text = ""
+    ddBtn.ZIndex = 12
+    local ddCorner = Instance.new("UICorner")
+    ddCorner.CornerRadius = UDim.new(0, 8)
+    ddCorner.Parent = ddBtn
+    local ddStroke = Instance.new("UIStroke")
+    ddStroke.Color = THEME.Border
+    ddStroke.Thickness = 1
+    ddStroke.Parent = ddBtn
+
+    local ddLabel = Instance.new("TextLabel")
+    ddLabel.Parent = ddBtn
+    ddLabel.BackgroundTransparency = 1
+    ddLabel.Position = UDim2.new(0, 12, 0, 0)
+    ddLabel.Size = UDim2.new(1, -30, 1, 0)
+    ddLabel.Font = Enum.Font.GothamMedium
+    ddLabel.Text = currentThemeCategory
+    ddLabel.TextColor3 = THEME.TextPrimary
+    ddLabel.TextSize = 11
+    ddLabel.TextXAlignment = Enum.TextXAlignment.Left
+    ddLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    ddLabel.ZIndex = 13
+
+    local ddArrow = IconEngine.Create("chevron", ddBtn, 11, THEME.TextSecondary, 13)
+    if ddArrow then
+        ddArrow.AnchorPoint = Vector2.new(1, 0.5)
+        ddArrow.Position = UDim2.new(1, -11, 0.5, 0)
+    end
+
+    local ddMenu = nil
+    local function closeMenu()
+        if ddMenu and ddMenu.Parent then
+            ddMenu:Destroy()
+            ddMenu = nil
+        end
+    end
+
+    ddBtn.MouseButton1Click:Connect(function()
+        if ddMenu then
+            closeMenu()
+            return
+        end
+        ddMenu = Instance.new("Frame")
+        ddMenu.Name = "ThemeCategoryMenu"
+        ddMenu.Parent = ddBtn
+        ddMenu.AnchorPoint = Vector2.new(1, 0)
+        ddMenu.Position = UDim2.new(1, 0, 1, 4)
+        ddMenu.Size = UDim2.new(1, 0, 0, #THEME_CATEGORIES * 28 + 8)
+        ddMenu.BackgroundColor3 = THEME.Sidebar
+        ddMenu.BorderSizePixel = 0
+        ddMenu.ZIndex = 50
+        local mc = Instance.new("UICorner")
+        mc.CornerRadius = UDim.new(0, 8)
+        mc.Parent = ddMenu
+        local ms = Instance.new("UIStroke")
+        ms.Color = THEME.BorderBright
+        ms.Thickness = 1
+        ms.Parent = ddMenu
+        local ml = Instance.new("UIListLayout")
+        ml.SortOrder = Enum.SortOrder.LayoutOrder
+        ml.Padding = UDim.new(0, 2)
+        ml.Parent = ddMenu
+        local mp = Instance.new("UIPadding")
+        mp.PaddingTop = UDim.new(0, 4)
+        mp.PaddingBottom = UDim.new(0, 4)
+        mp.PaddingLeft = UDim.new(0, 4)
+        mp.PaddingRight = UDim.new(0, 4)
+        mp.Parent = ddMenu
+
+        for idx, catName in ipairs(THEME_CATEGORIES) do
+            local opt = Instance.new("TextButton")
+            opt.Parent = ddMenu
+            opt.LayoutOrder = idx
+            opt.Size = UDim2.new(1, 0, 0, 26)
+            opt.BackgroundColor3 = (catName == currentThemeCategory) and THEME.CardHover or THEME.Sidebar
+            opt.BorderSizePixel = 0
+            opt.AutoButtonColor = false
+            opt.Font = Enum.Font.GothamMedium
+            opt.Text = catName
+            opt.TextColor3 = (catName == currentThemeCategory) and THEME.Accent or THEME.TextPrimary
+            opt.TextSize = 11
+            opt.TextXAlignment = Enum.TextXAlignment.Left
+            opt.ZIndex = 51
+            local oc = Instance.new("UICorner")
+            oc.CornerRadius = UDim.new(0, 6)
+            oc.Parent = opt
+            local op = Instance.new("UIPadding")
+            op.PaddingLeft = UDim.new(0, 8)
+            op.Parent = opt
+            opt.MouseButton1Click:Connect(function()
+                currentThemeCategory = catName
+                closeMenu()
+                RenderCurrentPage(UI.SearchInput.Text)
+            end)
+        end
+    end)
+
+    -- 3-Column responsive theme grid
+    local grid = Instance.new("Frame")
+    grid.Name = "ThemeSwatchGrid"
+    grid.LayoutOrder = 2
+    grid.Parent = card
+    grid.BackgroundTransparency = 1
+    grid.Size = UDim2.new(1, 0, 0, 0)
+    grid.AutomaticSize = Enum.AutomaticSize.Y
+    grid.ZIndex = 6
+
+    local gridLayout = Instance.new("UIGridLayout")
+    gridLayout.CellSize = UDim2.new(0.32, 0, 0, 68)
+    gridLayout.CellPadding = UDim2.new(0.02, 0, 0, 10)
+    gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    gridLayout.Parent = grid
+
+    local function syncGridCols()
+        if not grid.Parent then return end
+        local w = grid.AbsoluteSize.X
+        if w > 0 and w < 420 then
+            gridLayout.CellSize = UDim2.new(0.485, 0, 0, 68)
+            gridLayout.CellPadding = UDim2.new(0.03, 0, 0, 10)
+        else
+            gridLayout.CellSize = UDim2.new(0.32, 0, 0, 68)
+            gridLayout.CellPadding = UDim2.new(0.02, 0, 0, 10)
+        end
+    end
+    grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncGridCols)
+    task.defer(syncGridCols)
+
+    local tileOrder = 0
+    local function attachTileHover(btn, stroke, isSelected)
+        local sc = Instance.new("UIScale")
+        sc.Scale = 1
+        sc.Parent = btn
+        btn.MouseEnter:Connect(function()
+            if btn.Parent then
+                TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.022 }):Play()
+                if not isSelected then
+                    TweenService:Create(stroke, TWEEN_FAST, { Color = THEME.BorderBright }):Play()
+                end
+            end
+        end)
+        btn.MouseLeave:Connect(function()
+            if btn.Parent then
+                TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                if not isSelected then
+                    TweenService:Create(stroke, TWEEN_FAST, { Color = THEME.Border }):Play()
+                end
+            end
+        end)
+        btn.MouseButton1Down:Connect(function()
+            if btn.Parent then
+                TweenService:Create(sc, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.96 }):Play()
+            end
+        end)
+        btn.MouseButton1Up:Connect(function()
+            if btn.Parent then
+                TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.022 }):Play()
+            end
+        end)
+    end
+
+    -- Slot 1: "Add Custom Theme" card
+    if currentThemeCategory == "Color Themes" or currentThemeCategory == "Custom Themes" then
+        tileOrder = tileOrder + 1
+        local addBtn = Instance.new("TextButton")
+        addBtn.Name = "ThemeTile_AddCustom"
+        addBtn.LayoutOrder = tileOrder
+        addBtn.Parent = grid
+        addBtn.BackgroundColor3 = THEME.IsLight and THEME.Elevated or Color3.fromRGB(22, 23, 24)
+        addBtn.BorderSizePixel = 0
+        addBtn.AutoButtonColor = false
+        addBtn.Text = ""
+        addBtn.ZIndex = 7
+        local ac = Instance.new("UICorner")
+        ac.CornerRadius = UDim.new(0, 9)
+        ac.Parent = addBtn
+        local as = Instance.new("UIStroke")
+        as.Color = THEME.Border
+        as.Thickness = 1
+        as.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        as.Parent = addBtn
+
+        local plusBar = Instance.new("Frame")
+        plusBar.Parent = addBtn
+        plusBar.Position = UDim2.new(0, 10, 0, 10)
+        plusBar.Size = UDim2.new(1, -20, 0, 24)
+        plusBar.BackgroundColor3 = THEME.IsLight and THEME.CardHover or Color3.fromRGB(32, 33, 35)
+        plusBar.BorderSizePixel = 0
+        plusBar.ZIndex = 8
+        local pbc = Instance.new("UICorner")
+        pbc.CornerRadius = UDim.new(0, 4)
+        pbc.Parent = plusBar
+        local plusIcon = IconEngine.Create("plus", plusBar, 13, THEME.TextSecondary, 9)
+        if plusIcon then
+            plusIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            plusIcon.Position = UDim2.fromScale(0.5, 0.5)
+        end
+
+        local addLbl = Instance.new("TextLabel")
+        addLbl.Parent = addBtn
+        addLbl.BackgroundTransparency = 1
+        addLbl.Position = UDim2.new(0, 10, 1, -25)
+        addLbl.Size = UDim2.new(1, -20, 0, 18)
+        addLbl.Font = Enum.Font.GothamBold
+        addLbl.Text = "Add Custom Theme"
+        addLbl.TextColor3 = THEME.TextPrimary
+        addLbl.TextSize = 11
+        addLbl.TextXAlignment = Enum.TextXAlignment.Left
+        addLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        addLbl.ZIndex = 8
+
+        attachTileHover(addBtn, as, false)
+        addBtn.MouseButton1Click:Connect(function()
+            closeMenu()
+            OpenCustomThemeModal()
+        end)
+    end
+
+    -- Ordered list of built-in themes + custom themes
+    local displayList = {}
+    local seen = {}
+    for _, nm in ipairs(THEME_ORDER) do
+        if THEMES[nm] and not seen[nm] then
+            seen[nm] = true
+            table.insert(displayList, nm)
+        end
+    end
+    local customNames = {}
+    for nm, pal in pairs(THEMES) do
+        if not seen[nm] and pal and pal.IsCustom then
+            table.insert(customNames, nm)
+        end
+    end
+    table.sort(customNames)
+    for _, nm in ipairs(customNames) do
+        table.insert(displayList, nm)
+    end
+
+    for _, tName in ipairs(displayList) do
+        local pal = THEMES[tName]
+        local match = (currentThemeCategory == "Color Themes")
+            or (currentThemeCategory == "Dark Themes" and not pal.IsLight and not pal.IsCustom)
+            or (currentThemeCategory == "Light Themes" and pal.IsLight == true and not pal.IsCustom)
+            or (currentThemeCategory == "Custom Themes" and pal.IsCustom == true)
+        if match then
+            tileOrder = tileOrder + 1
+            local isSelected = (currentThemeName == tName)
+            local tile = Instance.new("TextButton")
+            tile.Name = "ThemeTile_" .. tName
+            tile.LayoutOrder = tileOrder
+            tile.Parent = grid
+            tile.BackgroundColor3 = isSelected and THEME.CardHover or (THEME.IsLight and THEME.Elevated or Color3.fromRGB(21, 22, 23))
+            tile.BorderSizePixel = 0
+            tile.AutoButtonColor = false
+            tile.Text = ""
+            tile.ZIndex = 7
+            local tc = Instance.new("UICorner")
+            tc.CornerRadius = UDim.new(0, 9)
+            tc.Parent = tile
+            local ts = Instance.new("UIStroke")
+            ts.Color = isSelected and THEME.TextPrimary or THEME.Border
+            ts.Thickness = isSelected and 1.5 or 1
+            ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            ts.Parent = tile
+
+            -- 4-swatch horizontal preview bar (exact match to screenshot)
+            local swBar = Instance.new("Frame")
+            swBar.Parent = tile
+            swBar.Position = UDim2.new(0, 10, 0, 10)
+            swBar.Size = UDim2.new(1, -20, 0, 24)
+            swBar.BackgroundTransparency = 1
+            swBar.ClipsDescendants = true
+            swBar.ZIndex = 8
+            local swc = Instance.new("UICorner")
+            swc.CornerRadius = UDim.new(0, 4)
+            swc.Parent = swBar
+            local sws = Instance.new("UIStroke")
+            sws.Color = THEME.Border
+            sws.Thickness = 1
+            sws.Transparency = 0.45
+            sws.Parent = swBar
+
+            local swatches = pal.Swatches or { pal.Canvas, pal.Elevated, pal.Accent, pal.TextPrimary }
+            for si = 1, 4 do
+                local seg = Instance.new("Frame")
+                seg.Parent = swBar
+                seg.BorderSizePixel = 0
+                seg.BackgroundColor3 = swatches[si] or pal.Card
+                seg.Position = UDim2.new((si - 1) * 0.25, 0, 0, 0)
+                seg.Size = UDim2.new(0.255, 0, 1, 0)
+                seg.ZIndex = 8
+            end
+
+            local lbl = Instance.new("TextLabel")
+            lbl.Parent = tile
+            lbl.BackgroundTransparency = 1
+            lbl.Position = UDim2.new(0, 10, 1, -25)
+            lbl.Size = UDim2.new(1, isSelected and -36 or -20, 0, 18)
+            lbl.Font = Enum.Font.GothamBold
+            lbl.Text = tName
+            lbl.TextColor3 = THEME.TextPrimary
+            lbl.TextSize = 11
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+            lbl.TextTruncate = Enum.TextTruncate.AtEnd
+            lbl.ZIndex = 8
+
+            if isSelected then
+                local chk = IconEngine.Create("check", tile, 12, THEME.TextPrimary, 9)
+                if chk then
+                    chk.AnchorPoint = Vector2.new(1, 1)
+                    chk.Position = UDim2.new(1, -10, 1, -10)
+                end
+            end
+
+            if pal.IsCustom then
+                local delBtn = Instance.new("TextButton")
+                delBtn.Parent = tile
+                delBtn.AnchorPoint = Vector2.new(1, 0)
+                delBtn.Position = UDim2.new(1, -4, 0, 4)
+                delBtn.Size = UDim2.fromOffset(18, 18)
+                delBtn.BackgroundColor3 = THEME.DangerSurface
+                delBtn.BorderSizePixel = 0
+                delBtn.AutoButtonColor = false
+                delBtn.Font = Enum.Font.GothamBold
+                delBtn.Text = "x"
+                delBtn.TextColor3 = THEME.Danger
+                delBtn.TextSize = 10
+                delBtn.ZIndex = 11
+                local dc = Instance.new("UICorner")
+                dc.CornerRadius = UDim.new(1, 0)
+                dc.Parent = delBtn
+                delBtn.MouseButton1Click:Connect(function()
+                    customThemesStore[tName] = nil
+                    THEMES[tName] = nil
+                    if currentThemeName == tName then
+                        ApplyTheme("Dark", false)
+                    else
+                        SaveSettings()
+                        RenderCurrentPage(UI.SearchInput.Text)
+                    end
+                    ShowNotification("Removed custom theme \"" .. tName .. "\".", "Theme", THEME.TextSecondary)
+                end)
+            end
+
+            attachTileHover(tile, ts, isSelected)
+            tile.MouseButton1Click:Connect(function()
+                closeMenu()
+                if currentThemeName ~= tName then
+                    ApplyTheme(tName, true)
+                end
+            end)
+        end
+    end
+end
+
 local function RenderCurrentPage(filterQuery)
     ClearPageRows()
     UI.PageScroll.CanvasPosition = Vector2.new(0, 0)
@@ -5046,6 +5940,13 @@ local function RenderCurrentPage(filterQuery)
         if def.section then
             if query == "" then
                 CreateSectionHeader(def.section, order)
+            end
+        elseif def.themeGrid then
+            local titleMatch = string.find(string.lower(def.title or ""), query, 1, true)
+            local descMatch = string.find(string.lower(def.description or ""), query, 1, true)
+            if query == "" or titleMatch or descMatch then
+                CreateThemeAppearanceCard(def, order)
+                shownCount = shownCount + 1
             end
         elseif def.divider then
             if query == "" then
@@ -6468,7 +7369,8 @@ Winter3D = (function()
     end
 
     local function updateTheme(themeName)
-        local isLight = (themeName == "White")
+        local pal = THEMES[ResolveThemeName(themeName) or themeName] or THEME
+        local isLight = (pal and pal.IsLight == true) or themeName == "White" or themeName == "Light"
         local ambientCol = isLight and Color3.fromRGB(142, 178, 216) or Color3.fromRGB(190, 212, 238)
         local lightCol = isLight and Color3.fromRGB(240, 248, 255) or Color3.fromRGB(255, 255, 255)
 
@@ -6763,10 +7665,11 @@ SetTransparentBackground = function(enabled, silent)
 end
 
 ApplyTheme = function(themeName, notifyUser, skipSave)
-    local palette = THEMES[themeName]
+    local resolved = ResolveThemeName(themeName)
+    local palette = resolved and THEMES[resolved] or nil
     if not palette then return end
 
-    currentThemeName = themeName
+    currentThemeName = resolved
     for k, v in pairs(palette) do
         THEME[k] = v
     end
@@ -6774,7 +7677,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
     SyncWindowSurfaces(not skipSave)
 
     if Winter3D then
-        Winter3D.UpdateTheme(themeName)
+        Winter3D.UpdateTheme(resolved)
     end
 
     if isGamesPanelOpen then
@@ -6782,7 +7685,13 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
             RenderGameCards(UI.SearchInput.Text)
         end
     else
+        local prevScroll = UI.PageScroll.CanvasPosition
         RenderCurrentPage(UI.SearchInput.Text)
+        task.defer(function()
+            if UI.PageScroll and UI.PageScroll.Parent then
+                UI.PageScroll.CanvasPosition = prevScroll
+            end
+        end)
     end
 
     if not skipSave and SaveSettings then
@@ -6790,7 +7699,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
     end
 
     if notifyUser then
-        ShowNotification("Switched to " .. themeName .. " theme.", "Settings", THEME.Accent)
+        ShowNotification("Switched to " .. resolved .. " theme.", "Settings", THEME.Accent)
     end
 end
 
@@ -6810,8 +7719,9 @@ do
         end
     end
 
-    if type(ui.Theme) == "string" and THEMES[ui.Theme] then
-        ApplyTheme(ui.Theme, false, true)
+    local savedThemeName = ResolveThemeName(ui.Theme)
+    if savedThemeName then
+        ApplyTheme(savedThemeName, false, true)
     end
 
     if ui.TransparentBackground == true then
@@ -9168,8 +10078,11 @@ function YanzHubLibrary:CreateWindow(options)
         UI.KeybindHintLabel.Text = options.Keybind.Name
     end
 
-    if savedUIPrefs.Theme == nil and type(options.Theme) == "string" and THEMES[options.Theme] then
-        ApplyTheme(options.Theme, false, true)
+    if savedUIPrefs.Theme == nil and type(options.Theme) == "string" then
+        local initTheme = ResolveThemeName(options.Theme)
+        if initTheme then
+            ApplyTheme(initTheme, false, true)
+        end
     end
 
     if options.HidePlayerProfile == true then
@@ -9199,7 +10112,43 @@ function YanzHubLibrary:CreateWindow(options)
     end
 
     function window:SetTheme(themeName)
-        assert(THEMES[themeName], "Theme must be 'Black' or 'White'")
+        local resolved = ResolveThemeName(themeName)
+        assert(resolved, "Unknown theme: " .. tostring(themeName))
+        ApplyTheme(resolved, true)
+    end
+
+    function window:GetThemes()
+        local list = {}
+        local seen = {}
+        for _, nm in ipairs(THEME_ORDER) do
+            if THEMES[nm] and not seen[nm] then
+                seen[nm] = true
+                table.insert(list, nm)
+            end
+        end
+        for nm in pairs(THEMES) do
+            if not seen[nm] then
+                table.insert(list, nm)
+            end
+        end
+        return list
+    end
+
+    function window:AddCustomTheme(themeName, colors)
+        assert(type(themeName) == "string" and themeName ~= "", "AddCustomTheme expects a theme name")
+        assert(type(colors) == "table", "AddCustomTheme expects a table with Bg, Surface, Accent, Text")
+        local bg = HexToColor3(colors.Bg or colors.Background)
+        local surf = HexToColor3(colors.Surface or colors.Card)
+        local acc = HexToColor3(colors.Accent)
+        local txt = HexToColor3(colors.Text or colors.TextPrimary)
+        assert(bg and surf and acc and txt, "AddCustomTheme requires valid Color3 or #RRGGBB values")
+        customThemesStore[themeName] = {
+            Bg = Color3ToHex(bg),
+            Surface = Color3ToHex(surf),
+            Accent = Color3ToHex(acc),
+            Text = Color3ToHex(txt),
+        }
+        THEMES[themeName] = BuildCustomThemePalette(bg, surf, acc, txt)
         ApplyTheme(themeName, true)
     end
 
