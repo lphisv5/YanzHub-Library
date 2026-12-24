@@ -325,6 +325,9 @@ The examples are intended as API demonstrations. Replace sample callbacks with t
 
 ## Updating
 The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
+
 ---
+
 **Source of truth:** the current implementation in `library.lua`, `emotes-system.lua`, and `examples.lua`.
+
 ---
