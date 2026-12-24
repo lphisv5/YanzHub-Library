@@ -885,6 +885,7 @@ local function AddPart(parent, props)
 end
 
 local IconAliases = {
+    sliders = "settings",
     cash = "money",
     coin = "money",
     dollar = "money",
@@ -1019,6 +1020,25 @@ local IconAliases = {
 
 local IconBuilders = {}
 
+-- Vector helpers (coordinates are 0-1 inside the square icon holder)
+function IconEngine.Path(h, c, z, points, closed, thickness)
+    local t = thickness or 1.5
+    local count = closed and #points or (#points - 1)
+    for i = 1, count do
+        local a, b = points[i], points[(i % #points) + 1]
+        local dx, dy = b[1] - a[1], b[2] - a[2]
+        AddPart(h, {Pos = UDim2.new((a[1] + b[1]) / 2, 0, (a[2] + b[2]) / 2, 0), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), t, 0, t), Rot = math.deg(math.atan2(dy, dx)), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    end
+end
+
+function IconEngine.Dot(h, c, z, x, y, d)
+    AddPart(h, {Pos = UDim2.new(x, 0, y, 0), Size = UDim2.new(d, 0, d, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+function IconEngine.Ring(h, c, z, x, y, d)
+    AddPart(h, {Pos = UDim2.new(x, 0, y, 0), Size = UDim2.new(d, 0, d, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
 -- [ ICONS ]
 IconBuilders.hub_logo = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Rot = 45, Color = c, Stroke = 1.6, Radius = UDim.new(0, 3), ZIndex = z})
@@ -1144,11 +1164,9 @@ IconBuilders.farm = function(h, c, z)
 end
 
 IconBuilders.money = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.84, 0, 0.84, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.4, 0.54, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.30, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.30, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.30, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Ring(h, c, z, 0.5, 0.5, 0.86)
+    IconEngine.Path(h, c, z, {{0.63, 0.33}, {0.42, 0.33}, {0.36, 0.41}, {0.42, 0.49}, {0.58, 0.51}, {0.64, 0.59}, {0.58, 0.67}, {0.37, 0.67}})
+    IconEngine.Path(h, c, z, {{0.5, 0.23}, {0.5, 0.77}})
 end
 
 IconBuilders.combat = function(h, c, z)
@@ -1172,10 +1190,9 @@ IconBuilders.teleport = function(h, c, z)
 end
 
 IconBuilders.map = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.50, 0, 0.50, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.38, 0), Size = UDim2.new(0.18, 0, 0.18, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0, 1.8, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.56, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.08, 0.2}, {0.36, 0.1}, {0.64, 0.2}, {0.92, 0.1}, {0.92, 0.8}, {0.64, 0.9}, {0.36, 0.8}, {0.08, 0.9}}, true)
+    IconEngine.Path(h, c, z, {{0.36, 0.1}, {0.36, 0.8}})
+    IconEngine.Path(h, c, z, {{0.64, 0.2}, {0.64, 0.9}})
 end
 
 IconBuilders.server = function(h, c, z)
@@ -1194,10 +1211,8 @@ IconBuilders.globe = function(h, c, z)
 end
 
 IconBuilders.shop = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.28, 0), Size = UDim2.new(0.38, 0, 0.30, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.72, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.52, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.52, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    IconEngine.Path(h, c, z, {{0.18, 0.3}, {0.82, 0.3}, {0.88, 0.9}, {0.12, 0.9}}, true)
+    IconEngine.Path(h, c, z, {{0.34, 0.42}, {0.34, 0.22}, {0.42, 0.1}, {0.58, 0.1}, {0.66, 0.22}, {0.66, 0.42}})
 end
 
 IconBuilders.misc = function(h, c, z)
@@ -1208,9 +1223,7 @@ IconBuilders.misc = function(h, c, z)
 end
 
 IconBuilders.wrench = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.42, 0, 0.58, 0), Size = UDim2.new(0.64, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.68, 0, 0.32, 0), Size = UDim2.new(0.36, 0, 0.36, 0), Color = c, Stroke = 1.6, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.22, 0, 0.78, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.14, 0.74}, {0.46, 0.42}, {0.42, 0.24}, {0.54, 0.1}, {0.72, 0.08}, {0.6, 0.22}, {0.64, 0.36}, {0.78, 0.4}, {0.92, 0.28}, {0.9, 0.46}, {0.76, 0.58}, {0.58, 0.54}, {0.26, 0.86}, {0.14, 0.86}}, true)
 end
 
 IconBuilders.info = function(h, c, z)
@@ -1220,15 +1233,14 @@ IconBuilders.info = function(h, c, z)
 end
 
 IconBuilders.warning = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.68, 0, 0.68, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.new(0, 1.8, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0, 2.2, 0, 2.2), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.5, 0.1}, {0.94, 0.86}, {0.06, 0.86}}, true)
+    IconEngine.Path(h, c, z, {{0.5, 0.38}, {0.5, 0.6}})
+    IconEngine.Dot(h, c, z, 0.5, 0.74, 0.1)
 end
 
 IconBuilders.shield = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.48, 0), Size = UDim2.new(0.68, 0, 0.76, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 5), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.42, 0, 0.54, 0), Size = UDim2.new(0.20, 0, 0, 1.6), Rot = 42, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.56, 0, 0.48, 0), Size = UDim2.new(0.32, 0, 0, 1.6), Rot = -48, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.5, 0.06}, {0.86, 0.2}, {0.82, 0.6}, {0.68, 0.8}, {0.5, 0.94}, {0.32, 0.8}, {0.18, 0.6}, {0.14, 0.2}}, true)
+    IconEngine.Path(h, c, z, {{0.34, 0.48}, {0.46, 0.6}, {0.68, 0.36}})
 end
 
 IconBuilders.key = function(h, c, z)
@@ -1251,8 +1263,7 @@ IconBuilders.save = function(h, c, z)
 end
 
 IconBuilders.folder = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.30, 0, 0.28, 0), Size = UDim2.new(0.34, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.56, 0), Size = UDim2.new(0.80, 0, 0.54, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.08, 0.2}, {0.38, 0.2}, {0.48, 0.32}, {0.92, 0.32}, {0.92, 0.82}, {0.08, 0.82}}, true)
 end
 
 IconBuilders.trash = function(h, c, z)
@@ -1274,10 +1285,9 @@ IconBuilders.link = function(h, c, z)
 end
 
 IconBuilders.discord = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.86, 0, 0.62, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 6), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.52, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.52, 0), Size = UDim2.new(0, 3.0, 0, 3.0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.24, 0), Size = UDim2.new(0.36, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.34, 0.2}, {0.18, 0.28}, {0.08, 0.62}, {0.1, 0.74}, {0.3, 0.84}, {0.38, 0.72}, {0.62, 0.72}, {0.7, 0.84}, {0.9, 0.74}, {0.92, 0.62}, {0.82, 0.28}, {0.66, 0.2}, {0.6, 0.28}, {0.4, 0.28}}, true)
+    IconEngine.Dot(h, c, z, 0.36, 0.52, 0.14)
+    IconEngine.Dot(h, c, z, 0.64, 0.52, 0.14)
 end
 
 IconBuilders.play = function(h, c, z)
@@ -1297,9 +1307,7 @@ IconBuilders.check = function(h, c, z)
 end
 
 IconBuilders.star = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Rot = 45, Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.5, 0.07}, {0.618, 0.368}, {0.937, 0.388}, {0.69, 0.592}, {0.77, 0.902}, {0.5, 0.73}, {0.23, 0.902}, {0.31, 0.592}, {0.063, 0.388}, {0.382, 0.368}}, true)
 end
 
 IconBuilders.power = function(h, c, z)
@@ -1329,15 +1337,13 @@ IconBuilders.terminal = function(h, c, z)
 end
 
 IconBuilders.heart = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.36, 0), Size = UDim2.new(0.38, 0, 0.38, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.36, 0), Size = UDim2.new(0.38, 0, 0.38, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.56, 0, 0.56, 0), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.55, 0), Size = UDim2.new(0.48, 0, 0.48, 0), Rot = 45, Color = c, Fill = true, ZIndex = z})
+    IconEngine.Dot(h, c, z, 0.33, 0.38, 0.48)
+    IconEngine.Dot(h, c, z, 0.67, 0.38, 0.48)
 end
 
 IconBuilders.zap = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.58, 0, 0.26, 0), Size = UDim2.new(0.34, 0, 0.40, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.44, 0, 0.60, 0), Size = UDim2.new(0.34, 0, 0.44, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.42, 0, 0.44, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Rot = 26, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.58, 0.06}, {0.18, 0.56}, {0.48, 0.56}, {0.42, 0.94}, {0.82, 0.44}, {0.52, 0.44}}, true)
 end
 
 IconBuilders.flag = function(h, c, z)
@@ -1346,22 +1352,21 @@ IconBuilders.flag = function(h, c, z)
 end
 
 IconBuilders.crown = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(0.74, 0, 0.20, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.24, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.24, 0, 0.46, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.76, 0, 0.42, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = -18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.16, 0.72}, {0.08, 0.26}, {0.32, 0.46}, {0.5, 0.16}, {0.68, 0.46}, {0.92, 0.26}, {0.84, 0.72}}, true)
+    IconEngine.Path(h, c, z, {{0.18, 0.88}, {0.82, 0.88}})
 end
 
 IconBuilders.gem = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.66, 0, 0.66, 0), Rot = 45, Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.38, 0, 0, 1.3), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.28, 0.14}, {0.72, 0.14}, {0.92, 0.38}, {0.5, 0.9}, {0.08, 0.38}}, true)
+    IconEngine.Path(h, c, z, {{0.08, 0.38}, {0.92, 0.38}})
+    IconEngine.Path(h, c, z, {{0.36, 0.38}, {0.5, 0.9}, {0.64, 0.38}})
 end
 
 IconBuilders.gift = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.36, 0, 0.24, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.72, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0, 1.6, 0.46, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0, 1.6, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    IconEngine.Path(h, c, z, {{0.1, 0.3}, {0.9, 0.3}, {0.9, 0.46}, {0.1, 0.46}}, true)
+    IconEngine.Path(h, c, z, {{0.18, 0.46}, {0.18, 0.9}, {0.82, 0.9}, {0.82, 0.46}})
+    IconEngine.Path(h, c, z, {{0.5, 0.3}, {0.5, 0.9}})
+    IconEngine.Path(h, c, z, {{0.5, 0.3}, {0.3, 0.22}, {0.3, 0.1}, {0.42, 0.1}, {0.5, 0.3}, {0.58, 0.1}, {0.7, 0.1}, {0.7, 0.22}, {0.5, 0.3}})
 end
 
 IconBuilders.timer = function(h, c, z)
@@ -1372,34 +1377,26 @@ IconBuilders.timer = function(h, c, z)
 end
 
 IconBuilders.bell = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.50, 0), Size = UDim2.new(0.58, 0, 0.60, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.18, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.84, 0), Size = UDim2.new(0.20, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.14, 0.72}, {0.24, 0.6}, {0.24, 0.38}, {0.34, 0.2}, {0.5, 0.14}, {0.66, 0.2}, {0.76, 0.38}, {0.76, 0.6}, {0.86, 0.72}}, true)
+    IconEngine.Path(h, c, z, {{0.5, 0.06}, {0.5, 0.14}})
+    IconEngine.Path(h, c, z, {{0.42, 0.88}, {0.58, 0.88}})
 end
 
 IconBuilders.download = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0, 1.8, 0.32, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.37, 0, 0.28, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.63, 0, 0.28, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.62, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.5, 0.08}, {0.5, 0.62}})
+    IconEngine.Path(h, c, z, {{0.28, 0.42}, {0.5, 0.64}, {0.72, 0.42}})
+    IconEngine.Path(h, c, z, {{0.14, 0.7}, {0.14, 0.88}, {0.86, 0.88}, {0.86, 0.7}})
 end
 
 IconBuilders.upload = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.60, 0), Size = UDim2.new(0, 1.8, 0.32, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.37, 0, 0.68, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.63, 0, 0.68, 0), Size = UDim2.new(0.24, 0, 0, 1.6), Rot = 45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.14, 0), Size = UDim2.new(0, 1.8, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.62, 0, 0, 1.6), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.20, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.80, 0, 0.78, 0), Size = UDim2.new(0, 1.6, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.5, 0.1}, {0.5, 0.64}})
+    IconEngine.Path(h, c, z, {{0.28, 0.32}, {0.5, 0.1}, {0.72, 0.32}})
+    IconEngine.Path(h, c, z, {{0.14, 0.7}, {0.14, 0.88}, {0.86, 0.88}, {0.86, 0.7}})
 end
 
 IconBuilders.edit = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.60, 0), Size = UDim2.new(0.52, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.34, 0), Size = UDim2.new(0.34, 0, 0, 2.2), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.24, 0, 0.76, 0), Size = UDim2.new(0.26, 0, 0.16, 0), Rot = -45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.12, 0.88}, {0.18, 0.66}, {0.68, 0.16}, {0.84, 0.32}, {0.34, 0.82}}, true)
+    IconEngine.Path(h, c, z, {{0.58, 0.26}, {0.74, 0.42}})
 end
 
 IconBuilders.plus = function(h, c, z)
@@ -1444,9 +1441,9 @@ IconBuilders.skull = function(h, c, z)
 end
 
 IconBuilders.fire = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.62, 0, 0.52, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.30, 0, 0.40, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.66, 0), Size = UDim2.new(0.20, 0, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.52, 0.06}, {0.72, 0.3}, {0.82, 0.54}, {0.76, 0.78}, {0.6, 0.91}, {0.4, 0.91}, {0.24, 0.78}, {0.18, 0.56}, {0.32, 0.34}, {0.4, 0.5}})
+    IconEngine.Path(h, c, z, {{0.4, 0.5}, {0.52, 0.06}})
+    IconEngine.Path(h, c, z, {{0.5, 0.58}, {0.62, 0.76}, {0.5, 0.9}, {0.38, 0.76}}, true)
 end
 
 IconBuilders.sun = function(h, c, z)
@@ -1488,14 +1485,14 @@ IconBuilders.ban = function(h, c, z)
 end
 
 IconBuilders.question = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0.40, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.58, 0), Size = UDim2.new(0, 1.7, 0.22, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.80, 0), Size = UDim2.new(0, 2.4, 0, 2.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Ring(h, c, z, 0.5, 0.5, 0.86)
+    IconEngine.Path(h, c, z, {{0.37, 0.38}, {0.41, 0.29}, {0.5, 0.26}, {0.6, 0.29}, {0.63, 0.39}, {0.59, 0.47}, {0.5, 0.53}, {0.5, 0.6}})
+    IconEngine.Dot(h, c, z, 0.5, 0.74, 0.1)
 end
 
 IconBuilders.book = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.76, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 1.4, 0.56, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.5, 0.24}, {0.32, 0.14}, {0.08, 0.16}, {0.08, 0.78}, {0.32, 0.76}, {0.5, 0.86}, {0.68, 0.76}, {0.92, 0.78}, {0.92, 0.16}, {0.68, 0.14}}, true)
+    IconEngine.Path(h, c, z, {{0.5, 0.24}, {0.5, 0.86}})
 end
 
 IconBuilders.chart = function(h, c, z)
@@ -1506,24 +1503,27 @@ IconBuilders.chart = function(h, c, z)
 end
 
 IconBuilders.trophy = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.48, 0, 0.44, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 4), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.70, 0), Size = UDim2.new(0.14, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.86, 0), Size = UDim2.new(0.46, 0, 0.12, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.28, 0.12}, {0.72, 0.12}, {0.72, 0.4}, {0.62, 0.56}, {0.5, 0.6}, {0.38, 0.56}, {0.28, 0.4}}, true)
+    IconEngine.Path(h, c, z, {{0.28, 0.2}, {0.1, 0.2}, {0.14, 0.4}, {0.32, 0.46}})
+    IconEngine.Path(h, c, z, {{0.72, 0.2}, {0.9, 0.2}, {0.86, 0.4}, {0.68, 0.46}})
+    IconEngine.Path(h, c, z, {{0.5, 0.6}, {0.5, 0.86}})
+    IconEngine.Path(h, c, z, {{0.32, 0.88}, {0.68, 0.88}})
 end
 
 IconBuilders.medal = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.38, 0, 0.26, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = 18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.26, 0), Size = UDim2.new(0.24, 0, 0.36, 0), Rot = -18, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.64, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    IconEngine.Path(h, c, z, {{0.22, 0.08}, {0.42, 0.42}})
+    IconEngine.Path(h, c, z, {{0.78, 0.08}, {0.58, 0.42}})
+    IconEngine.Path(h, c, z, {{0.42, 0.08}, {0.55, 0.3}})
+    IconEngine.Ring(h, c, z, 0.5, 0.66, 0.46)
+    IconEngine.Dot(h, c, z, 0.5, 0.66, 0.14)
 end
 
 IconBuilders.rocket = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.40, 0), Size = UDim2.new(0.42, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.30, 0), Size = UDim2.new(0.30, 0, 0.30, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.34, 0, 0.72, 0), Size = UDim2.new(0.22, 0, 0.28, 0), Rot = 24, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.66, 0, 0.72, 0), Size = UDim2.new(0.22, 0, 0.28, 0), Rot = -24, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.84, 0), Size = UDim2.new(0.18, 0, 0.24, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.5, 0.06}, {0.66, 0.24}, {0.68, 0.5}, {0.62, 0.7}, {0.38, 0.7}, {0.32, 0.5}, {0.34, 0.24}}, true)
+    IconEngine.Ring(h, c, z, 0.5, 0.36, 0.12)
+    IconEngine.Path(h, c, z, {{0.32, 0.5}, {0.16, 0.68}, {0.18, 0.82}, {0.38, 0.7}})
+    IconEngine.Path(h, c, z, {{0.68, 0.5}, {0.84, 0.68}, {0.82, 0.82}, {0.62, 0.7}})
+    IconEngine.Path(h, c, z, {{0.5, 0.82}, {0.5, 0.94}})
 end
 
 IconBuilders.grid = function(h, c, z)
@@ -1547,15 +1547,12 @@ IconBuilders.list = function(h, c, z)
 end
 
 IconBuilders.filter = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0, 1.7), Rot = -38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.68, 0, 0.34, 0), Size = UDim2.new(0.52, 0, 0, 1.7), Rot = 38, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0.34, 0, 0.34, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.1, 0.16}, {0.9, 0.16}, {0.6, 0.5}, {0.6, 0.78}, {0.4, 0.9}, {0.4, 0.5}}, true)
 end
 
 IconBuilders.pin = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.46, 0, 0.46, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.36, 0), Size = UDim2.new(0.16, 0, 0.16, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 2})
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.72, 0), Size = UDim2.new(0, 1.8, 0.28, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+    IconEngine.Path(h, c, z, {{0.5, 0.94}, {0.26, 0.58}, {0.2, 0.38}, {0.29, 0.18}, {0.5, 0.08}, {0.71, 0.18}, {0.8, 0.38}, {0.74, 0.58}}, true)
+    IconEngine.Ring(h, c, z, 0.5, 0.38, 0.18)
 end
 
 IconBuilders.camera = function(h, c, z)
@@ -1565,10 +1562,9 @@ IconBuilders.camera = function(h, c, z)
 end
 
 IconBuilders.image = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.80, 0, 0.68, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 3), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.32, 0, 0.34, 0), Size = UDim2.new(0.14, 0, 0.14, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.40, 0, 0.70, 0), Size = UDim2.new(0.34, 0, 0, 1.6), Rot = -32, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.64, 0, 0.56, 0), Size = UDim2.new(0.34, 0, 0, 1.6), Rot = -32, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.1, 0.14}, {0.9, 0.14}, {0.9, 0.86}, {0.1, 0.86}}, true)
+    IconEngine.Dot(h, c, z, 0.32, 0.36, 0.16)
+    IconEngine.Path(h, c, z, {{0.12, 0.8}, {0.38, 0.56}, {0.52, 0.68}, {0.68, 0.48}, {0.88, 0.7}})
 end
 
 IconBuilders.music = function(h, c, z)
@@ -1578,9 +1574,22 @@ IconBuilders.music = function(h, c, z)
 end
 
 IconBuilders.volume = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.28, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.34, 0), Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.46, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.46, 0), Color = c, Stroke = 1.3, Radius = UDim.new(0, 2), ZIndex = z + 1})
-    AddPart(h, {Pos = UDim2.new(0.72, 0, 0.5, 0), Size = UDim2.new(0.26, 0, 0.52, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    IconEngine.Path(h, c, z, {{0.1, 0.36}, {0.26, 0.36}, {0.48, 0.16}, {0.48, 0.84}, {0.26, 0.64}, {0.1, 0.64}}, true)
+    IconEngine.Path(h, c, z, {{0.64, 0.36}, {0.71, 0.5}, {0.64, 0.64}})
+    IconEngine.Path(h, c, z, {{0.77, 0.22}, {0.9, 0.5}, {0.77, 0.78}})
+end
+
+IconBuilders.activity = function(h, c, z)
+    IconEngine.Path(h, c, z, {{0.06, 0.52}, {0.28, 0.52}, {0.4, 0.16}, {0.6, 0.86}, {0.72, 0.52}, {0.94, 0.52}})
+end
+
+IconBuilders.palette = function(h, c, z)
+    IconEngine.Ring(h, c, z, 0.5, 0.5, 0.82)
+    IconEngine.Dot(h, c, z, 0.34, 0.36, 0.13)
+    IconEngine.Dot(h, c, z, 0.58, 0.27, 0.13)
+    IconEngine.Dot(h, c, z, 0.72, 0.46, 0.13)
+    IconEngine.Dot(h, c, z, 0.34, 0.64, 0.13)
+    IconEngine.Ring(h, c, z, 0.62, 0.7, 0.16)
 end
 
 function IconEngine.ResolveName(iconName)
