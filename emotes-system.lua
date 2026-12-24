@@ -6,7 +6,9 @@
     ToggleSettings, DiscordButton, NotificationSystem) is NOT loaded.
     Every setting is rendered by YanzHub through the bridge adapter.
 ]]
-local BRIDGE = type(getgenv) == "function" and getgenv().YanzHubEmotesBridge or nil
+-- Use standard Roblox _G directly; do not depend on executor-specific getgenv().
+local getgenv = function() return _G end
+local BRIDGE = rawget(_G, "YanzHubEmotesBridge")
 if type(BRIDGE) ~= "table" then
     warn("YanzHub | Emotes system bridge is missing")
     return nil

@@ -8147,8 +8147,9 @@ function EmotesIntegration.Load()
             ShowNotification(tostring(content or ""), tostring(title or "Emotes"), THEME.Accent, "emotes")
         end,
     }
+    _G.YanzHubEmotesBridge = bridge
     if type(getgenv) == "function" then
-        getgenv().YanzHubEmotesBridge = bridge
+        pcall(function() getgenv().YanzHubEmotesBridge = bridge end)
     end
 
     EmotesIntegration.loading = true
@@ -8160,15 +8161,11 @@ function EmotesIntegration.Load()
             return
         end
 
-        local env = setmetatable({}, { __index = _G })
         local loadOk, chunk, parseErr = pcall(loadstring, source, "@YanzHubEmotesSystem")
         if not loadOk or not chunk then
             EmotesIntegration.loading = false
             ShowNotification("Emotes system failed to parse: " .. tostring(parseErr or chunk), "Emotes", THEME.Danger, "warning")
             return
-        end
-        if type(setfenv) == "function" then
-            pcall(setfenv, chunk, env)
         end
 
         local ok, system = pcall(chunk)
