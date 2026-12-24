@@ -8406,8 +8406,14 @@ function EmotesIntegration.BuildAdapter()
         local endIdx = math.min(total, startIdx + browserState.perPage - 1)
 
         if total == 0 then
-            statusLabel.Text = (browserState.mode == "Favs") and "No favorites yet. Click ★ on any emote to save it."
-                or (q ~= "" and ("No matches for \"" .. q .. "\".") or "Catalog empty — click Reload.")
+            if browserState.mode == "Anims" and sys.IsLoadingAnimations and sys.IsLoadingAnimations() then
+                statusLabel.Text = "Loading animations catalog..."
+            elseif browserState.mode == "All" and sys.IsLoadingEmotes and sys.IsLoadingEmotes() then
+                statusLabel.Text = "Loading emotes catalog..."
+            else
+                statusLabel.Text = (browserState.mode == "Favs") and "No favorites yet. Click ★ on any emote to save it."
+                    or (q ~= "" and ("No matches for \"" .. q .. "\".") or "Catalog empty — click Reload.")
+            end
         else
             statusLabel.Text = string.format("Showing %d–%d of %d %s", startIdx, endIdx, total, browserState.mode == "Anims" and "animations" or "items")
         end
@@ -8517,12 +8523,12 @@ function EmotesIntegration.BuildAdapter()
                 card.MouseButton1Click:Connect(function()
                     if item.isAnim then
                         if sys.PlayAnimation then
-                            local ok = sys.PlayAnimation(item.raw)
+                            local ok, err = sys.PlayAnimation(item.raw)
                             if ok then
                                 browserState.playingId = item.id
                                 ShowNotification("Applied animation: " .. displayName, "Emotes", THEME.Success, "emotes")
                             else
-                                ShowNotification("Failed to apply animation: " .. displayName, "Emotes", THEME.Danger, "warning")
+                                ShowNotification(tostring(err or ("Failed to apply animation: " .. displayName)), "Emotes", THEME.Danger, "warning")
                             end
                         end
                     else
