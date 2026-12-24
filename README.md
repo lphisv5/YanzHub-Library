@@ -34,7 +34,7 @@
 
 ## Updated
 
-The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
+Add smooth Emotes tab animations and responsive auto-reflow layout
 
 ---
 
