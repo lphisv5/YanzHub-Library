@@ -328,3 +328,11 @@ The main library and Emotes module are loaded from the repository's `main` branc
 ---
 
 **Source of truth:** the current implementation in `library.lua`, `emotes-system.lua`, and `examples.lua`.
+
+---
+
+### Welcome **YANZ | Community**
+
+- **↓** LINK INVITE **↓**
+
+> https://discord.gg/mNGeUVcjKB
