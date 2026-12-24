@@ -102,10 +102,9 @@ local SaveSettings
 local RegisteredTabs
 
 local Assets = (function()
-    -- [ EXECUTOR ASSET CACHING & HTTP ENGINE ]
     local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
     local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
-    local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://124040918845222"
+    local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://129869506503221"
 
     local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
     local makefolder = makefolder or make_folder
