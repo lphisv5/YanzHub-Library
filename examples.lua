@@ -1,12 +1,7 @@
 --[[
     YanzHub UI Library - Complete API Examples
-    Updated for library build: 8.4 (Android & PC)
-    Repository: https://github.com/lphisv5/YanzHub-Library
-    Core file:  library.lua
-
-    This file demonstrates the public API exposed by the current library.
-    It is intended to be executed in a Roblox Luau environment that supports
-    the executor functions required by the library.
+    Updated: 8.5 (Android & PC)
+    file: library.lua
 ]]
 
 -- Load the library.
@@ -14,14 +9,11 @@ local LibraryUrl = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/ma
 local LibrarySource = game:HttpGet(LibraryUrl)
 local Library = assert(loadstring(LibrarySource), "Unable to compile YanzHub Library")()
 
--- Inspect the public library metadata and available icon names.
 assert(type(Library.GetIcons) == "function", "GetIcons is not available in this library build")
 local AvailableIcons = Library:GetIcons()
 print("[YanzHub Example] Library API version:", Library.Version)
 print("[YanzHub Example] Available icon count:", #AvailableIcons)
 
--- Create the main window.
--- ClearDefaultTabs removes the built-in module tabs while retaining Settings.
 local Window = Library:CreateWindow({
     Name = "YanzHub Example",
     Author = "YanzHub",
