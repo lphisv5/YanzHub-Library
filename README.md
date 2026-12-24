@@ -1,12 +1,8 @@
 # YanzHub UI Library
 
 ### Welcome **YANZ | Community**
-
 - **↓** LINK INVITE **↓**
-
 > https://discord.gg/mNGeUVcjKB
-
-A modular Roblox Luau UI library with a built-in tab system, reusable controls, settings persistence, notifications, dialogs, and an integrated Emotes browser.
 
 **Repository:** https://github.com/lphisv5/YanzHub-Library  
 **Current library API version:** `2.3.0`
@@ -328,12 +324,7 @@ The examples are intended as API demonstrations. Replace sample callbacks with t
 | A game action does nothing | Verify that the callback is connected to a real implementation. UI controls do not automatically implement game-specific behavior. |
 
 ## Updating
-
 The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
-
 ---
-
 **Source of truth:** the current implementation in `library.lua`, `emotes-system.lua`, and `examples.lua`.
-
 ---
-
