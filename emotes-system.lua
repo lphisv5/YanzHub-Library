@@ -997,7 +997,8 @@ local CleanFavBtn = SettingsLib:Create("TextButton", {
     Font = Enum.Font.GothamBold,
     Text = "CLEAN",
     TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 11
+    TextSize = 11,
+    ZIndex = 10
 }, { SettingsLib:Create("UICorner", {CornerRadius = UDim.new(0, 6)}) })
 
 local cleanFavConfirm = false
@@ -1266,7 +1267,8 @@ local hudEditorBtn = SettingsLib:Create("TextButton", {
     Font = Enum.Font.GothamBold,
     Text = "EDIT",
     TextColor3 = Color3.fromRGB(24, 25, 28),
-    TextSize = 11
+    TextSize = 11,
+    ZIndex = 10
 }, { SettingsLib:Create("UICorner", {CornerRadius = UDim.new(0, 6)}) })
 
 hudEditorBtn.MouseButton1Click:Connect(function()
@@ -2138,8 +2140,7 @@ end
 
 local BtnItem = SettingsLib.AddItem(ThemeTab, "Theme Management", "Manage your themes")
 BtnItem.LayoutOrder = 1 
-BtnItem.BackgroundColor3 = Color3.fromRGB(35, 38, 42)
-BtnItem.Size = UDim2.new(0.95, 0, 0, 70) 
+BtnItem.Size = UDim2.new(0.95, 0, 0, 62) 
 
 for _, v in pairs(BtnItem:GetChildren()) do if v.Name == "Title" or v.Name == "Desc" then v:Destroy() end end
 
@@ -2698,8 +2699,7 @@ end
 
 local CustomAnimBtnItem = SettingsLib.AddItem(State.CustomAnimTab, "Animation Management", "Manage your animations")
 CustomAnimBtnItem.LayoutOrder = 1 
-CustomAnimBtnItem.BackgroundColor3 = Color3.fromRGB(35, 38, 42)
-CustomAnimBtnItem.Size = UDim2.new(0.95, 0, 0, 70) 
+CustomAnimBtnItem.Size = UDim2.new(0.95, 0, 0, 62) 
 for _, v in pairs(CustomAnimBtnItem:GetChildren()) do if v.Name == "Title" or v.Name == "Desc" then v:Destroy() end end
 
 local CustomAnimMgtContainer = Instance.new("Frame")
@@ -3110,8 +3110,7 @@ State.PageDropdown = SettingsLib.AddDropdown(State.PageTab, "Select Emote Page",
 end)
 
 local EmotePageMgtItem = SettingsLib.AddItem(State.PageTab, "Emote Page Management", " ")
-EmotePageMgtItem.BackgroundColor3 = Color3.fromRGB(35, 38, 42)
-EmotePageMgtItem.Size = UDim2.new(0.95, 0, 0, 70)
+EmotePageMgtItem.Size = UDim2.new(0.95, 0, 0, 62)
 for _, v in pairs(EmotePageMgtItem:GetChildren()) do if v.Name == "Title" or v.Name == "Desc" then v:Destroy() end end
 
 local EmotePageMgtContainer = Instance.new("Frame")
@@ -3261,27 +3260,28 @@ local BackupTab = SettingsLib.CreateTab("Backup", 6)
 
 local BackupDesc = SettingsLib.AddItem(BackupTab, "What's included in a backup?", " ")
 BackupDesc.LayoutOrder = 1
-BackupDesc.Size = UDim2.new(0.95, 0, 0, 110)
+BackupDesc.Size = UDim2.new(0.95, 0, 0, 114)
 for _, v in pairs(BackupDesc:GetChildren()) do if v.Name == "Title" or v.Name == "Desc" then v:Destroy() end end
-BackupDesc.BackgroundTransparency = 0
-BackupDesc.BackgroundColor3 = Color3.fromRGB(35, 38, 42)
 
 local BackupTitle = Instance.new("TextLabel")
 BackupTitle.Parent = BackupDesc
 BackupTitle.BackgroundTransparency = 1
-BackupTitle.Position = UDim2.new(0, 12, 0, 6)
+BackupTitle.Position = UDim2.new(0, 12, 0, 10)
 BackupTitle.Size = UDim2.new(1, -24, 0, 18)
 BackupTitle.Font = Enum.Font.GothamBold
 BackupTitle.Text = "What's included in a backup?"
-BackupTitle.TextColor3 = Color3.fromRGB(200, 200, 200)
+BackupTitle.TextColor3 = Color3.fromRGB(220, 224, 232)
 BackupTitle.TextSize = 12
 BackupTitle.TextXAlignment = Enum.TextXAlignment.Left
+BackupTitle.ZIndex = 9
+BackupTitle:SetAttribute("YanzTitle", true)
 
 local DescList = Instance.new("Frame")
 DescList.Parent = BackupDesc
 DescList.BackgroundTransparency = 1
-DescList.Position = UDim2.new(0, 12, 0, 28)
-DescList.Size = UDim2.new(1, -24, 1, -28)
+DescList.Position = UDim2.new(0, 12, 0, 32)
+DescList.Size = UDim2.new(1, -24, 1, -40)
+DescList.ZIndex = 9
 
 local LayoutDesc = Instance.new("UIListLayout")
 LayoutDesc.Parent = DescList
@@ -3296,10 +3296,12 @@ function MakeDescLine(text)
     lbl.TextWrapped = true
     lbl.Font = Enum.Font.Gotham
     lbl.Text = text
-    lbl.TextColor3 = Color3.fromRGB(150, 150, 150)
+    lbl.TextColor3 = Color3.fromRGB(165, 170, 180)
     lbl.TextSize = 11
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.RichText = true
+    lbl.ZIndex = 9
+    lbl:SetAttribute("YanzDesc", true)
 end
 
 MakeDescLine("<b>• Theme:</b> Saves custom themes")
@@ -3307,29 +3309,82 @@ MakeDescLine("<b>• Settings:</b> Saves HUD layout & values")
 MakeDescLine("<b>• Favorite:</b> Saves favorite emotes/anims")
 MakeDescLine("<b>• All:</b> Includes everything above")
 
-local ExportItem = SettingsLib.AddItem(BackupTab, "Export Settings", "Save current settings to a file for sharing or later import.")
+local function SafeCopyToClipboard(text, btn, originalText)
+    local ok = false
+    if type(setclipboard) == "function" then
+        ok = pcall(setclipboard, text)
+    end
+    if btn and btn.Parent then
+        btn.Text = ok and "Copied!" or "No Clipboard"
+        task.delay(1.2, function()
+            if btn and btn.Parent then
+                btn.Text = originalText
+            end
+        end)
+    end
+    if not ok and BridgeNotify then
+        BridgeNotify({
+            Title = "Emotes Backup",
+            Content = "Clipboard API unavailable in this executor.",
+            Duration = 3
+        })
+    end
+end
+
+local function SetupBackupCard(item, btnContainer, descText)
+    item.AutomaticSize = Enum.AutomaticSize.None
+    item.ClipsDescendants = true
+    local titleLbl = item:FindFirstChild("Title")
+    if titleLbl then
+        titleLbl.Position = UDim2.new(0, 12, 0, 10)
+        titleLbl.Size = UDim2.new(1, -24, 0, 18)
+        titleLbl.ZIndex = 9
+    end
+    local descLbl = item:FindFirstChild("Desc")
+    if descLbl then
+        descLbl.Position = UDim2.new(0, 12, 0, 30)
+        descLbl.Size = UDim2.new(1, -24, 0, 0)
+        descLbl.AutomaticSize = Enum.AutomaticSize.Y
+        descLbl.TextWrapped = true
+        descLbl.Text = descText or descLbl.Text
+        descLbl.ZIndex = 9
+    end
+    btnContainer.ZIndex = 9
+    local function updateCardSize()
+        local descBottom = 48
+        if descLbl then
+            local h = math.max(descLbl.AbsoluteSize.Y, 16)
+            descBottom = descLbl.Position.Y.Offset + h
+        end
+        btnContainer.Position = UDim2.new(0, 12, 0, descBottom + 10)
+        item.Size = UDim2.new(0.95, 0, 0, descBottom + 10 + btnContainer.Size.Y.Offset + 12)
+    end
+    if descLbl then
+        descLbl:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateCardSize)
+    end
+    item:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if btnContainer.Parent then
+            local descBottom = descLbl and (descLbl.Position.Y.Offset + math.max(descLbl.AbsoluteSize.Y, 16)) or 48
+            btnContainer.Position = UDim2.new(0, 12, 0, descBottom + 10)
+        end
+    end)
+    updateCardSize()
+end
+
+local ExportItem = SettingsLib.AddItem(BackupTab, "Export Settings", "Save current settings to clipboard for sharing or later import.")
 ExportItem.LayoutOrder = 2
 
 local ExportBtnContainer = Instance.new("Frame")
 ExportBtnContainer.Parent = ExportItem
 ExportBtnContainer.BackgroundTransparency = 1
-ExportBtnContainer.Size = UDim2.new(1, -24, 0, 60)
+ExportBtnContainer.Size = UDim2.new(1, -24, 0, 64)
+ExportBtnContainer.ZIndex = 9
 
-local expDesc = ExportItem:FindFirstChild("Desc")
-if expDesc then
-    expDesc.Size = UDim2.new(1, -24, 0, 0)
-    local function updateExpPos()
-        ExportBtnContainer.Position = UDim2.new(0, 12, 0, expDesc.Position.Y.Offset + expDesc.AbsoluteSize.Y + 12)
-    end
-    expDesc:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateExpPos)
-    updateExpPos()
-else
-    ExportBtnContainer.Position = UDim2.new(0, 12, 0, 32)
-end
+SetupBackupCard(ExportItem, ExportBtnContainer, "Save current settings to clipboard for sharing or later import.")
 
 local ExportLayout = Instance.new("UIGridLayout")
-ExportLayout.CellSize = UDim2.new(0.48, 0, 0, 26)
-ExportLayout.CellPadding = UDim2.new(0.04, 0, 0, 8)
+ExportLayout.CellSize = UDim2.new(0.485, 0, 0, 28)
+ExportLayout.CellPadding = UDim2.new(0.03, 0, 0, 8)
 ExportLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ExportLayout.Parent = ExportBtnContainer
 
@@ -3337,16 +3392,20 @@ function CreateExportBtn(text, color, order)
     local btn = Instance.new("TextButton")
     btn.LayoutOrder = order
     btn.BackgroundColor3 = color
+    btn.BorderSizePixel = 0
     btn.Text = text
     btn.Font = Enum.Font.GothamBold
-    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextColor3 = Color3.new(1, 1, 1)
     btn.TextSize = 11
+    btn.TextTruncate = Enum.TextTruncate.AtEnd
+    btn.AutoButtonColor = true
+    btn.ZIndex = 10
     btn.Parent = ExportBtnContainer
-    
+
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 6)
     corner.Parent = btn
-    
+
     return btn
 end
 
@@ -3363,11 +3422,19 @@ local BtnExportFavorites = CreateExportBtn("Export Favorites", btnColors.blue, 4
 function GetFavoritesData()
     local favAnimsStr = "{}"
     if isfile and isfile(State.favoriteAnimationsFileName) then
-        favAnimsStr = readfile(State.favoriteAnimationsFileName)
+        local ok, content = pcall(readfile, State.favoriteAnimationsFileName)
+        if ok and content and content ~= "" then
+            favAnimsStr = content
+        end
+    end
+    local decodedAnims = {}
+    local decOk, decRes = pcall(function() return HttpService:JSONDecode(favAnimsStr) end)
+    if decOk and type(decRes) == "table" then
+        decodedAnims = decRes
     end
     return {
         EmotePages = State.EmotePages,
-        Animations = HttpService:JSONDecode(favAnimsStr) or {}
+        Animations = decodedAnims
     }
 end
 
@@ -3378,9 +3445,7 @@ BtnExportAll.MouseButton1Click:Connect(function()
         Settings = Config,
         Favorites = GetFavoritesData()
     }
-    setclipboard(HttpService:JSONEncode(data))
-    BtnExportAll.Text = "Copied!"
-    task.delay(1, function() BtnExportAll.Text = "Export All Settings" end)
+    SafeCopyToClipboard(HttpService:JSONEncode(data), BtnExportAll, "Export All Settings")
 end)
 
 BtnExportThemes.MouseButton1Click:Connect(function()
@@ -3388,9 +3453,7 @@ BtnExportThemes.MouseButton1Click:Connect(function()
         Type = "Themes",
         Themes = LoadThemes()
     }
-    setclipboard(HttpService:JSONEncode(data))
-    BtnExportThemes.Text = "Copied!"
-    task.delay(1, function() BtnExportThemes.Text = "Export Themes" end)
+    SafeCopyToClipboard(HttpService:JSONEncode(data), BtnExportThemes, "Export Themes")
 end)
 
 BtnExportSettings.MouseButton1Click:Connect(function()
@@ -3398,9 +3461,7 @@ BtnExportSettings.MouseButton1Click:Connect(function()
         Type = "Settings",
         Settings = Config
     }
-    setclipboard(HttpService:JSONEncode(data))
-    BtnExportSettings.Text = "Copied!"
-    task.delay(1, function() BtnExportSettings.Text = "Export Settings" end)
+    SafeCopyToClipboard(HttpService:JSONEncode(data), BtnExportSettings, "Export Settings")
 end)
 
 BtnExportFavorites.MouseButton1Click:Connect(function()
@@ -3408,35 +3469,24 @@ BtnExportFavorites.MouseButton1Click:Connect(function()
         Type = "Favorites",
         Favorites = GetFavoritesData()
     }
-    setclipboard(HttpService:JSONEncode(data))
-    BtnExportFavorites.Text = "Copied!"
-    task.delay(1, function() BtnExportFavorites.Text = "Export Favorites" end)
+    SafeCopyToClipboard(HttpService:JSONEncode(data), BtnExportFavorites, "Export Favorites")
 end)
 
 
-local ImportItem = SettingsLib.AddItem(BackupTab, "Import Settings", "Select a backup file to restore your configuration and overwrite current settings.")
+local ImportItem = SettingsLib.AddItem(BackupTab, "Import Settings", "Paste a backup JSON to restore your configuration and overwrite current settings.")
 ImportItem.LayoutOrder = 3
 
 local ImportBtnContainer = Instance.new("Frame")
 ImportBtnContainer.Parent = ImportItem
 ImportBtnContainer.BackgroundTransparency = 1
-ImportBtnContainer.Size = UDim2.new(1, -24, 0, 60)
+ImportBtnContainer.Size = UDim2.new(1, -24, 0, 64)
+ImportBtnContainer.ZIndex = 9
 
-local impDesc = ImportItem:FindFirstChild("Desc")
-if impDesc then
-    impDesc.Size = UDim2.new(1, -24, 0, 0)
-    local function updateImpPos()
-        ImportBtnContainer.Position = UDim2.new(0, 12, 0, impDesc.Position.Y.Offset + impDesc.AbsoluteSize.Y + 12)
-    end
-    impDesc:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateImpPos)
-    updateImpPos()
-else
-    ImportBtnContainer.Position = UDim2.new(0, 12, 0, 32)
-end
+SetupBackupCard(ImportItem, ImportBtnContainer, "Paste a backup JSON to restore your configuration and overwrite current settings.")
 
 local ImportLayout = Instance.new("UIGridLayout")
-ImportLayout.CellSize = UDim2.new(0.48, 0, 0, 26)
-ImportLayout.CellPadding = UDim2.new(0.04, 0, 0, 8)
+ImportLayout.CellSize = UDim2.new(0.485, 0, 0, 28)
+ImportLayout.CellPadding = UDim2.new(0.03, 0, 0, 8)
 ImportLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ImportLayout.Parent = ImportBtnContainer
 
@@ -3444,16 +3494,20 @@ function CreateImportBtn(text, color, order)
     local btn = Instance.new("TextButton")
     btn.LayoutOrder = order
     btn.BackgroundColor3 = color
+    btn.BorderSizePixel = 0
     btn.Text = text
     btn.Font = Enum.Font.GothamBold
-    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextColor3 = Color3.new(1, 1, 1)
     btn.TextSize = 11
+    btn.TextTruncate = Enum.TextTruncate.AtEnd
+    btn.AutoButtonColor = true
+    btn.ZIndex = 10
     btn.Parent = ImportBtnContainer
-    
+
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 6)
     corner.Parent = btn
-    
+
     return btn
 end
 
@@ -6155,17 +6209,35 @@ end
 
 function stopCurrentEmote()
     if State.currentEmoteTrack then
-        State.currentEmoteTrack:Stop()
+        pcall(function() State.currentEmoteTrack:Stop() end)
         State.currentEmoteTrack = nil
     end
+end
+
+local function GetSafeEmoteSpeed()
+    if UI and UI.SpeedBox and UI.SpeedBox.Parent then
+        local parsed = tonumber(UI.SpeedBox.Text)
+        if parsed and parsed > 0 then
+            return parsed
+        end
+    end
+    local cfg = tonumber(Config.EmoteSpeed)
+    if cfg and cfg > 0 then
+        return cfg
+    end
+    return 1
 end
 
 playEmote = function(humanoid, emoteId)
     stopCurrentEmote()
     stopEmotes()
 
+    if not humanoid or not humanoid:FindFirstChildOfClass("Animator") then
+        return false
+    end
+
     local animation = Instance.new("Animation")
-    animation.AnimationId = "rbxassetid://" .. emoteId
+    animation.AnimationId = "rbxassetid://" .. tostring(emoteId)
 
     local success, animTrack = pcall(function()
         return humanoid.Animator:LoadAnimation(animation)
@@ -6175,32 +6247,34 @@ playEmote = function(humanoid, emoteId)
         State.currentEmoteTrack = animTrack
         State.currentEmoteTrack.Priority = Enum.AnimationPriority.Action
         State.currentEmoteTrack.Looped = true
-        task.wait(0.1)
+        task.wait(0.05)
         if State.speedEmoteEnabled or State.emotesWalkEnabled then
-            State.currentEmoteTrack:Play()
-
+            pcall(function() State.currentEmoteTrack:Play() end)
             if State.speedEmoteEnabled then
-                local speedValue = tonumber(UI.SpeedBox.Text) or 1
-                State.currentEmoteTrack:AdjustSpeed(speedValue)
+                pcall(function() State.currentEmoteTrack:AdjustSpeed(GetSafeEmoteSpeed()) end)
             end
         end
+        return true
     end
+    return false
 end
 
 playRandomEmote = function(humanoid, emoteId)
     stopCurrentEmote()
     stopEmotes()
 
+    if not humanoid then return false end
     local ok, track = pcall(function()
-        return humanoid:PlayEmoteAndGetAnimTrackById(emoteId)
+        return humanoid:PlayEmoteAndGetAnimTrackById(tonumber(emoteId) or emoteId)
     end)
     if ok and track and typeof(track) == "Instance" and track:IsA("AnimationTrack") then
         State.currentEmoteTrack = track
         if State.speedEmoteEnabled then
-            local speedVal = tonumber(UI.SpeedBox.Text) or Config.EmoteSpeed or 1
-            track:AdjustSpeed(speedVal)
+            pcall(function() track:AdjustSpeed(GetSafeEmoteSpeed()) end)
         end
+        return true
     end
+    return false
 end
 
 function onCharacterAdded(character)
@@ -8628,11 +8702,168 @@ RunService.Stepped:Connect(function()
     end
 end)
 
+local function NotifyBridgeCatalogUpdated()
+    local bridge = _G.YanzHubEmotesBridge
+    if type(bridge) == "table" and type(bridge.OnCatalogUpdated) == "function" then
+        task.spawn(bridge.OnCatalogUpdated)
+    end
+end
+
+local function NativePlayEmoteById(emoteId, emoteName)
+    local numId = tonumber(emoteId)
+    if not numId or numId <= 0 then return false, "Invalid emote ID" end
+    local char, hum = getCharacterAndHumanoid()
+    if not hum then return false, "Character not ready" end
+
+    stopCurrentEmote()
+    stopEmotes()
+
+    local played = false
+    if State.emotesWalkEnabled or State.speedEmoteEnabled then
+        local animId = nil
+        pcall(function()
+            animId = resolveEmoteToAnimationId and resolveEmoteToAnimationId(numId)
+        end)
+        if animId and tonumber(animId) then
+            played = playEmote(hum, tostring(animId))
+        end
+    end
+
+    if not played then
+        played = playRandomEmote(hum, numId)
+    end
+
+    if not played then
+        -- Final fallback: load directly as Animation asset ID
+        local animator = hum:FindFirstChildOfClass("Animator")
+        if animator then
+            local anim = Instance.new("Animation")
+            anim.AnimationId = "rbxassetid://" .. tostring(numId)
+            local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
+            if ok and track then
+                State.currentEmoteTrack = track
+                track.Priority = Enum.AnimationPriority.Action
+                track.Looped = true
+                local pOk = pcall(function()
+                    track:Play()
+                    if State.speedEmoteEnabled then
+                        track:AdjustSpeed(GetSafeEmoteSpeed())
+                    end
+                end)
+                played = pOk
+            end
+        end
+    end
+
+    if played then
+        State.lastPlayedEmoteId = numId
+        State.lastPlayedEmoteName = emoteName or ("Emote " .. tostring(numId))
+        return true
+    end
+    return false, "Could not play emote " .. tostring(numId)
+end
+
+local function NativeStopEmote()
+    stopCurrentEmote()
+    stopEmotes()
+    State.lastPlayedEmoteId = nil
+    State.lastPlayedEmoteName = nil
+end
+
+local function NativeSetSpeed(value)
+    local num = tonumber(value)
+    if not num or num <= 0 then return false end
+    num = math.clamp(num, 0.1, 20)
+    Config.EmoteSpeed = num
+    SaveConfig()
+    if UI and UI.SpeedBox and UI.SpeedBox.Parent then
+        UI.SpeedBox.Text = tostring(num)
+    end
+    if State.currentEmoteTrack then
+        pcall(function() State.currentEmoteTrack:AdjustSpeed(num) end)
+    end
+    return true
+end
+
+local function NativeSetSpeedEnabled(enabled)
+    State.speedEmoteEnabled = (enabled == true)
+    Config.SpeedEmoteEnabled = State.speedEmoteEnabled
+    SaveConfig()
+    if updateSpeedBoxVisibility then pcall(updateSpeedBoxVisibility) end
+    if State.currentEmoteTrack then
+        pcall(function()
+            State.currentEmoteTrack:AdjustSpeed(State.speedEmoteEnabled and GetSafeEmoteSpeed() or 1)
+        end)
+    end
+    return State.speedEmoteEnabled
+end
+
+local function NativeSetWalk(enabled)
+    State.emotesWalkEnabled = (enabled == true)
+    Config.EmotesWalkEnabled = State.emotesWalkEnabled
+    SaveConfig()
+    if ApplyFreezeButtonVisual then pcall(ApplyFreezeButtonVisual) end
+    return State.emotesWalkEnabled
+end
+
+local function NativeIsFavoriteEmote(emoteId)
+    local target = tostring(emoteId)
+    for _, fav in ipairs(State.favoriteEmotes or {}) do
+        if tostring(fav.id) == target then return true end
+    end
+    return false
+end
+
+local function NativeIsFavoriteAnimation(animData)
+    if type(animData) ~= "table" then return false end
+    local target = tostring(animData.id)
+    for _, fav in ipairs(State.favoriteAnimations or {}) do
+        if tostring(fav.id) == target then return true end
+    end
+    return false
+end
+
+local function NativeGetOwnedEmotes()
+    local char = player and player.Character
+    if not char or type(gatherAuthenticEmotes) ~= "function" then return {} end
+    local ok, list = pcall(gatherAuthenticEmotes, char)
+    if ok and type(list) == "table" then return list end
+    return {}
+end
+
+local function NativeReloadCatalog()
+    task.spawn(function()
+        pcall(loadFavoritesAnimations)
+        pcall(fetchAllEmotes)
+        pcall(fetchAllAnimations)
+        pcall(loadSpeedEmoteConfig)
+        NotifyBridgeCatalogUpdated()
+    end)
+end
+
+local function NativeToggleWheelOverlay()
+    local ok, exists, emotesWheel = pcall(function()
+        local e, w = checkEmotesMenuExists()
+        return e, w
+    end)
+    if ok and exists and emotesWheel then
+        local open = not emotesWheel.Visible
+        pcall(function() GuiService:SetEmotesMenuOpen(open) end)
+        pcall(function() emotesWheel.Visible = open end)
+        return open
+    end
+    pcall(function() GuiService:SetEmotesMenuOpen(true) end)
+    return true
+end
+
 task.spawn(function()
     loadFavoritesAnimations()
     fetchAllEmotes()
+    NotifyBridgeCatalogUpdated()
     fetchAllAnimations()
+    NotifyBridgeCatalogUpdated()
     loadSpeedEmoteConfig()
+    NotifyBridgeCatalogUpdated()
 end)
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
@@ -8668,8 +8899,8 @@ end)
 -- [ Activate notification through YanzHub ]
 BridgeNotify({
     Title = "YanzHub | Emotes",
-    Content = "Emotes system ready. Press . on PC or use the mobile Emote button.",
-    Duration = 5
+    Content = "Emotes browser ready inside YanzHub! Click any emote to play.",
+    Duration = 4
 })
 
 return {
@@ -8680,4 +8911,45 @@ return {
     ApplyTheme = ApplyTheme,
     enterHUDEditor = enterHUDEditor,
     exitHUDEditor = exitHUDEditor,
+    -- Native in-GUI Emotes Browser API
+    GetEmotes = function() return State.emotesData or State.originalEmotesData or {} end,
+    GetAnimations = function() return State.animationsData or State.originalAnimationsData or {} end,
+    GetOwnedEmotes = NativeGetOwnedEmotes,
+    GetFavoriteEmotes = function() return State.favoriteEmotes or {} end,
+    GetFavoriteAnimations = function() return State.favoriteAnimations or {} end,
+    IsFavoriteEmote = NativeIsFavoriteEmote,
+    IsFavoriteAnimation = NativeIsFavoriteAnimation,
+    ToggleFavoriteEmote = function(id, name)
+        if toggleFavorite then toggleFavorite(id, name or ("Emote " .. tostring(id))) end
+        NotifyBridgeCatalogUpdated()
+    end,
+    ToggleFavoriteAnimation = function(item)
+        if toggleFavoriteAnimation then toggleFavoriteAnimation(item) end
+        NotifyBridgeCatalogUpdated()
+    end,
+    PlayEmote = NativePlayEmoteById,
+    PlayAnimation = function(item)
+        if type(applyAnimation) == "function" then
+            return pcall(applyAnimation, item)
+        end
+        return false
+    end,
+    StopEmote = NativeStopEmote,
+    SetSpeed = NativeSetSpeed,
+    GetSpeed = GetSafeEmoteSpeed,
+    SetSpeedEnabled = NativeSetSpeedEnabled,
+    GetSpeedEnabled = function() return State.speedEmoteEnabled == true end,
+    SetWalk = NativeSetWalk,
+    GetWalk = function() return State.emotesWalkEnabled == true end,
+    PlayRandom = function()
+        local list = State.emotesData or {}
+        if #list == 0 then return false end
+        local pick = list[math.random(1, #list)]
+        if pick and pick.id then
+            return NativePlayEmoteById(pick.id, pick.name)
+        end
+        return false
+    end,
+    ReloadCatalog = NativeReloadCatalog,
+    ToggleWheelOverlay = NativeToggleWheelOverlay,
 }
