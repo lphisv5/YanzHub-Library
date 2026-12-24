@@ -5540,7 +5540,7 @@ local function CreateThemeAppearanceCard(definition, order)
     heading.Parent = header
     heading.BackgroundTransparency = 1
     heading.Position = UDim2.new(0, 34, 0, 1)
-    heading.Size = UDim2.new(1, -196, 0, 19)
+    heading.Size = UDim2.new(1, -34, 0, 19)
     heading.Font = Enum.Font.GothamBold
     heading.Text = definition.title or "Theme"
     heading.TextColor3 = THEME.TextPrimary
@@ -5553,7 +5553,7 @@ local function CreateThemeAppearanceCard(definition, order)
     subtitle.Parent = header
     subtitle.BackgroundTransparency = 1
     subtitle.Position = UDim2.new(0, 34, 0, 20)
-    subtitle.Size = UDim2.new(1, -196, 0, 16)
+    subtitle.Size = UDim2.new(1, -34, 0, 16)
     subtitle.Font = Enum.Font.Gotham
     subtitle.Text = definition.description or "Overall colour scheme applied to the entire application"
     subtitle.TextColor3 = THEME.TextSecondary
@@ -5561,113 +5561,6 @@ local function CreateThemeAppearanceCard(definition, order)
     subtitle.TextXAlignment = Enum.TextXAlignment.Left
     subtitle.TextTruncate = Enum.TextTruncate.AtEnd
     subtitle.ZIndex = 7
-
-    -- Right category dropdown ("Color Themes ⌄")
-    local ddBtn = Instance.new("TextButton")
-    ddBtn.Name = "ThemeCategoryDropdown"
-    ddBtn.Parent = header
-    ddBtn.AnchorPoint = Vector2.new(1, 0.5)
-    ddBtn.Position = UDim2.new(1, 0, 0.5, 0)
-    ddBtn.Size = UDim2.new(0, 146, 0, 32)
-    ddBtn.BackgroundColor3 = THEME.Elevated
-    ddBtn.BorderSizePixel = 0
-    ddBtn.AutoButtonColor = false
-    ddBtn.Text = ""
-    ddBtn.ZIndex = 12
-    local ddCorner = Instance.new("UICorner")
-    ddCorner.CornerRadius = UDim.new(0, 8)
-    ddCorner.Parent = ddBtn
-    local ddStroke = Instance.new("UIStroke")
-    ddStroke.Color = THEME.Border
-    ddStroke.Thickness = 1
-    ddStroke.Parent = ddBtn
-
-    local ddLabel = Instance.new("TextLabel")
-    ddLabel.Parent = ddBtn
-    ddLabel.BackgroundTransparency = 1
-    ddLabel.Position = UDim2.new(0, 12, 0, 0)
-    ddLabel.Size = UDim2.new(1, -30, 1, 0)
-    ddLabel.Font = Enum.Font.GothamMedium
-    ddLabel.Text = currentThemeCategory
-    ddLabel.TextColor3 = THEME.TextPrimary
-    ddLabel.TextSize = 11
-    ddLabel.TextXAlignment = Enum.TextXAlignment.Left
-    ddLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    ddLabel.ZIndex = 13
-
-    local ddArrow = IconEngine.Create("chevron", ddBtn, 11, THEME.TextSecondary, 13)
-    if ddArrow then
-        ddArrow.AnchorPoint = Vector2.new(1, 0.5)
-        ddArrow.Position = UDim2.new(1, -11, 0.5, 0)
-    end
-
-    local ddMenu = nil
-    local function closeMenu()
-        if ddMenu and ddMenu.Parent then
-            ddMenu:Destroy()
-            ddMenu = nil
-        end
-    end
-
-    ddBtn.MouseButton1Click:Connect(function()
-        if ddMenu then
-            closeMenu()
-            return
-        end
-        ddMenu = Instance.new("Frame")
-        ddMenu.Name = "ThemeCategoryMenu"
-        ddMenu.Parent = ddBtn
-        ddMenu.AnchorPoint = Vector2.new(1, 0)
-        ddMenu.Position = UDim2.new(1, 0, 1, 4)
-        ddMenu.Size = UDim2.new(1, 0, 0, #THEME_CATEGORIES * 28 + 8)
-        ddMenu.BackgroundColor3 = THEME.Sidebar
-        ddMenu.BorderSizePixel = 0
-        ddMenu.ZIndex = 50
-        local mc = Instance.new("UICorner")
-        mc.CornerRadius = UDim.new(0, 8)
-        mc.Parent = ddMenu
-        local ms = Instance.new("UIStroke")
-        ms.Color = THEME.BorderBright
-        ms.Thickness = 1
-        ms.Parent = ddMenu
-        local ml = Instance.new("UIListLayout")
-        ml.SortOrder = Enum.SortOrder.LayoutOrder
-        ml.Padding = UDim.new(0, 2)
-        ml.Parent = ddMenu
-        local mp = Instance.new("UIPadding")
-        mp.PaddingTop = UDim.new(0, 4)
-        mp.PaddingBottom = UDim.new(0, 4)
-        mp.PaddingLeft = UDim.new(0, 4)
-        mp.PaddingRight = UDim.new(0, 4)
-        mp.Parent = ddMenu
-
-        for idx, catName in ipairs(THEME_CATEGORIES) do
-            local opt = Instance.new("TextButton")
-            opt.Parent = ddMenu
-            opt.LayoutOrder = idx
-            opt.Size = UDim2.new(1, 0, 0, 26)
-            opt.BackgroundColor3 = (catName == currentThemeCategory) and THEME.CardHover or THEME.Sidebar
-            opt.BorderSizePixel = 0
-            opt.AutoButtonColor = false
-            opt.Font = Enum.Font.GothamMedium
-            opt.Text = catName
-            opt.TextColor3 = (catName == currentThemeCategory) and THEME.Accent or THEME.TextPrimary
-            opt.TextSize = 11
-            opt.TextXAlignment = Enum.TextXAlignment.Left
-            opt.ZIndex = 51
-            local oc = Instance.new("UICorner")
-            oc.CornerRadius = UDim.new(0, 6)
-            oc.Parent = opt
-            local op = Instance.new("UIPadding")
-            op.PaddingLeft = UDim.new(0, 8)
-            op.Parent = opt
-            opt.MouseButton1Click:Connect(function()
-                currentThemeCategory = catName
-                closeMenu()
-                RenderCurrentPage(UI.SearchInput.Text)
-            end)
-        end
-    end)
 
     -- 3-Column responsive theme grid
     local grid = Instance.new("Frame")
@@ -5734,7 +5627,7 @@ local function CreateThemeAppearanceCard(definition, order)
     end
 
     -- Slot 1: "Add Custom Theme" card
-    if currentThemeCategory == "Color Themes" or currentThemeCategory == "Custom Themes" then
+    do
         tileOrder = tileOrder + 1
         local addBtn = Instance.new("TextButton")
         addBtn.Name = "ThemeTile_AddCustom"
@@ -5785,7 +5678,6 @@ local function CreateThemeAppearanceCard(definition, order)
 
         attachTileHover(addBtn, as, false)
         addBtn.MouseButton1Click:Connect(function()
-            closeMenu()
             OpenCustomThemeModal()
         end)
     end
@@ -5812,10 +5704,7 @@ local function CreateThemeAppearanceCard(definition, order)
 
     for _, tName in ipairs(displayList) do
         local pal = THEMES[tName]
-        local match = (currentThemeCategory == "Color Themes")
-            or (currentThemeCategory == "Dark Themes" and not pal.IsLight and not pal.IsCustom)
-            or (currentThemeCategory == "Light Themes" and pal.IsLight == true and not pal.IsCustom)
-            or (currentThemeCategory == "Custom Themes" and pal.IsCustom == true)
+        local match = (pal ~= nil)
         if match then
             tileOrder = tileOrder + 1
             local isSelected = (currentThemeName == tName)
@@ -5918,7 +5807,6 @@ local function CreateThemeAppearanceCard(definition, order)
 
             attachTileHover(tile, ts, isSelected)
             tile.MouseButton1Click:Connect(function()
-                closeMenu()
                 if currentThemeName ~= tName then
                     ApplyTheme(tName, true)
                 end
