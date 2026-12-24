@@ -41,9 +41,7 @@ The main library and Emotes module are loaded from the repository's `main` branc
 
 ---
 
-## What is included
-### UI library
-
+### What is included UI library
 - Main window with sidebar navigation and a compact/minimized window state.
 - Black and White themes.
 - Responsive layout for desktop and smaller screens.
