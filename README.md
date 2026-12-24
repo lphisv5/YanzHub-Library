@@ -120,7 +120,9 @@ Tab:CreateButton({
     end,
 })
 ```
-<img width="993" height="647" alt="image" src="https://github.com/user-attachments/assets/af869f7a-7f97-471b-8936-c88f5dc5991d" />
+<img width="777" height="539" alt="image" src="https://github.com/user-attachments/assets/71dd5bef-0462-4ab5-8fee-a1ad569b4e94" />
+<img width="777" height="536" alt="image" src="https://github.com/user-attachments/assets/4be1ea46-43ad-4009-bda0-d5c583975c13" />
+<img width="777" height="537" alt="image" src="https://github.com/user-attachments/assets/9e3571d7-c6a3-4ac8-a891-132f747ee461" />
 
 **Notes:**
 
