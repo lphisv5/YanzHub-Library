@@ -34,8 +34,7 @@
 
 ## Updated
 
-[+] Add smooth Emotes tab animations
-[+] Add responsive auto-reflow layout
+[-] Remove category dropdown from Appearance Theme Grid UI
 
 ---
 
