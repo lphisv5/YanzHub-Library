@@ -1,12 +1,4 @@
---[[
-    YanzHub-Library | Emotes System (YanzHub native integration)
-
-    Core emote system extracted from 7yd7/Hub GUIS/Emotes.lua.
-    The standalone 7yd7 GUI (7yd7-Settings, Settings.lua, Notify.lua,
-    ToggleSettings, DiscordButton, NotificationSystem) is NOT loaded.
-    Every setting is rendered by YanzHub through the bridge adapter.
-]]
--- Use standard Roblox _G directly; do not depend on executor-specific getgenv().
+--[[ YanzHub-Library | Emotes System ]]
 local getgenv = function() return _G end
 local BRIDGE = rawget(_G, "YanzHubEmotesBridge")
 if type(BRIDGE) ~= "table" then
@@ -1945,7 +1937,7 @@ end
 function ApplyTheme(themeData)
     if State.isApplyingTheme then return end
     if not themeData then
-        warn("7yd7 | ApplyTheme: themeData is nil. Falling back to Default.")
+        warn("ApplyTheme: themeData is nil. Falling back to Default.")
         themeData = themes and themes["Default"] or nil
         if not themeData then return end
     end
@@ -3236,7 +3228,7 @@ SettingsLib.AddIconButton(EmotePageMgtContainer, "78317476576895", function()
             end
             SwitchEmotePage(targetName)
             popup:Destroy()
-            getgenv().Notify({ Title = "7yd7 | Page", Content = "✅ Imported Emote page", Duration = 3 })
+            getgenv().Notify({ Title = "Page", Content = "✅ Imported Emote page", Duration = 3 })
         else
             getgenv().Notify({ Title = "Error", Content = "Invalid Emote Page JSON", Duration = 3 })
         end
@@ -5114,7 +5106,7 @@ toggleFavorite = function(emoteId, emoteName)
     if found then
         table.remove(State.favoriteEmotes, index)
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = '🗑️ Removed "' .. emoteName .. '" from favorites',
             Duration = 3
         })
@@ -5124,7 +5116,7 @@ toggleFavorite = function(emoteId, emoteName)
             name = emoteName .. " - ⭐"
         })
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = '✅ Added "' .. emoteName .. '" to favorites',
             Duration = 3
         })
@@ -5156,7 +5148,7 @@ toggleFavoriteAnimation = function(animationData)
     if found then
         table.remove(State.favoriteAnimations, index)
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = '🗑️ Removed "' .. animationData.name .. '" from favorites',
             Duration = 3
         })
@@ -5169,7 +5161,7 @@ toggleFavoriteAnimation = function(animationData)
             customSetName = IsCustomSetData(animationData) and (type(animationData.name) == "string" and animationData.name:gsub("%s*%-.*$", "") or animationData.name) or nil
         })
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = '✅ Added "' .. animationData.name .. '" to favorites',
             Duration = 3
         })
@@ -5245,7 +5237,7 @@ applyAnimation = function(animationData)
     
     if not animate or not humanoid then
         getgenv().Notify({
-            Title = '7yd7 | Animation Error',
+            Title = 'Animation Error',
             Content = '❌ Animate or Humanoid not found',
             Duration = 3
         })
@@ -5261,8 +5253,8 @@ applyAnimation = function(animationData)
     
         if not bundledItems and not animationData.isCustomSet then
         getgenv().Notify({
-            Title = '7yd7 | Animation Error', 
-            Content = '??? No bundled items found',
+            Title = 'Animation Error', 
+            Content = 'No bundled items found',
             Duration = 3
         })
         return
@@ -5445,8 +5437,8 @@ handleSectorAction = function(index)
         local itemData = pickRandomItemForMode()
         if not itemData then
             getgenv().Notify({
-                Title = '7yd7 | Random',
-                Content = '? No valid random item found',
+                Title = 'Random',
+                Content = 'No valid random item found',
                 Duration = 3
             })
             return
@@ -5467,7 +5459,7 @@ handleSectorAction = function(index)
                 end
                 State.CustomAnimations.Sets[State.currentCustomAnimationName][cat][name] = animIdToSave
                 State.SaveCustomAnimations(State.CustomAnimations)
-                getgenv().Notify({ Title = "7yd7 | Saved", Content = "✅ Saved " .. name, Duration = 3 })
+                getgenv().Notify({ Title = "Saved", Content = "✅ Saved " .. name, Duration = 3 })
                 if State.RefreshCustomAnimUI then State.RefreshCustomAnimUI() end
                 if refreshCustomAnimationState then refreshCustomAnimationState(true) end
                 State.exitCustomAnimationEditor()
@@ -5590,7 +5582,7 @@ handleSectorAction = function(index)
             end
             State.CustomAnimations.Sets[State.currentCustomAnimationName][cat][name] = animIdToSave
             State.SaveCustomAnimations(State.CustomAnimations)
-            getgenv().Notify({ Title = "7yd7 | Saved", Content = "✅ Saved " .. name, Duration = 3 })
+            getgenv().Notify({ Title = "Saved", Content = "✅ Saved " .. name, Duration = 3 })
             
             if State.RefreshCustomAnimUI then State.RefreshCustomAnimUI() end
             if refreshCustomAnimationState then refreshCustomAnimationState(true) end
@@ -5982,8 +5974,8 @@ end
 function searchEmotes(searchTerm)
     if State.isLoading then
         getgenv().Notify({
-            Title = '7yd7 | Emote',
-            Content = '⚠️ Loading please wait...',
+            Title = 'Emote',
+            Content = 'Loading please wait...',
             Duration = 5
         })
         return
@@ -6050,8 +6042,8 @@ end
 function searchAnimations(searchTerm)
     if State.isLoading then
         getgenv().Notify({
-            Title = '7yd7 | Animation',
-            Content = '⚠️ Loading please wait...',
+            Title = 'Animation',
+            Content = 'Loading please wait...',
             Duration = 5
         })
         return
@@ -6294,8 +6286,8 @@ function onCharacterAdded(character)
             character:WaitForChild("HumanoidRootPart")
             applyAnimation(getgenv().lastPlayedAnimation)
             getgenv().Notify({
-                Title = '7yd7 | Auto Reload Animation',
-                Content = '🔄 The last animation was automatically \n reapplied',
+                Title = 'Auto Reload Animation',
+                Content = 'The last animation was automatically \n reapplied',
                 Duration = 3
             })
             
@@ -6449,7 +6441,7 @@ function toggleEmoteWalk()
     if State.emotesWalkEnabled then
         getgenv().Notify({
             Title = '7yd7 | Emote Freeze',
-            Content = "🔒 Emote freeze ON",
+            Content = "Emote freeze ON",
             Duration = 5
         })
 
@@ -6461,7 +6453,7 @@ function toggleEmoteWalk()
     else
         getgenv().Notify({
             Title = '7yd7 | Emote Freeze',
-            Content = '🔓 Emote freeze OFF',
+            Content = 'Emote freeze OFF',
             Duration = 5
         })
         task.wait(0.1)
@@ -6483,7 +6475,7 @@ function toggleSpeedEmote()
     if State.speedEmoteEnabled then
         getgenv().Notify({
             Title = '7yd7 | Speed Emote',
-            Content = "⚡ Speed Emote ON",
+            Content = "Speed Emote ON",
             Duration = 5
         })
         task.wait(0.1)
@@ -6491,7 +6483,7 @@ function toggleSpeedEmote()
     else
         getgenv().Notify({
             Title = '7yd7 | Speed Emote',
-            Content = '⚡ Speed Emote OFF',
+            Content = 'Speed Emote OFF',
             Duration = 5
         })
         task.wait(0.1)
@@ -6509,7 +6501,7 @@ function toggleFavoriteMode()
     if State.favoriteEnabled then
         ApplyFavoriteButtonVisual()
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = "🔒 Favorite ON",
             Duration = 5
         })
@@ -6525,7 +6517,7 @@ function toggleFavoriteMode()
     else
         ApplyFavoriteButtonVisual()
         getgenv().Notify({
-            Title = '7yd7 | Favorite System',
+            Title = 'Favorite System',
             Content = '🔓 Favorite OFF',
             Duration = 3
         })
@@ -6579,14 +6571,14 @@ function toggleAutoReload()
     
     if getgenv().autoReloadEnabled then
         getgenv().Notify({
-            Title = '7yd7 | Auto Reload Animation',
-            Content = "🔄 Auto Reload ON",
+            Title = 'Auto Reload Animation',
+            Content = "Auto Reload ON",
             Duration = 5
         })
     else
         getgenv().Notify({
-            Title = '7yd7 | Auto Reload Animation',
-            Content = '🔄 Auto Reload OFF',
+            Title = 'Auto Reload Animation',
+            Content = 'Auto Reload OFF',
             Duration = 3
         })
     end
@@ -6831,7 +6823,7 @@ function connectEvents()
                     end)
                     
                     getgenv().Notify({
-                        Title = '7yd7 | Animation',
+                        Title = 'Animation',
                         Content = '📄 Changed to Emote > Animation Mode',
                         Duration = 3
                     })
@@ -6857,7 +6849,7 @@ function connectEvents()
                     end
                     
                     getgenv().Notify({
-                        Title = '7yd7 | Emote', 
+                        Title = 'Emote', 
                         Content = '📄 Changed to Animation > Emote Mode',
                         Duration = 3
                     })
@@ -7829,7 +7821,7 @@ enterHUDEditor = function()
             }
         }
         setclipboard(HttpService:JSONEncode(data))
-        getgenv().Notify({ Title = "7yd7 | HUD Editor", Content = "✅ HUD settings copied", Duration = 2 })
+        getgenv().Notify({ Title = "Emotes | HUD Editor", Content = "✅ settings copied", Duration = 2 })
     end))
 
     table.insert(HUD.Connections, importBtn.MouseButton1Click:Connect(function()
@@ -8734,7 +8726,6 @@ local function NativePlayEmoteById(emoteId, emoteName)
     end
 
     if not played then
-        -- Final fallback: load directly as Animation asset ID
         local animator = hum:FindFirstChildOfClass("Animator")
         if animator then
             local anim = Instance.new("Animation")
