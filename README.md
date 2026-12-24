@@ -31,10 +31,6 @@
 | `emotes-system.lua` | Emotes and animations engine loaded by the main library when the Emotes tab is opened. |
 | `examples.lua` | Runnable examples of the public library API and common control patterns. |
 
-Keep the three files at the repository root. The main library loads the Emotes module from the repository's raw `main` URL:
-
-`https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/emotes-system.lua`
-
 ---
 
 ## Updated
@@ -123,6 +119,7 @@ Tab:CreateButton({
 <img width="993" height="647" alt="image" src="https://github.com/user-attachments/assets/af869f7a-7f97-471b-8936-c88f5dc5991d" />
 
 **Notes:**
+
 - This loads `library.lua` from the latest commit on `main`; it does not pin a specific version.
 - The Emotes module is downloaded separately by the library when its Emotes tab is initialized. Keep `emotes-system.lua` in the repository root.
 - The runtime must support `game:HttpGet()`, `loadstring()`, and the Roblox APIs used by the library.
