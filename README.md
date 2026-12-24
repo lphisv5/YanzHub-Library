@@ -10,6 +10,7 @@
 ## Contents
 
 - [Repository files](#repository-files)
+- [Updated](#updated)
 - [What is included](#what-is-included)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -32,6 +33,9 @@
 Keep the three files at the repository root. The main library loads the Emotes module from the repository's raw `main` URL:
 
 `https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/emotes-system.lua`
+
+## Updated
+The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
 
 ## What is included
 
@@ -322,9 +326,6 @@ The examples are intended as API demonstrations. Replace sample callbacks with t
 | Settings do not persist | Check `Library:GetSettingsStatus()` and verify whether file read/write functions are available. |
 | Custom images do not appear | Verify the asset ID or image URL and whether the runtime supports the required custom-asset functions. |
 | A game action does nothing | Verify that the callback is connected to a real implementation. UI controls do not automatically implement game-specific behavior. |
-
-## Updating
-The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
 
 ---
 
