@@ -37,11 +37,13 @@ Keep the three files at the repository root. The main library loads the Emotes m
 ---
 
 ## Updated
+
 The main library and Emotes module are loaded from the repository's `main` branch. Keep the two files compatible when changing internal interfaces. Review `examples.lua` whenever the public API changes, and update this README to match the implementation.
 
 ---
 
 ### What is included UI library
+
 - Main window with sidebar navigation and a compact/minimized window state.
 - Black and White themes.
 - Responsive layout for desktop and smaller screens.
