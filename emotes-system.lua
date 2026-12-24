@@ -206,40 +206,60 @@ end
 
 function resolveAnimationMappings(bundledItems)
     local mappings = {}
-    for _, assetIds in pairs(bundledItems) do
-        for _, assetId in pairs(assetIds) do
-            local success, objects = pcall(function()
-                return game:GetObjects("rbxassetid://" .. assetId)
-            end)
-            if success and objects then
-                local function searchTree(parent, parentPath)
-                    for _, child in pairs(parent:GetChildren()) do
-                        if child:IsA("Animation") then
-                            local animationPath = parentPath .. "." .. child.Name
-                            local pathParts = animationPath:split(".")
-                            local weightVals = {}
-                            for _, wChild in ipairs(child:GetChildren()) do
-                                if wChild:IsA("NumberValue") and wChild.Name == "Weight" then
-                                    table.insert(weightVals, wChild.Value)
-                                end
-                            end
-                            table.insert(mappings, {
-                                category = pathParts[#pathParts - 1],
-                                name = pathParts[#pathParts],
-                                animationId = child.AnimationId,
-                                weights = weightVals
-                            })
-                        elseif #child:GetChildren() > 0 then
-                            searchTree(child, parentPath .. "." .. child.Name)
+    if type(bundledItems) ~= "table" then
+        return mappings
+    end
+
+    local function collectAssetIds(value, out)
+        if type(value) == "table" then
+            for _, v in pairs(value) do
+                collectAssetIds(v, out)
+            end
+        else
+            local num = tonumber(value)
+            if num and num > 0 then
+                table.insert(out, tostring(math.floor(num)))
+            end
+        end
+    end
+
+    local assetIdList = {}
+    collectAssetIds(bundledItems, assetIdList)
+
+    local function searchTree(parent, parentPath)
+        for _, child in pairs(parent:GetChildren()) do
+            if child:IsA("Animation") then
+                local animationPath = parentPath .. "." .. child.Name
+                local pathParts = animationPath:split(".")
+                if #pathParts >= 2 then
+                    local weightVals = {}
+                    for _, wChild in ipairs(child:GetChildren()) do
+                        if wChild:IsA("NumberValue") and wChild.Name == "Weight" then
+                            table.insert(weightVals, wChild.Value)
                         end
                     end
+                    table.insert(mappings, {
+                        category = pathParts[#pathParts - 1],
+                        name = pathParts[#pathParts],
+                        animationId = child.AnimationId,
+                        weights = weightVals
+                    })
                 end
-                for _, obj in pairs(objects) do
-                    searchTree(obj, obj.Name)
-                    obj.Parent = workspace
-                    task.delay(1, function()
-                        if obj then obj:Destroy() end
-                    end)
+            elseif #child:GetChildren() > 0 then
+                searchTree(child, parentPath .. "." .. child.Name)
+            end
+        end
+    end
+
+    for _, assetId in ipairs(assetIdList) do
+        local success, objects = pcall(function()
+            return game:GetObjects("rbxassetid://" .. assetId)
+        end)
+        if success and type(objects) == "table" then
+            for _, obj in pairs(objects) do
+                if typeof(obj) == "Instance" then
+                    pcall(searchTree, obj, obj.Name)
+                    pcall(function() obj:Destroy() end)
                 end
             end
         end
@@ -5230,58 +5250,64 @@ function setupEmoteClickDetection()
 end
 
 applyAnimation = function(animationData)
+    if type(animationData) ~= "table" then
+        return false, "Invalid animation data"
+    end
+
     local player = game.Players.LocalPlayer
     local character = player.Character or player.CharacterAdded:Wait()
-    local humanoid = character:FindFirstChild("Humanoid")
-    local animate = character:FindFirstChild("Animate")
-    
+    local humanoid = character and character:FindFirstChild("Humanoid")
+    local animate = character and character:FindFirstChild("Animate")
+
     if not animate or not humanoid then
+        local msg = "Animate or Humanoid not found"
         getgenv().Notify({
             Title = 'Animation Error',
-            Content = '❌ Animate or Humanoid not found',
+            Content = '❌ ' .. msg,
             Duration = 3
         })
-        return
+        return false, msg
     end
-    
+
     local bundleId = animationData.id
     local bundledItems = animationData.bundledItems
 
     getgenv().lastPlayedAnimation = animationData
     Config.LastPlayedAnimationData = animationData
     task.spawn(SaveConfig)
-    
-        if not bundledItems and not animationData.isCustomSet then
+
+    if not bundledItems and not animationData.isCustomSet then
+        local msg = "No bundled items found"
         getgenv().Notify({
-            Title = 'Animation Error', 
-            Content = 'No bundled items found',
+            Title = 'Animation Error',
+            Content = msg,
             Duration = 3
         })
-        return
+        return false, msg
     end
-    
+
     if animationData.isCustomSet and not bundledItems then
         bundledItems = {"Custom-Animation"}
     end
-    
+
     for _, track in pairs(humanoid:GetPlayingAnimationTracks()) do
-        track:Stop()
+        pcall(function() track:Stop() end)
     end
-    
+
     local cacheKey = tostring(bundleId)
     local mappings = State.AnimationCache[cacheKey]
-    
+
     if mappings and #mappings > 0 and mappings._version ~= 2 then
         mappings = nil
     end
-    
-        if animationData.isCustomSet then
-            mappings = buildCustomSetMappings(GetCustomSetName(animationData) or animationData.name)
-            if #mappings > 0 then
-                mappings._version = 2
-                State.AnimationCache[cacheKey] = mappings
-                task.spawn(saveAnimationCache)
-            end
+
+    if animationData.isCustomSet then
+        mappings = buildCustomSetMappings(GetCustomSetName(animationData) or animationData.name)
+        if #mappings > 0 then
+            mappings._version = 2
+            State.AnimationCache[cacheKey] = mappings
+            task.spawn(saveAnimationCache)
+        end
     elseif not mappings then
         mappings = resolveAnimationMappings(bundledItems)
         if #mappings > 0 then
@@ -5290,9 +5316,17 @@ applyAnimation = function(animationData)
             task.spawn(saveAnimationCache)
         end
     end
-    
-    if #mappings == 0 then return end
-    
+
+    if not mappings or #mappings == 0 then
+        local msg = "Could not load animation bundle (GetObjects returned empty)"
+        getgenv().Notify({
+            Title = 'Animation Error',
+            Content = '❌ ' .. msg,
+            Duration = 3
+        })
+        return false, msg
+    end
+
     local sorted = {}
     for _, m in ipairs(mappings) do
         if m.category:lower() == "idle" then
@@ -5301,7 +5335,7 @@ applyAnimation = function(animationData)
             table.insert(sorted, m)
         end
     end
-    
+
     local function applyAnimationToObject(animObj, animId, weights)
         if not animObj or not animObj:IsA("Animation") then return end
 
@@ -5331,8 +5365,17 @@ applyAnimation = function(animationData)
         mappingMap[cat].items[m.name:lower()] = m
     end
 
+    local appliedCount = 0
     for cat, data in pairs(mappingMap) do
         local categoryFolder = animate:FindFirstChild(data.folderName)
+        if not categoryFolder then
+            for _, child in ipairs(animate:GetChildren()) do
+                if child.Name:lower() == cat then
+                    categoryFolder = child
+                    break
+                end
+            end
+        end
         if not categoryFolder then
             continue
         end
@@ -5354,24 +5397,31 @@ applyAnimation = function(animationData)
                     if animObj.Name ~= m.name then
                         animObj.Name = m.name
                     end
+                    appliedCount = appliedCount + 1
                 else
                     animObj:Destroy()
                 end
             end
         end
 
-        for name, m in pairs(sourceByName) do
+        for _, m in pairs(sourceByName) do
             local animObj = Instance.new("Animation")
             animObj.Name = m.name
             applyAnimationToObject(animObj, m.animationId, m.weights)
             animObj.Parent = categoryFolder
+            appliedCount = appliedCount + 1
         end
     end
-    
+
+    if appliedCount == 0 then
+        return false, "No matching Animate folders found (R6/R15 mismatch?)"
+    end
+
     if humanoid.MoveDirection.Magnitude == 0 then
         animate.Disabled = true
         animate.Disabled = false
     end
+    return true
 end
 
 function playAnimationPreview(animationData)
@@ -5746,11 +5796,23 @@ function stopEmoteClickDetection()
 end
 
 
+local function TriggerBridgeCatalogRefresh()
+    local bridge = _G.YanzHubEmotesBridge
+    if type(bridge) == "table" and type(bridge.OnCatalogUpdated) == "function" then
+        task.spawn(bridge.OnCatalogUpdated)
+    end
+end
+
 function fetchAllEmotes()
-    if State.isLoading then
+    if State.isLoadingEmotes then
         return
     end
+    State.isLoadingEmotes = true
     State.isLoading = true
+
+    local function syncLoadingFlag()
+        State.isLoading = (State.isLoadingEmotes == true) or (State.isLoadingAnimations == true)
+    end
 
     local function applyData(data, total)
         State.emotesData = data
@@ -5762,7 +5824,9 @@ function fetchAllEmotes()
         State.currentPage = 1
         updatePageDisplay()
         updateEmotes()
-        State.isLoading = false
+        State.isLoadingEmotes = false
+        syncLoadingFlag()
+        TriggerBridgeCatalogRefresh()
     end
 
     local function fetchFromUrl()
@@ -5820,30 +5884,43 @@ function fetchAllEmotes()
         State.currentPage = 1
         updatePageDisplay()
         updateEmotes()
-        State.isLoading = false
+        State.isLoadingEmotes = false
+        syncLoadingFlag()
+        TriggerBridgeCatalogRefresh()
     end
 
     task.spawn(function()
-        while true do
+        for attempt = 1, 5 do
             local emoteData, total = fetchFromUrl()
             if emoteData then
                 applyData(emoteData, total)
-                getgenv().Notify({Title = 'Emote', Content = "📦 Emotes loaded", Duration = 3})
+                getgenv().Notify({Title = 'Emote', Content = "Emotes loaded (" .. tostring(total) .. ")", Duration = 3})
                 return
             end
-            task.wait(3)
+            task.wait(attempt * 2)
         end
+        State.isLoadingEmotes = false
+        syncLoadingFlag()
+        TriggerBridgeCatalogRefresh()
     end)
 end
 
 function fetchAllAnimations()
-    if State.isLoading then
+    if State.isLoadingAnimations then
         return
     end
+    State.isLoadingAnimations = true
     State.isLoading = true
-    State.animationsData = {}
 
-    local function processCustomSets()
+    local function syncLoadingFlag()
+        State.isLoading = (State.isLoadingEmotes == true) or (State.isLoadingAnimations == true)
+    end
+
+    if type(State.animationsData) ~= "table" then
+        State.animationsData = {}
+    end
+
+    local function processCustomSets(targetList)
         if State.CustomAnimations and State.CustomAnimations.Order then
             for idx, customSetName in ipairs(State.CustomAnimations.Order) do
                 if customSetName ~= "Default" and State.CustomAnimations.Sets[customSetName] then
@@ -5868,21 +5945,32 @@ function fetchAllAnimations()
                         bundledItems = {"Custom-Animation"},
                         isCustomSet = true
                     }
-                    table.insert(State.animationsData, 1, customAnimationData)
+                    table.insert(targetList, 1, customAnimationData)
                 end
             end
         end
     end
 
-    local function finalize()
+    local function finalize(newList, done)
+        if newList then
+            State.animationsData = newList
+        end
         State.originalAnimationsData = State.animationsData
         State.filteredAnimations = State.animationsData
         State.animationCacheVersion = State.animationCacheVersion + 1
-        State.isLoading = false
+        if done then
+            State.isLoadingAnimations = false
+        end
+        syncLoadingFlag()
+        TriggerBridgeCatalogRefresh()
     end
 
-    processCustomSets()
-    finalize()
+    -- Show custom sets right away while remote catalog downloads
+    if #State.animationsData == 0 then
+        local initialList = {}
+        processCustomSets(initialList)
+        finalize(initialList, false)
+    end
 
     task.spawn(function()
         local success, result = pcall(function()
@@ -5910,7 +5998,7 @@ function fetchAllAnimations()
             local animationsData = {}
             local seenIds = {}
 
-            if success and result then
+            if success and type(result) == "table" then
                 for _, item in pairs(result) do
                     local id = tonumber(item.id)
                     if id and id > 0 then
@@ -5924,7 +6012,7 @@ function fetchAllAnimations()
                 end
             end
 
-            if offsaleSuccess and offsaleResult then
+            if offsaleSuccess and type(offsaleResult) == "table" then
                 for _, item in pairs(offsaleResult) do
                     local id = tonumber(item.id)
                     if id and id > 0 and not seenIds[id] then
@@ -5938,10 +6026,9 @@ function fetchAllAnimations()
                 end
             end
 
+            processCustomSets(animationsData)
             local prevMode = State.currentMode
-            State.animationsData = animationsData
-            processCustomSets()
-            finalize()
+            finalize(animationsData, true)
             State.totalPages = calculateTotalPages()
             if State.currentPage > State.totalPages then
                 State.currentPage = State.totalPages
@@ -5954,6 +6041,10 @@ function fetchAllAnimations()
                     updateAnimations()
                 end
             end
+            getgenv().Notify({Title = 'Animation', Content = "Animations loaded (" .. tostring(#animationsData) .. ")", Duration = 3})
+        else
+            finalize(nil, true)
+            getgenv().Notify({Title = 'Animation', Content = "Could not download animations catalog", Duration = 3})
         end
     end)
 end
@@ -8920,11 +9011,20 @@ return {
     end,
     PlayEmote = NativePlayEmoteById,
     PlayAnimation = function(item)
-        if type(applyAnimation) == "function" then
-            return pcall(applyAnimation, item)
+        if type(applyAnimation) ~= "function" then
+            return false, "Animation loader unavailable"
         end
-        return false
+        local ok, res, err = pcall(applyAnimation, item)
+        if not ok then
+            return false, tostring(res)
+        end
+        if res == false then
+            return false, err or "Failed to apply animation"
+        end
+        return true
     end,
+    IsLoadingEmotes = function() return State.isLoadingEmotes == true end,
+    IsLoadingAnimations = function() return State.isLoadingAnimations == true end,
     StopEmote = NativeStopEmote,
     SetSpeed = NativeSetSpeed,
     GetSpeed = GetSafeEmoteSpeed,
