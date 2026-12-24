@@ -8236,6 +8236,7 @@ function EmotesIntegration.BuildAdapter()
     local randomBtn = MakeMiniBtn("Random", 5, 58)
     local reloadBtn = MakeMiniBtn("Reload", 6, 56)
     local wheelBtn = MakeMiniBtn("Wheel", 7, 52)
+    local autoReloadBtn = MakeMiniBtn("AutoReload: OFF", 8, 92)
 
     local statusLabel = Instance.new("TextLabel")
     statusLabel.Name = "EmoteBrowserStatus"
@@ -8332,6 +8333,10 @@ function EmotesIntegration.BuildAdapter()
         speedToggleBtn.Text = speedOn and "Speed: ON" or "Speed: OFF"
         speedToggleBtn.BackgroundColor3 = speedOn and THEME.Accent or THEME.Elevated
         speedToggleBtn.TextColor3 = speedOn and THEME.AccentInverse or THEME.TextPrimary
+        local autoReloadOn = sys.GetAutoReload and sys.GetAutoReload() or false
+        autoReloadBtn.Text = autoReloadOn and "AutoReload: ON" or "AutoReload: OFF"
+        autoReloadBtn.BackgroundColor3 = autoReloadOn and THEME.Accent or THEME.Elevated
+        autoReloadBtn.TextColor3 = autoReloadOn and THEME.AccentInverse or THEME.TextPrimary
         if not speedInput:IsFocused() then
             speedInput.Text = tostring(speedVal)
         end
@@ -8666,6 +8671,19 @@ function EmotesIntegration.BuildAdapter()
         local sys = EmotesIntegration.system
         if sys and sys.ToggleWheelOverlay then
             sys.ToggleWheelOverlay()
+        end
+    end)
+
+    autoReloadBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.ToggleAutoReload then
+            sys.ToggleAutoReload()
+            SyncQuickToggles()
+        elseif sys and sys.SetAutoReload and sys.GetAutoReload then
+            local nextVal = not sys.GetAutoReload()
+            sys.SetAutoReload(nextVal)
+            SyncQuickToggles()
+            ShowNotification("Auto Reload Animation " .. (nextVal and "ON" or "OFF"), "Emotes", nextVal and THEME.Success or THEME.TextSecondary, "emotes")
         end
     end)
 
