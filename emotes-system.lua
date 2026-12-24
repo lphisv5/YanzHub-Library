@@ -2118,6 +2118,8 @@ task.spawn(function()
     end
 end)
 
+local ThemeTab = SettingsLib.CreateTab("Theme", 3)
+
 themeDropdown = SettingsLib.AddDropdown(ThemeTab, "Select Theme", GetNames(), currentThemeName, function(v)
     currentThemeName = v
     Config.SelectedTheme = v

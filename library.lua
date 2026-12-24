@@ -8174,7 +8174,7 @@ function EmotesIntegration.Load()
         local ok, system = pcall(chunk)
         EmotesIntegration.loading = false
         if not ok or type(system) ~= "table" then
-            ShowNotification("Emotes system failed to start: " .. tostring(system), "Emotes", THEME.Danger, "warning")
+            ShowNotification(tostring(system), "Emotes failed to start", THEME.Danger, "warning")
             return
         end
 
