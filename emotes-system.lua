@@ -9032,6 +9032,27 @@ return {
     GetSpeedEnabled = function() return State.speedEmoteEnabled == true end,
     SetWalk = NativeSetWalk,
     GetWalk = function() return State.emotesWalkEnabled == true end,
+    GetAutoReload = function() return (getgenv and getgenv().autoReloadEnabled == true) or Config.AutoReloadEnabled == true end,
+    SetAutoReload = function(enabled)
+        local val = (enabled == true)
+        if getgenv then
+            getgenv().autoReloadEnabled = val
+        end
+        Config.AutoReloadEnabled = val
+        SaveConfig()
+        return val
+    end,
+    ToggleAutoReload = function()
+        if type(toggleAutoReload) == "function" then
+            toggleAutoReload()
+            return (getgenv and getgenv().autoReloadEnabled == true) or Config.AutoReloadEnabled == true
+        end
+        local val = not (Config.AutoReloadEnabled == true)
+        if getgenv then getgenv().autoReloadEnabled = val end
+        Config.AutoReloadEnabled = val
+        SaveConfig()
+        return val
+    end,
     PlayRandom = function()
         local list = State.emotesData or {}
         if #list == 0 then return false end
