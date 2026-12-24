@@ -1,7 +1,3 @@
--- YanzHub UI Library - External Theme Pack
--- Loaded dynamically by library.lua from:
--- https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/themes.lua
-
 local ThemePack = {}
 
 ThemePack.Version = "1.0.0"
@@ -18,7 +14,6 @@ ThemePack.Categories = {
     "Custom Themes",
 }
 
--- Exact order matching the Appearance -> Theme grid
 ThemePack.Order = {
     "Dark",
     "Blue",
