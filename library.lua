@@ -8072,11 +8072,15 @@ function EmotesIntegration.BuildAdapter()
 end
 
 function EmotesIntegration.SetVisible(visible)
+    local show = visible == true
     if EmotesIntegration.panel then
-        EmotesIntegration.panel.Visible = visible == true
+        EmotesIntegration.panel.Visible = show
     end
-    if visible ~= true and EmotesIntegration.adapter then
-        local list = EmotesIntegration.overlayHost and EmotesIntegration.overlayHost:FindFirstChild("EmotesDropdownList")
+    if EmotesIntegration.overlayHost then
+        EmotesIntegration.overlayHost.Visible = show
+    end
+    if not show and EmotesIntegration.overlayHost then
+        local list = EmotesIntegration.overlayHost:FindFirstChild("EmotesDropdownList")
         if list then list:Destroy() end
     end
 end
@@ -8157,13 +8161,10 @@ function EmotesIntegration.Load()
         end
 
         local env = setmetatable({}, { __index = _G })
-        local chunk, parseErr = loadstring(source, "@YanzHubEmotesSystem", "t", env)
-        if not chunk then
-            chunk, parseErr = loadstring(source, "@YanzHubEmotesSystem")
-        end
-        if not chunk then
+        local loadOk, chunk, parseErr = pcall(loadstring, source, "@YanzHubEmotesSystem")
+        if not loadOk or not chunk then
             EmotesIntegration.loading = false
-            ShowNotification("Emotes system failed to parse: " .. tostring(parseErr), "Emotes", THEME.Danger, "warning")
+            ShowNotification("Emotes system failed to parse: " .. tostring(parseErr or chunk), "Emotes", THEME.Danger, "warning")
             return
         end
         if type(setfenv) == "function" then
