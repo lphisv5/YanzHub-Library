@@ -8943,4 +8943,25 @@ return {
     end,
     ReloadCatalog = NativeReloadCatalog,
     ToggleWheelOverlay = NativeToggleWheelOverlay,
+    GetThumbnail = function(item, isAnim)
+        if type(item) ~= "table" then return "" end
+        local idStr = tostring(item.id or "")
+        if isAnim then
+            if IsCustomSetData and IsCustomSetData(item) then
+                local customName = GetCustomSetName and GetCustomSetName(item) or item.name
+                local customImage = getCustomSetIcon and getCustomSetIcon(customName) or ""
+                if customImage and customImage ~= "" then
+                    return (GetAsset and GetAsset(customImage)) or tostring(customImage)
+                end
+            end
+            if tonumber(item.id) and tonumber(item.id) > 0 then
+                return "rbxthumb://type=BundleThumbnail&id=" .. idStr .. "&w=150&h=150"
+            end
+            return ""
+        end
+        if tonumber(item.id) and tonumber(item.id) > 0 then
+            return "rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150"
+        end
+        return ""
+    end,
 }

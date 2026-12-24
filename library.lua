@@ -8234,7 +8234,7 @@ function EmotesIntegration.BuildAdapter()
     StyleControl(speedInput, 6)
 
     local randomBtn = MakeMiniBtn("Random", 5, 58)
-    local reloadBtn = MakeMiniBtn("↻ Reload", 6, 62)
+    local reloadBtn = MakeMiniBtn("Reload", 6, 56)
     local wheelBtn = MakeMiniBtn("Wheel", 7, 52)
 
     local statusLabel = Instance.new("TextLabel")
@@ -8263,7 +8263,7 @@ function EmotesIntegration.BuildAdapter()
     gridFrame.ZIndex = 8
 
     local gridLayout = Instance.new("UIGridLayout")
-    gridLayout.CellSize = UDim2.new(0.315, 0, 0, 118)
+    gridLayout.CellSize = UDim2.new(0.315, 0, 0, 108)
     gridLayout.CellPadding = UDim2.new(0.025, 0, 0, 8)
     gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
     gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -8407,7 +8407,7 @@ function EmotesIntegration.BuildAdapter()
 
         if total == 0 then
             statusLabel.Text = (browserState.mode == "Favs") and "No favorites yet. Click ★ on any emote to save it."
-                or (q ~= "" and ("No matches for \"" .. q .. "\".") or "Catalog empty — click ↻ Reload.")
+                or (q ~= "" and ("No matches for \"" .. q .. "\".") or "Catalog empty — click Reload.")
         else
             statusLabel.Text = string.format("Showing %d–%d of %d %s", startIdx, endIdx, total, browserState.mode == "Anims" and "animations" or "items")
         end
@@ -8438,17 +8438,25 @@ function EmotesIntegration.BuildAdapter()
                 AddCorner(card, 9)
                 local cardStroke = AddStroke(card, isPlaying and THEME.Accent or THEME.Border)
 
+                local thumbUrl = ""
+                if sys.GetThumbnail then
+                    thumbUrl = tostring(sys.GetThumbnail(item.raw, item.isAnim) or "")
+                end
+                if thumbUrl == "" and tonumber(item.id) and tonumber(item.id) > 0 then
+                    thumbUrl = item.isAnim
+                        and ("rbxthumb://type=BundleThumbnail&id=" .. idStr .. "&w=150&h=150")
+                        or ("rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150")
+                end
+
                 local thumb = Instance.new("ImageLabel")
                 thumb.Parent = card
                 thumb.BackgroundColor3 = THEME.Elevated
                 thumb.BackgroundTransparency = 0.25
                 thumb.BorderSizePixel = 0
                 thumb.Position = UDim2.new(0, 6, 0, 6)
-                thumb.Size = UDim2.new(1, -12, 0, 68)
+                thumb.Size = UDim2.new(1, -12, 0, 58)
                 thumb.ScaleType = Enum.ScaleType.Fit
-                thumb.Image = (tonumber(item.id) and tonumber(item.id) > 0)
-                    and ("rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150")
-                    or ""
+                thumb.Image = thumbUrl
                 thumb.ZIndex = 10
                 AddCorner(thumb, 7)
 
@@ -8470,8 +8478,8 @@ function EmotesIntegration.BuildAdapter()
                 local nameLbl = Instance.new("TextLabel")
                 nameLbl.Parent = card
                 nameLbl.BackgroundTransparency = 1
-                nameLbl.Position = UDim2.new(0, 7, 0, 78)
-                nameLbl.Size = UDim2.new(1, -14, 0, 20)
+                nameLbl.Position = UDim2.new(0, 7, 0, 68)
+                nameLbl.Size = UDim2.new(1, -14, 0, 18)
                 nameLbl.Font = Enum.Font.GothamMedium
                 nameLbl.Text = displayName
                 nameLbl.TextColor3 = isPlaying and THEME.Accent or THEME.TextPrimary
@@ -8484,7 +8492,7 @@ function EmotesIntegration.BuildAdapter()
                 local metaLbl = Instance.new("TextLabel")
                 metaLbl.Parent = card
                 metaLbl.BackgroundTransparency = 1
-                metaLbl.Position = UDim2.new(0, 7, 0, 96)
+                metaLbl.Position = UDim2.new(0, 7, 0, 86)
                 metaLbl.Size = UDim2.new(1, -14, 0, 14)
                 metaLbl.Font = Enum.Font.Gotham
                 metaLbl.Text = (item.isAnim and "ANIM • " or "ID ") .. idStr
