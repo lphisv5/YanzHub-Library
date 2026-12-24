@@ -14,6 +14,7 @@
 - [What is included](#what-is-included)
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Loader script](#loader-script)
 - [Quick start](#quick-start)
 - [Window API](#window-api)
 - [Tab and control API](#tab-and-control-api)
@@ -93,6 +94,68 @@ Some features depend on optional executor file and asset functions. For example,
 4. Open the **Emotes** tab to let the library download and initialize `emotes-system.lua`.
 
 The Emotes module is fetched at runtime from the raw GitHub URL shown above. The environment must be able to reach that URL.
+
+## Loader script
+
+Use this standalone script to download and load the latest `library.lua` from the repository's `main` branch, then create a YanzHub window. Copy it into your supported Luau execution environment:
+
+```lua
+local LIBRARY_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
+
+local function loadYanzHubLibrary()
+    local success, source = pcall(function()
+        return game:HttpGet(LIBRARY_URL)
+    end)
+
+    if not success or type(source) ~= "string" or source == "" then
+        error("YanzHub Library: failed to download library.lua")
+    end
+
+    local compileSuccess, libraryChunk = pcall(loadstring, source)
+    if not compileSuccess or type(libraryChunk) ~= "function" then
+        error("YanzHub Library: failed to compile library.lua: " .. tostring(libraryChunk))
+    end
+
+    local runSuccess, Library = pcall(libraryChunk)
+    if not runSuccess or type(Library) ~= "table" then
+        error("YanzHub Library: failed to initialize: " .. tostring(Library))
+    end
+
+    return Library
+end
+
+local Library = loadYanzHubLibrary()
+
+local Window = Library:CreateWindow({
+    Name = "My Hub",
+    Author = "My Script",
+    Theme = "Black",
+    Keybind = Enum.KeyCode.RightShift,
+})
+
+local MainTab = Window:CreateTab("Main", {
+    Icon = "general",
+    Order = 1,
+    Select = true,
+})
+
+MainTab:CreateSection("Getting Started")
+
+MainTab:CreateButton({
+    Name = "Test Library",
+    Description = "Verify that the library loaded successfully.",
+    ButtonText = "Test",
+    Callback = function()
+        Window:Notify("YanzHub Library loaded successfully.", "My Hub")
+    end,
+})
+```
+
+**Notes:**
+- This loads `library.lua` from the latest commit on `main`; it does not pin a specific version.
+- The Emotes module is downloaded separately by the library when its Emotes tab is initialized. Keep `emotes-system.lua` in the repository root.
+- The runtime must support `game:HttpGet()`, `loadstring()`, and the Roblox APIs used by the library.
+- Run the loader once per execution. The library manages its active window instance.
 
 ## Quick start
 
