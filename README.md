@@ -34,7 +34,7 @@
 
 ## Updated
 
-[+] Add smooth Emotes tab animations/n
+[+] Add smooth Emotes tab animations
 [+] Add responsive auto-reflow layout
 
 ---
