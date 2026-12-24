@@ -100,18 +100,22 @@ local Library = loadstring(game:HttpGet(
 ))()
 
 local Window = Library:CreateWindow({
-    Name = "My Hub",
-    Author = "My Script",
+    Name = "Yanz Hub",
+    Author = "By _lphisv5",
     Theme = "Black",
 })
 
-local Tab = Window:CreateTab("Main", {Icon = "general", Select = true})
+local Tab = Window:CreateTab("Main", {
+    Icon = "general",
+    Order = 8,
+    Select = true,
+})
 
 Tab:CreateButton({
-    Name = "Test Library",
+    Name = "Test",
     ButtonText = "Test",
     Callback = function()
-        Window:Notify("Library loaded successfully!", "My Hub")
+        Window:Notify("loaded successfully!", "My Hub")
     end,
 })
 ```
