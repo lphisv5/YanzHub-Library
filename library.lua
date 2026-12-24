@@ -1603,6 +1603,13 @@ IconBuilders.activity = function(h, c, z)
     IconEngine.Path(h, c, z, {{0.06, 0.52}, {0.28, 0.52}, {0.4, 0.16}, {0.6, 0.86}, {0.72, 0.52}, {0.94, 0.52}})
 end
 
+IconBuilders.emotes = function(h, c, z)
+    IconEngine.Ring(h, c, z, 0.5, 0.5, 0.86)
+    IconEngine.Dot(h, c, z, 0.35, 0.42, 0.10)
+    IconEngine.Dot(h, c, z, 0.65, 0.42, 0.10)
+    IconEngine.Path(h, c, z, {{0.28, 0.62}, {0.4, 0.74}, {0.6, 0.74}, {0.72, 0.62}})
+end
+
 IconBuilders.palette = function(h, c, z)
     IconEngine.Ring(h, c, z, 0.5, 0.5, 0.82)
     IconEngine.Dot(h, c, z, 0.34, 0.36, 0.13)
@@ -1879,6 +1886,75 @@ end
 --   • ctx.OpenGames()               สำหรับเปิดหน้า Supported Games
 --   • ctx.SetTheme("Black"/"White") สำหรับสลับธีมสี
 -- =============================================================
+-- [ EMOTES SYSTEM LOADER (7yd7 EMOTES WHEEL) ]
+local EMOTES_SYSTEM_URL = "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua"
+local emotesLoader = { loading = false, loaded = false }
+
+local function LoadEmotesSystem()
+    if emotesLoader.loading then
+        return false
+    end
+    if emotesLoader.loaded or _G.EmotesGUIRunning then
+        ShowNotification("Emotes system is already active. Press . to open the wheel.", "Emotes", THEME.Success, "emotes")
+        emotesLoader.loaded = true
+        return true
+    end
+
+    if type(getgenv) == "function" and type(getgenv().Notify) ~= "function" then
+        getgenv().Notify = function(opts)
+            if type(opts) == "table" then
+                ShowNotification(tostring(opts.Content or opts.Message or ""), tostring(opts.Title or "Emotes"), THEME.Accent, "emotes")
+            end
+        end
+    end
+
+    emotesLoader.loading = true
+    task.spawn(function()
+        local source = Assets.FetchAsync(EMOTES_SYSTEM_URL)
+        if type(source) ~= "string" or source == "" then
+            emotesLoader.loading = false
+            ShowNotification("Could not download the Emotes system.", "Emotes", THEME.Danger, "warning")
+            return
+        end
+
+        local fn, parseErr = loadstring(source)
+        if not fn then
+            emotesLoader.loading = false
+            ShowNotification("Emotes script failed to load: " .. tostring(parseErr), "Emotes", THEME.Danger, "warning")
+            return
+        end
+
+        local ok, runErr = pcall(fn)
+        emotesLoader.loading = false
+        if not ok then
+            ShowNotification("Emotes system failed to start: " .. tostring(runErr), "Emotes", THEME.Danger, "warning")
+            return
+        end
+
+        emotesLoader.loaded = true
+        ShowNotification("Emotes wheel activated. Press . on PC or use the mobile Emote button.", "Emotes", THEME.Success, "emotes")
+    end)
+    return true
+end
+
+local function ToggleEmotesSettings()
+    if not _G.EmotesGUIRunning then
+        ShowNotification("Activate the Emotes system first.", "Emotes", THEME.TextSecondary, "emotes")
+        return
+    end
+    local coreGui = game:GetService("CoreGui")
+    local container = coreGui:FindFirstChild("RobloxGui") or coreGui
+    local settingsGui = container:FindFirstChild("7yd7-Settings")
+    local mainFrame = settingsGui and settingsGui:FindFirstChild("MainFrame")
+    if mainFrame then
+        mainFrame.Visible = not mainFrame.Visible
+    else
+        ShowNotification("Emotes settings panel is not ready yet.", "Emotes", THEME.TextSecondary, "emotes")
+    end
+end
+
+local PERMANENT_SYSTEM_TABS = { Settings = true, Emotes = true }
+
 local TabModules = {}
 
 -- [ TAB 1: GENERAL ]
@@ -2237,6 +2313,37 @@ function TabModules.Settings(ctx)
     }
 end
 
+-- [ TAB 8: EMOTES (PERMANENT SYSTEM TAB) ]
+function TabModules.Emotes(ctx)
+    return {
+        Name = "Emotes",
+        Icon = "emotes",
+        Group = "System",
+        Order = 13,
+        Items = {
+            {
+                section = "Emotes Wheel",
+            },
+            {
+                title = "7yd7 Emotes System",
+                description = "Enhanced emote wheel with search, favorites, animations, themes and HUD editor",
+                buttonLabel = "Activate",
+                onClick = function()
+                    LoadEmotesSystem()
+                end,
+            },
+            {
+                title = "Emotes Settings",
+                description = "Open the 7yd7 emotes settings panel to customize buttons, themes and animations",
+                buttonLabel = "Open",
+                onClick = function()
+                    ToggleEmotesSettings()
+                end,
+            },
+        },
+    }
+end
+
 local TAB_ORDER = {
     "General",
     "Raids",
@@ -2245,6 +2352,7 @@ local TAB_ORDER = {
     "Visuals",
     "Character",
     "Settings",
+    "Emotes",
 }
 
 local UI = {}
@@ -5044,6 +5152,10 @@ ShowPage = function(pageName)
     TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
         Position = targetPosition
     }):Play()
+
+    if pageName == "Emotes" and not emotesLoader.loading and not emotesLoader.loaded and not _G.EmotesGUIRunning then
+        LoadEmotesSystem()
+    end
 end
 
 for _, item in ipairs(navItems) do
@@ -7039,11 +7151,11 @@ function YanzHubLibrary:CreateWindow(options)
     local clearDefaultTabs = options.ClearDefaultTabs == true
 
     if clearDefaultTabs then
-        local retainedSettingsNavItem = nil
+        local retainedNavItems = {}
         for index = #navItems, 1, -1 do
             local navItem = navItems[index]
-            if navItem.Name == "Settings" and RegisteredTabs.Settings then
-                retainedSettingsNavItem = navItem
+            if PERMANENT_SYSTEM_TABS[navItem.Name] and RegisteredTabs[navItem.Name] then
+                table.insert(retainedNavItems, navItem)
             elseif navItem.Button then
                 pcall(function()
                     navItem.Button:Destroy()
@@ -7052,12 +7164,15 @@ function YanzHubLibrary:CreateWindow(options)
             navItems[index] = nil
         end
 
-        if retainedSettingsNavItem then
-            table.insert(navItems, retainedSettingsNavItem)
+        for _, navItem in ipairs(retainedNavItems) do
+            table.insert(navItems, navItem)
         end
+        table.sort(navItems, function(a, b)
+            return (a.Button and a.Button.LayoutOrder or 0) < (b.Button and b.Button.LayoutOrder or 0)
+        end)
 
         for tabName in pairs(RegisteredTabs) do
-            if tabName ~= "Settings" then
+            if not PERMANENT_SYSTEM_TABS[tabName] then
                 RegisteredTabs[tabName] = nil
             end
         end
@@ -7083,9 +7198,14 @@ function YanzHubLibrary:CreateWindow(options)
         navGamesItem.Button.Visible = true
     end
 
-    -- Supported Games is a permanent sidebar entry; caller options cannot hide it.
+    -- Supported Games, Settings and Emotes are permanent sidebar entries; caller options cannot hide them.
     if navGamesItem and navGamesItem.Button then
         navGamesItem.Button.Visible = true
+    end
+    for _, navItem in ipairs(navItems) do
+        if PERMANENT_SYSTEM_TABS[navItem.Name] and navItem.Button then
+            navItem.Button.Visible = true
+        end
     end
 
     if type(options.Name) == "string" and options.Name ~= "" then
