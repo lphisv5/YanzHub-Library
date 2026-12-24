@@ -1113,8 +1113,28 @@ IconBuilders.search = function(h, c, z)
 end
 
 IconBuilders.refresh = function(h, c, z)
-    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.72, 0, 0.72, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z})
-    AddPart(h, {Pos = UDim2.new(0.76, 0, 0.24, 0), Size = UDim2.new(0, 4, 0, 4), Rot = 45, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z + 1})
+    -- Open circular arc (clockwise, gap at top-right) + arrowhead
+    local cx, cy, r = 0.5, 0.5, 0.34
+    local startDeg, endDeg, steps = -40, 250, 14
+    local pts = {}
+    for i = 0, steps do
+        local a = math.rad(startDeg + (endDeg - startDeg) * i / steps)
+        pts[#pts + 1] = {cx + r * math.cos(a), cy + r * math.sin(a)}
+    end
+    IconEngine.Path(h, c, z, pts, false, 1.5)
+
+    -- Arrowhead at the arc's end, pointing along the clockwise tangent
+    local a = math.rad(endDeg)
+    local tx, ty = cx + r * math.cos(a), cy + r * math.sin(a)
+    local dx, dy = -math.sin(a), math.cos(a)
+    local nx, ny = -dy, dx
+    local len, wid = 0.2, 0.18
+    local tipX, tipY = tx + dx * 0.06, ty + dy * 0.06
+    IconEngine.Path(h, c, z + 1, {
+        {tipX - dx * len + nx * wid, tipY - dy * len + ny * wid},
+        {tipX, tipY},
+        {tipX - dx * len - nx * wid, tipY - dy * len - ny * wid},
+    }, false, 1.5)
 end
 
 IconBuilders.minimize = function(h, c, z)
