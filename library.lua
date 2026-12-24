@@ -2719,9 +2719,10 @@ UI.NavScroll.Parent = UI.Sidebar
 UI.NavScroll.BackgroundTransparency = 1
 UI.NavScroll.BorderSizePixel = 0
 UI.NavScroll.Position = UDim2.new(0, 0, 0, 72)
-UI.NavScroll.Size = UDim2.new(1, -1, 1, -142)
+UI.NavScroll.Size = UDim2.new(1, -1, 1, -148)
 UI.NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+UI.NavScroll.ClipsDescendants = true
 UI.NavScroll.ScrollBarThickness = 2
 UI.NavScroll.ScrollBarImageColor3 = THEME.BorderBright
 UI.NavScroll.ZIndex = 5
@@ -7078,27 +7079,38 @@ function EmotesIntegration.BuildAdapter()
     overlayHost.Active = false
     EmotesIntegration.overlayHost = overlayHost
 
-    local tabBar = Instance.new("Frame")
+    local tabBar = Instance.new("ScrollingFrame")
     tabBar.Name = "EmotesSubTabBar"
     tabBar.Parent = panel
     tabBar.BackgroundTransparency = 1
     tabBar.BorderSizePixel = 0
     tabBar.Size = UDim2.new(1, 0, 0, 36)
+    tabBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+    tabBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+    tabBar.ScrollingDirection = Enum.ScrollingDirection.X
+    tabBar.ScrollBarThickness = 2
+    tabBar.ScrollBarImageColor3 = THEME.BorderBright
+    tabBar.ClipsDescendants = true
     tabBar.ZIndex = 6
 
     local tabLayout = Instance.new("UIListLayout")
     tabLayout.FillDirection = Enum.FillDirection.Horizontal
     tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
     tabLayout.Padding = UDim.new(0, 6)
+    tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
     tabLayout.Parent = tabBar
+
+    local tabPad = Instance.new("UIPadding")
+    tabPad.PaddingRight = UDim.new(0, 8)
+    tabPad.Parent = tabBar
 
     local content = Instance.new("Frame")
     content.Name = "EmotesSubTabContent"
     content.Parent = panel
     content.BackgroundTransparency = 1
     content.BorderSizePixel = 0
-    content.Position = UDim2.new(0, 0, 0, 44)
-    content.Size = UDim2.new(1, 0, 1, -44)
+    content.Position = UDim2.new(0, 0, 0, 42)
+    content.Size = UDim2.new(1, 0, 1, -42)
     content.ZIndex = 6
 
     local subTabs = {}
@@ -8053,6 +8065,621 @@ function EmotesIntegration.BuildAdapter()
         return obj
     end
 
+    -- ---------------------------------------------------------
+    -- [ NATIVE IN-GUI EMOTES BROWSER ("Browse" sub-tab) ]
+    -- Lets users search, filter, favorite, and play emotes/anims
+    -- directly inside YanzHub without a separate floating wheel.
+    -- ---------------------------------------------------------
+    local browseScroll = CreateSubTab("Browse", 0)
+    browseScroll.ScrollBarThickness = 3
+    ActivateSubTab("Browse")
+
+    local browserState = {
+        mode = "All", -- All | Favs | Owned | Anims
+        query = "",
+        page = 1,
+        perPage = 12,
+        filtered = {},
+        playingId = nil,
+    }
+    EmotesIntegration.browserState = browserState
+
+    local topControls = Instance.new("Frame")
+    topControls.Name = "EmoteBrowserControls"
+    topControls.Parent = browseScroll
+    topControls.LayoutOrder = 1
+    topControls.BackgroundColor3 = THEME.Card
+    topControls.BackgroundTransparency = GetCardTransparency(false)
+    topControls.BorderSizePixel = 0
+    topControls.Size = UDim2.new(0.95, 0, 0, 112)
+    topControls.ZIndex = 8
+    topControls:SetAttribute("YanzCard", true)
+    AddCorner(topControls, 10)
+    AddStroke(topControls, THEME.Border)
+
+    local controlsPad = Instance.new("UIPadding")
+    controlsPad.PaddingTop = UDim.new(0, 8)
+    controlsPad.PaddingBottom = UDim.new(0, 8)
+    controlsPad.PaddingLeft = UDim.new(0, 10)
+    controlsPad.PaddingRight = UDim.new(0, 10)
+    controlsPad.Parent = topControls
+
+    local controlsLayout = Instance.new("UIListLayout")
+    controlsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    controlsLayout.Padding = UDim.new(0, 7)
+    controlsLayout.Parent = topControls
+
+    -- Row 1: Search / Asset ID + Play ID
+    local searchRow = Instance.new("Frame")
+    searchRow.Parent = topControls
+    searchRow.LayoutOrder = 1
+    searchRow.BackgroundTransparency = 1
+    searchRow.Size = UDim2.new(1, 0, 0, 28)
+    searchRow.ZIndex = 9
+
+    local searchBox = Instance.new("TextBox")
+    searchBox.Name = "EmoteSearchBox"
+    searchBox.Parent = searchRow
+    searchBox.Position = UDim2.new(0, 0, 0, 0)
+    searchBox.Size = UDim2.new(1, -74, 1, 0)
+    searchBox.Font = Enum.Font.GothamMedium
+    searchBox.PlaceholderText = "Search emote name or enter Asset ID..."
+    searchBox.PlaceholderColor3 = THEME.TextMuted
+    searchBox.Text = ""
+    searchBox.TextColor3 = THEME.TextPrimary
+    searchBox.TextSize = 11
+    searchBox.TextXAlignment = Enum.TextXAlignment.Left
+    searchBox.ClearTextOnFocus = false
+    StyleControl(searchBox, 7)
+    local sbPad = Instance.new("UIPadding")
+    sbPad.PaddingLeft = UDim.new(0, 9)
+    sbPad.PaddingRight = UDim.new(0, 9)
+    sbPad.Parent = searchBox
+
+    local playIdBtn = Instance.new("TextButton")
+    playIdBtn.Parent = searchRow
+    playIdBtn.AnchorPoint = Vector2.new(1, 0)
+    playIdBtn.Position = UDim2.new(1, 0, 0, 0)
+    playIdBtn.Size = UDim2.new(0, 66, 1, 0)
+    playIdBtn.BackgroundColor3 = THEME.Accent
+    playIdBtn.BorderSizePixel = 0
+    playIdBtn.AutoButtonColor = false
+    playIdBtn.Font = Enum.Font.GothamBold
+    playIdBtn.Text = "PLAY ID"
+    playIdBtn.TextColor3 = THEME.AccentInverse
+    playIdBtn.TextSize = 10
+    playIdBtn.ZIndex = 10
+    AddCorner(playIdBtn, 7)
+
+    -- Row 2: Mode pills (All | Favs | Owned | Anims)
+    local modeRow = Instance.new("Frame")
+    modeRow.Parent = topControls
+    modeRow.LayoutOrder = 2
+    modeRow.BackgroundTransparency = 1
+    modeRow.Size = UDim2.new(1, 0, 0, 26)
+    modeRow.ZIndex = 9
+
+    local modeLayout = Instance.new("UIListLayout")
+    modeLayout.FillDirection = Enum.FillDirection.Horizontal
+    modeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    modeLayout.Padding = UDim.new(0, 6)
+    modeLayout.Parent = modeRow
+
+    local modeButtons = {}
+    local modeDefs = {
+        { id = "All", label = "All Emotes" },
+        { id = "Favs", label = "★ Favorites" },
+        { id = "Owned", label = "Owned" },
+        { id = "Anims", label = "Animations" },
+    }
+
+    local function StyleModeButtons()
+        for id, b in pairs(modeButtons) do
+            local active = (browserState.mode == id)
+            b.BackgroundColor3 = active and THEME.Accent or THEME.Elevated
+            b.TextColor3 = active and THEME.AccentInverse or THEME.TextSecondary
+        end
+    end
+
+    -- Row 3: Quick action strip (Stop, Walk, Speed, Random, Reload, Wheel)
+    local actionRow = Instance.new("ScrollingFrame")
+    actionRow.Parent = topControls
+    actionRow.LayoutOrder = 3
+    actionRow.BackgroundTransparency = 1
+    actionRow.BorderSizePixel = 0
+    actionRow.Size = UDim2.new(1, 0, 0, 26)
+    actionRow.CanvasSize = UDim2.new(0, 0, 0, 0)
+    actionRow.AutomaticCanvasSize = Enum.AutomaticSize.X
+    actionRow.ScrollingDirection = Enum.ScrollingDirection.X
+    actionRow.ScrollBarThickness = 0
+    actionRow.ClipsDescendants = true
+    actionRow.ZIndex = 9
+
+    local actionLayout = Instance.new("UIListLayout")
+    actionLayout.FillDirection = Enum.FillDirection.Horizontal
+    actionLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    actionLayout.Padding = UDim.new(0, 5)
+    actionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    actionLayout.Parent = actionRow
+
+    local function MakeMiniBtn(label, order, width)
+        local b = Instance.new("TextButton")
+        b.Parent = actionRow
+        b.LayoutOrder = order
+        b.Size = UDim2.new(0, width or 56, 0, 24)
+        b.AutoButtonColor = false
+        b.Font = Enum.Font.GothamBold
+        b.Text = label
+        b.TextColor3 = THEME.TextPrimary
+        b.TextSize = 10
+        StyleControl(b, 6)
+        return b
+    end
+
+    local stopBtn = MakeMiniBtn("■ Stop", 1, 56)
+    local walkBtn = MakeMiniBtn("Walk: OFF", 2, 68)
+    local speedToggleBtn = MakeMiniBtn("Speed: OFF", 3, 74)
+
+    local speedInput = Instance.new("TextBox")
+    speedInput.Parent = actionRow
+    speedInput.LayoutOrder = 4
+    speedInput.Size = UDim2.new(0, 42, 0, 24)
+    speedInput.Font = Enum.Font.GothamBold
+    speedInput.Text = "1"
+    speedInput.PlaceholderText = "1.0"
+    speedInput.PlaceholderColor3 = THEME.TextMuted
+    speedInput.TextColor3 = THEME.TextPrimary
+    speedInput.TextSize = 10
+    speedInput.ClearTextOnFocus = false
+    StyleControl(speedInput, 6)
+
+    local randomBtn = MakeMiniBtn("Random", 5, 58)
+    local reloadBtn = MakeMiniBtn("↻ Reload", 6, 62)
+    local wheelBtn = MakeMiniBtn("Wheel", 7, 52)
+
+    local statusLabel = Instance.new("TextLabel")
+    statusLabel.Name = "EmoteBrowserStatus"
+    statusLabel.Parent = browseScroll
+    statusLabel.LayoutOrder = 2
+    statusLabel.BackgroundTransparency = 1
+    statusLabel.Size = UDim2.new(0.95, 0, 0, 18)
+    statusLabel.Font = Enum.Font.GothamMedium
+    statusLabel.Text = "Loading emotes catalog..."
+    statusLabel.TextColor3 = THEME.TextSecondary
+    statusLabel.TextSize = 11
+    statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    statusLabel.ZIndex = 8
+    statusLabel:SetAttribute("YanzDesc", true)
+
+    -- Card Grid Container
+    local gridFrame = Instance.new("Frame")
+    gridFrame.Name = "EmoteBrowserGrid"
+    gridFrame.Parent = browseScroll
+    gridFrame.LayoutOrder = 3
+    gridFrame.BackgroundTransparency = 1
+    gridFrame.BorderSizePixel = 0
+    gridFrame.Size = UDim2.new(0.95, 0, 0, 0)
+    gridFrame.AutomaticSize = Enum.AutomaticSize.Y
+    gridFrame.ZIndex = 8
+
+    local gridLayout = Instance.new("UIGridLayout")
+    gridLayout.CellSize = UDim2.new(0.315, 0, 0, 118)
+    gridLayout.CellPadding = UDim2.new(0.025, 0, 0, 8)
+    gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    gridLayout.Parent = gridFrame
+
+    -- Pagination Bar
+    local pageBar = Instance.new("Frame")
+    pageBar.Name = "EmoteBrowserPageBar"
+    pageBar.Parent = browseScroll
+    pageBar.LayoutOrder = 4
+    pageBar.BackgroundColor3 = THEME.Card
+    pageBar.BackgroundTransparency = GetCardTransparency(false)
+    pageBar.BorderSizePixel = 0
+    pageBar.Size = UDim2.new(0.95, 0, 0, 36)
+    pageBar.ZIndex = 8
+    pageBar:SetAttribute("YanzCard", true)
+    AddCorner(pageBar, 9)
+    AddStroke(pageBar, THEME.Border)
+
+    local prevBtn = Instance.new("TextButton")
+    prevBtn.Parent = pageBar
+    prevBtn.AnchorPoint = Vector2.new(0, 0.5)
+    prevBtn.Position = UDim2.new(0, 8, 0.5, 0)
+    prevBtn.Size = UDim2.new(0, 62, 0, 24)
+    prevBtn.AutoButtonColor = false
+    prevBtn.Font = Enum.Font.GothamBold
+    prevBtn.Text = "◀ Prev"
+    prevBtn.TextColor3 = THEME.TextPrimary
+    prevBtn.TextSize = 10
+    StyleControl(prevBtn, 6)
+
+    local pageInfo = Instance.new("TextLabel")
+    pageInfo.Parent = pageBar
+    pageInfo.AnchorPoint = Vector2.new(0.5, 0.5)
+    pageInfo.Position = UDim2.fromScale(0.5, 0.5)
+    pageInfo.Size = UDim2.new(1, -150, 1, 0)
+    pageInfo.BackgroundTransparency = 1
+    pageInfo.Font = Enum.Font.GothamBold
+    pageInfo.Text = "Page 1 / 1"
+    pageInfo.TextColor3 = THEME.TextPrimary
+    pageInfo.TextSize = 11
+    pageInfo.ZIndex = 9
+    pageInfo:SetAttribute("YanzTitle", true)
+
+    local nextBtn = Instance.new("TextButton")
+    nextBtn.Parent = pageBar
+    nextBtn.AnchorPoint = Vector2.new(1, 0.5)
+    nextBtn.Position = UDim2.new(1, -8, 0.5, 0)
+    nextBtn.Size = UDim2.new(0, 62, 0, 24)
+    nextBtn.AutoButtonColor = false
+    nextBtn.Font = Enum.Font.GothamBold
+    nextBtn.Text = "Next ▶"
+    nextBtn.TextColor3 = THEME.TextPrimary
+    nextBtn.TextSize = 10
+    StyleControl(nextBtn, 6)
+
+    local function SyncQuickToggles()
+        local sys = EmotesIntegration.system
+        if not sys then return end
+        local walkOn = sys.GetWalk and sys.GetWalk() or false
+        local speedOn = sys.GetSpeedEnabled and sys.GetSpeedEnabled() or false
+        local speedVal = sys.GetSpeed and sys.GetSpeed() or 1
+        walkBtn.Text = walkOn and "Walk: ON" or "Walk: OFF"
+        walkBtn.BackgroundColor3 = walkOn and THEME.Accent or THEME.Elevated
+        walkBtn.TextColor3 = walkOn and THEME.AccentInverse or THEME.TextPrimary
+        speedToggleBtn.Text = speedOn and "Speed: ON" or "Speed: OFF"
+        speedToggleBtn.BackgroundColor3 = speedOn and THEME.Accent or THEME.Elevated
+        speedToggleBtn.TextColor3 = speedOn and THEME.AccentInverse or THEME.TextPrimary
+        if not speedInput:IsFocused() then
+            speedInput.Text = tostring(speedVal)
+        end
+    end
+
+    local function GetSourceList()
+        local sys = EmotesIntegration.system
+        if not sys then return {} end
+        if browserState.mode == "Favs" then
+            local merged = {}
+            for _, e in ipairs(sys.GetFavoriteEmotes and sys.GetFavoriteEmotes() or {}) do
+                table.insert(merged, { id = e.id, name = e.name, isAnim = false, raw = e })
+            end
+            for _, a in ipairs(sys.GetFavoriteAnimations and sys.GetFavoriteAnimations() or {}) do
+                table.insert(merged, { id = a.id, name = a.name, isAnim = true, raw = a })
+            end
+            return merged
+        elseif browserState.mode == "Owned" then
+            local list = {}
+            for _, e in ipairs(sys.GetOwnedEmotes and sys.GetOwnedEmotes() or {}) do
+                table.insert(list, { id = e.id, name = e.name, isAnim = false, raw = e })
+            end
+            return list
+        elseif browserState.mode == "Anims" then
+            local list = {}
+            for _, a in ipairs(sys.GetAnimations and sys.GetAnimations() or {}) do
+                table.insert(list, { id = a.id, name = a.name, isAnim = true, raw = a })
+            end
+            return list
+        else
+            local list = {}
+            for _, e in ipairs(sys.GetEmotes and sys.GetEmotes() or {}) do
+                table.insert(list, { id = e.id, name = e.name, isAnim = false, raw = e })
+            end
+            return list
+        end
+    end
+
+    local function RenderBrowserPage()
+        for _, child in ipairs(gridFrame:GetChildren()) do
+            if child:IsA("GuiObject") then child:Destroy() end
+        end
+
+        local sys = EmotesIntegration.system
+        if not sys then
+            statusLabel.Text = EmotesIntegration.loading and "Loading emotes catalog..." or "Waiting for Emotes module..."
+            pageInfo.Text = "Page 0 / 0"
+            return
+        end
+
+        SyncQuickToggles()
+        local source = GetSourceList()
+        local q = string.lower(tostring(browserState.query or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+        local filtered = {}
+        if q == "" then
+            filtered = source
+        else
+            for _, item in ipairs(source) do
+                local n = string.lower(tostring(item.name or ""))
+                local idStr = tostring(item.id or "")
+                if string.find(n, q, 1, true) or string.find(idStr, q, 1, true) then
+                    table.insert(filtered, item)
+                end
+            end
+        end
+        browserState.filtered = filtered
+
+        local total = #filtered
+        local totalPages = math.max(1, math.ceil(total / browserState.perPage))
+        browserState.page = math.clamp(browserState.page, 1, totalPages)
+        local startIdx = (browserState.page - 1) * browserState.perPage + 1
+        local endIdx = math.min(total, startIdx + browserState.perPage - 1)
+
+        if total == 0 then
+            statusLabel.Text = (browserState.mode == "Favs") and "No favorites yet. Click ★ on any emote to save it."
+                or (q ~= "" and ("No matches for \"" .. q .. "\".") or "Catalog empty — click ↻ Reload.")
+        else
+            statusLabel.Text = string.format("Showing %d–%d of %d %s", startIdx, endIdx, total, browserState.mode == "Anims" and "animations" or "items")
+        end
+        pageInfo.Text = string.format("Page %d / %d", browserState.page, totalPages)
+
+        for i = startIdx, endIdx do
+            local item = filtered[i]
+            if item then
+                local idStr = tostring(item.id or "")
+                local displayName = tostring(item.name or ("Item " .. idStr)):gsub("%s*%-%s*⭐$", "")
+                local isFav = item.isAnim
+                    and (sys.IsFavoriteAnimation and sys.IsFavoriteAnimation(item.raw))
+                    or (sys.IsFavoriteEmote and sys.IsFavoriteEmote(item.id))
+                local isPlaying = (browserState.playingId ~= nil and tostring(browserState.playingId) == idStr)
+
+                local card = Instance.new("TextButton")
+                card.Name = "EmoteCard_" .. idStr
+                card.Parent = gridFrame
+                card.LayoutOrder = i - startIdx + 1
+                card.BackgroundColor3 = isPlaying and THEME.CardHover or THEME.Card
+                card.BackgroundTransparency = GetCardTransparency(isPlaying)
+                card.BorderSizePixel = 0
+                card.AutoButtonColor = false
+                card.Text = ""
+                card.ClipsDescendants = true
+                card.ZIndex = 9
+                card:SetAttribute("YanzCard", true)
+                AddCorner(card, 9)
+                local cardStroke = AddStroke(card, isPlaying and THEME.Accent or THEME.Border)
+
+                local thumb = Instance.new("ImageLabel")
+                thumb.Parent = card
+                thumb.BackgroundColor3 = THEME.Elevated
+                thumb.BackgroundTransparency = 0.25
+                thumb.BorderSizePixel = 0
+                thumb.Position = UDim2.new(0, 6, 0, 6)
+                thumb.Size = UDim2.new(1, -12, 0, 68)
+                thumb.ScaleType = Enum.ScaleType.Fit
+                thumb.Image = (tonumber(item.id) and tonumber(item.id) > 0)
+                    and ("rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150")
+                    or ""
+                thumb.ZIndex = 10
+                AddCorner(thumb, 7)
+
+                local favBtn = Instance.new("TextButton")
+                favBtn.Parent = card
+                favBtn.AnchorPoint = Vector2.new(1, 0)
+                favBtn.Position = UDim2.new(1, -8, 0, 8)
+                favBtn.Size = UDim2.fromOffset(22, 22)
+                favBtn.BackgroundColor3 = Color3.fromRGB(16, 18, 22)
+                favBtn.BackgroundTransparency = 0.25
+                favBtn.BorderSizePixel = 0
+                favBtn.Font = Enum.Font.GothamBold
+                favBtn.Text = isFav and "★" or "☆"
+                favBtn.TextColor3 = isFav and Color3.fromRGB(255, 205, 65) or THEME.TextSecondary
+                favBtn.TextSize = 13
+                favBtn.ZIndex = 12
+                AddCorner(favBtn, 11)
+
+                local nameLbl = Instance.new("TextLabel")
+                nameLbl.Parent = card
+                nameLbl.BackgroundTransparency = 1
+                nameLbl.Position = UDim2.new(0, 7, 0, 78)
+                nameLbl.Size = UDim2.new(1, -14, 0, 20)
+                nameLbl.Font = Enum.Font.GothamMedium
+                nameLbl.Text = displayName
+                nameLbl.TextColor3 = isPlaying and THEME.Accent or THEME.TextPrimary
+                nameLbl.TextSize = 10
+                nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+                nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                nameLbl.ZIndex = 10
+                nameLbl:SetAttribute("YanzTitle", true)
+
+                local metaLbl = Instance.new("TextLabel")
+                metaLbl.Parent = card
+                metaLbl.BackgroundTransparency = 1
+                metaLbl.Position = UDim2.new(0, 7, 0, 96)
+                metaLbl.Size = UDim2.new(1, -14, 0, 14)
+                metaLbl.Font = Enum.Font.Gotham
+                metaLbl.Text = (item.isAnim and "ANIM • " or "ID ") .. idStr
+                metaLbl.TextColor3 = THEME.TextMuted
+                metaLbl.TextSize = 9
+                metaLbl.TextXAlignment = Enum.TextXAlignment.Left
+                metaLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                metaLbl.ZIndex = 10
+
+                card.MouseEnter:Connect(function()
+                    if tostring(browserState.playingId) ~= idStr then
+                        TweenService:Create(card, TWEEN_FAST, { BackgroundColor3 = THEME.CardHover }):Play()
+                        TweenService:Create(cardStroke, TWEEN_FAST, { Color = THEME.BorderBright }):Play()
+                    end
+                end)
+                card.MouseLeave:Connect(function()
+                    local activeNow = tostring(browserState.playingId) == idStr
+                    TweenService:Create(card, TWEEN_FAST, { BackgroundColor3 = activeNow and THEME.CardHover or THEME.Card }):Play()
+                    TweenService:Create(cardStroke, TWEEN_FAST, { Color = activeNow and THEME.Accent or THEME.Border }):Play()
+                end)
+
+                card.MouseButton1Click:Connect(function()
+                    if item.isAnim then
+                        if sys.PlayAnimation then
+                            local ok = sys.PlayAnimation(item.raw)
+                            if ok then
+                                browserState.playingId = item.id
+                                ShowNotification("Applied animation: " .. displayName, "Emotes", THEME.Success, "emotes")
+                            else
+                                ShowNotification("Failed to apply animation: " .. displayName, "Emotes", THEME.Danger, "warning")
+                            end
+                        end
+                    else
+                        if sys.PlayEmote then
+                            local ok, err = sys.PlayEmote(item.id, displayName)
+                            if ok then
+                                browserState.playingId = item.id
+                                ShowNotification("Playing: " .. displayName, "Emotes", THEME.Success, "emotes")
+                            else
+                                ShowNotification(tostring(err or "Could not play emote"), "Emotes", THEME.Danger, "warning")
+                            end
+                        end
+                    end
+                    RenderBrowserPage()
+                end)
+
+                favBtn.MouseButton1Click:Connect(function()
+                    if item.isAnim then
+                        if sys.ToggleFavoriteAnimation then sys.ToggleFavoriteAnimation(item.raw) end
+                    else
+                        if sys.ToggleFavoriteEmote then sys.ToggleFavoriteEmote(item.id, displayName) end
+                    end
+                    RenderBrowserPage()
+                end)
+            end
+        end
+    end
+
+    for idx, def in ipairs(modeDefs) do
+        local mb = Instance.new("TextButton")
+        mb.Parent = modeRow
+        mb.LayoutOrder = idx
+        mb.Size = UDim2.new(0.235, 0, 1, 0)
+        mb.BackgroundColor3 = (def.id == browserState.mode) and THEME.Accent or THEME.Elevated
+        mb.BorderSizePixel = 0
+        mb.AutoButtonColor = false
+        mb.Font = Enum.Font.GothamBold
+        mb.Text = def.label
+        mb.TextColor3 = (def.id == browserState.mode) and THEME.AccentInverse or THEME.TextSecondary
+        mb.TextSize = 10
+        mb.TextTruncate = Enum.TextTruncate.AtEnd
+        mb.ZIndex = 10
+        AddCorner(mb, 6)
+        AddStroke(mb, THEME.Border)
+        modeButtons[def.id] = mb
+        mb.MouseButton1Click:Connect(function()
+            browserState.mode = def.id
+            browserState.page = 1
+            StyleModeButtons()
+            RenderBrowserPage()
+        end)
+    end
+
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        browserState.query = searchBox.Text
+        browserState.page = 1
+        RenderBrowserPage()
+    end)
+
+    playIdBtn.MouseButton1Click:Connect(function()
+        local idNum = tonumber(searchBox.Text:match("%d+"))
+        local sys = EmotesIntegration.system
+        if not idNum then
+            ShowNotification("Enter a valid numeric Asset ID first.", "Emotes", THEME.Warning or THEME.Accent, "emotes")
+            return
+        end
+        if sys and sys.PlayEmote then
+            local ok, err = sys.PlayEmote(idNum, "Emote " .. tostring(idNum))
+            if ok then
+                browserState.playingId = idNum
+                ShowNotification("Playing ID: " .. tostring(idNum), "Emotes", THEME.Success, "emotes")
+                RenderBrowserPage()
+            else
+                ShowNotification(tostring(err or "Could not play ID"), "Emotes", THEME.Danger, "warning")
+            end
+        end
+    end)
+
+    stopBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.StopEmote then sys.StopEmote() end
+        browserState.playingId = nil
+        RenderBrowserPage()
+    end)
+
+    walkBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.SetWalk and sys.GetWalk then
+            sys.SetWalk(not sys.GetWalk())
+            SyncQuickToggles()
+        end
+    end)
+
+    speedToggleBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.SetSpeedEnabled and sys.GetSpeedEnabled then
+            sys.SetSpeedEnabled(not sys.GetSpeedEnabled())
+            SyncQuickToggles()
+        end
+    end)
+
+    speedInput.FocusLost:Connect(function()
+        local sys = EmotesIntegration.system
+        local val = tonumber(speedInput.Text)
+        if val and val > 0 and sys and sys.SetSpeed then
+            sys.SetSpeed(val)
+            if sys.SetSpeedEnabled and not sys.GetSpeedEnabled() then
+                sys.SetSpeedEnabled(true)
+            end
+        end
+        SyncQuickToggles()
+    end)
+
+    randomBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.PlayRandom then
+            local ok = sys.PlayRandom()
+            if ok then
+                browserState.playingId = sys.State and sys.State.lastPlayedEmoteId or nil
+                ShowNotification("Playing random emote!", "Emotes", THEME.Success, "emotes")
+                RenderBrowserPage()
+            end
+        end
+    end)
+
+    reloadBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.ReloadCatalog then
+            statusLabel.Text = "Reloading emotes catalog..."
+            sys.ReloadCatalog()
+        end
+    end)
+
+    wheelBtn.MouseButton1Click:Connect(function()
+        local sys = EmotesIntegration.system
+        if sys and sys.ToggleWheelOverlay then
+            sys.ToggleWheelOverlay()
+        end
+    end)
+
+    prevBtn.MouseButton1Click:Connect(function()
+        if browserState.page > 1 then
+            browserState.page = browserState.page - 1
+            RenderBrowserPage()
+        end
+    end)
+
+    nextBtn.MouseButton1Click:Connect(function()
+        local totalPages = math.max(1, math.ceil(#browserState.filtered / browserState.perPage))
+        if browserState.page < totalPages then
+            browserState.page = browserState.page + 1
+            RenderBrowserPage()
+        end
+    end)
+
+    EmotesIntegration.RefreshBrowser = function()
+        StyleModeButtons()
+        RenderBrowserPage()
+    end
+    EmotesIntegration.SetBrowserQuery = function(q)
+        if searchBox.Text ~= tostring(q or "") then
+            searchBox.Text = tostring(q or "")
+        end
+    end
+
     Adapter.CreateTab = CreateSubTab
     Adapter.AddToggle = function(...) return Widgets.AddToggle(...) end
     Adapter.AddDropdown = function(...) return Widgets.AddDropdown(...) end
@@ -8079,6 +8706,9 @@ function EmotesIntegration.SetVisible(visible)
     if EmotesIntegration.overlayHost then
         EmotesIntegration.overlayHost.Visible = show
     end
+    if show and EmotesIntegration.RefreshBrowser then
+        task.defer(EmotesIntegration.RefreshBrowser)
+    end
     if not show and EmotesIntegration.overlayHost then
         local list = EmotesIntegration.overlayHost:FindFirstChild("EmotesDropdownList")
         if list then list:Destroy() end
@@ -8089,6 +8719,10 @@ function EmotesIntegration.SetFilter(query)
     local panel = EmotesIntegration.panel
     if not panel then return end
     local q = string.lower(tostring(query or ""))
+    if EmotesIntegration.activeSubTab == "Browse" and EmotesIntegration.SetBrowserQuery then
+        EmotesIntegration.SetBrowserQuery(query)
+        return
+    end
     for _, obj in ipairs(panel:GetDescendants()) do
         if obj:IsA("Frame") and obj:GetAttribute("SearchText") then
             local text = tostring(obj:GetAttribute("SearchText"))
@@ -8123,6 +8757,9 @@ function EmotesIntegration.RefreshTheme()
         local stroke = t.Button:FindFirstChildOfClass("UIStroke")
         if stroke then stroke.Color = THEME.Border end
     end
+    if EmotesIntegration.RefreshBrowser then
+        EmotesIntegration.RefreshBrowser()
+    end
 end
 
 function EmotesIntegration.Load()
@@ -8130,6 +8767,7 @@ function EmotesIntegration.Load()
         return false
     end
     if EmotesIntegration.loaded and EmotesIntegration.system then
+        if EmotesIntegration.RefreshBrowser then EmotesIntegration.RefreshBrowser() end
         return true
     end
     if _G.YanzHubEmotesActive and not EmotesIntegration.system then
@@ -8143,6 +8781,11 @@ function EmotesIntegration.Load()
         SettingsLib = adapter,
         IsActive = function() return _G.YanzHubEmotesActive == true end,
         GetSystem = function() return EmotesIntegration.system end,
+        OnCatalogUpdated = function()
+            if EmotesIntegration.RefreshBrowser then
+                task.defer(EmotesIntegration.RefreshBrowser)
+            end
+        end,
         Notify = function(content, title)
             ShowNotification(tostring(content or ""), tostring(title or "Emotes"), THEME.Accent, "emotes")
         end,
@@ -8179,7 +8822,10 @@ function EmotesIntegration.Load()
         _G.EmotesGUIRunning = true
         EmotesIntegration.system = system
         EmotesIntegration.loaded = true
-        ShowNotification("Emotes system ready. Press . on PC or use the mobile Emote button.", "Emotes", THEME.Success, "emotes")
+        if EmotesIntegration.RefreshBrowser then
+            task.defer(EmotesIntegration.RefreshBrowser)
+        end
+        ShowNotification("Emotes browser ready inside YanzHub!", "Emotes", THEME.Success, "emotes")
     end)
     return true
 end
@@ -9275,6 +9921,9 @@ table.insert(unloadCallbacks, function()
     EmotesIntegration.overlayHost = nil
     EmotesIntegration.subTabs = nil
     EmotesIntegration.activeSubTab = nil
+    EmotesIntegration.browserState = nil
+    EmotesIntegration.RefreshBrowser = nil
+    EmotesIntegration.SetBrowserQuery = nil
 end)
 
 return YanzHubLibrary
