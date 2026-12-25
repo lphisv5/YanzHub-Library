@@ -2590,6 +2590,8 @@ UI.BrandHeader.ZIndex = 5
 UI.LogoBox = Instance.new("Frame")
 UI.LogoBox.Parent = UI.BrandHeader
 UI.LogoBox.BackgroundColor3 = THEME.Card
+UI.LogoBox.BackgroundTransparency = 1
+UI.LogoBox.BorderSizePixel = 0
 UI.LogoBox.Position = UDim2.new(0, 16, 0.5, -16)
 UI.LogoBox.Size = UDim2.new(0, 32, 0, 32)
 UI.LogoBox.ZIndex = 6
@@ -2602,7 +2604,8 @@ end
 
 UI.LogoBoxStroke = Instance.new("UIStroke")
 UI.LogoBoxStroke.Color = THEME.BorderBright
-UI.LogoBoxStroke.Thickness = 1
+UI.LogoBoxStroke.Thickness = 0
+UI.LogoBoxStroke.Transparency = 1
 UI.LogoBoxStroke.Parent = UI.LogoBox
 
 UI.BrandIcon = Instance.new("ImageLabel")
@@ -2612,7 +2615,7 @@ UI.BrandIcon.BackgroundTransparency = 1
 UI.BrandIcon.BorderSizePixel = 0
 UI.BrandIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 UI.BrandIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-UI.BrandIcon.Size = UDim2.new(1, -4, 1, -4)
+UI.BrandIcon.Size = UDim2.new(1, 0, 1, 0)
 UI.BrandIcon.ScaleType = Enum.ScaleType.Fit
 UI.BrandIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
 UI.BrandIcon.ZIndex = 7
@@ -4766,7 +4769,8 @@ local function CreateFeatureRow(definition, order)
     local isDropdown = type(definition.dropdown) == "table"
     local isCustomKeybind = type(definition.customKeybind) == "table"
     local isKeybind = definition.keybind == true
-    local isCompact = definition.compact == true
+    local hasDescription = type(definition.description) == "string" and string.match(definition.description, "%S") ~= nil
+    local isCompact = (definition.compact == true) or (not isSlider and not hasDescription)
 
     local rowHeight = isSlider and 78 or (isCompact and 46 or 66)
     local useFrameRoot = isParagraph or isSlider or isInput or isColorPicker or isSegmented or isDropdown
@@ -4805,11 +4809,12 @@ local function CreateFeatureRow(definition, order)
         or isSlider and 104
         or 108
 
+    local centerTitle = isCompact and not isSlider
     local title = Instance.new("TextLabel")
     title.Parent = row
     title.BackgroundTransparency = 1
-    title.Position = UDim2.new(0, 16, 0, isCompact and 0 or 12)
-    title.Size = UDim2.new(1, -rightReserve, 0, isCompact and rowHeight or 20)
+    title.Position = UDim2.new(0, 16, 0, centerTitle and 0 or 12)
+    title.Size = UDim2.new(1, -rightReserve, 0, centerTitle and rowHeight or 20)
     title.Font = Enum.Font.GothamMedium
     title.Text = definition.title
     title.TextColor3 = THEME.TextPrimary
@@ -4818,7 +4823,7 @@ local function CreateFeatureRow(definition, order)
     title.TextTruncate = Enum.TextTruncate.AtEnd
     title.ZIndex = 6
 
-    if not isCompact then
+    if not centerTitle and hasDescription then
         local desc = Instance.new("TextLabel")
         desc.Parent = row
         desc.BackgroundTransparency = 1
@@ -7192,9 +7197,9 @@ local function SyncWindowSurfaces(animated)
     applyProp(UI.SidebarDivider, {BackgroundColor3 = THEME.Border})
     applyProp(UI.LogoBox, {
         BackgroundColor3 = THEME.Card,
-        BackgroundTransparency = cardAlpha
+        BackgroundTransparency = 1
     })
-    applyProp(UI.LogoBoxStroke, {Color = THEME.BorderBright})
+    applyProp(UI.LogoBoxStroke, {Color = THEME.BorderBright, Transparency = 1})
     applyProp(UI.BrandTitle, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.BrandAuthor, {TextColor3 = THEME.TextMuted})
     applyProp(UI.BrandBottomLine, {BackgroundColor3 = THEME.Border})
