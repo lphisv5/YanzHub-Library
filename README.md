@@ -34,7 +34,8 @@
 
 ## Updated
 
-[-] Remove category dropdown from Appearance Theme Grid UI
+[*] Extract Settings system into standalone settings.lua
+[-] Remove all print statements from settings.lua
 
 ---
 
