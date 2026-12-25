@@ -253,14 +253,6 @@ function SettingsModule.Load(deps)
         end
     end
 
-    if loadedFromFile then
-        print("[YanzHub] Settings loaded from file:", settingsFile)
-    elseif cachedSettings then
-        print("[YanzHub] Settings restored from executor session cache.")
-    else
-        print("[YanzHub] No saved settings found; using defaults.")
-    end
-
     return result, hasProfile
 end
 
@@ -393,14 +385,6 @@ function SettingsModule.Save(deps)
         end
     end
 
-    if not saveSuccessReported then
-        saveSuccessReported = true
-        if verified then
-            print("[YanzHub] Settings saved and verified:", settingsFile)
-        else
-            print("[YanzHub] Settings written:", settingsFile)
-        end
-    end
     return true
 end
 
