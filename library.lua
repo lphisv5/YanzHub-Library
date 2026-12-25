@@ -1227,6 +1227,30 @@ IconBuilders.settings = function(h, c, z)
     end
 end
 
+IconBuilders.gear = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.58, 0, 0.58, 0), Color = c, Stroke = 1.5, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.24, 0, 0.24, 0), Color = c, Stroke = 1.3, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    for i = 0, 7 do
+        local deg = i * 45
+        local rad = math.rad(deg)
+        local tx = 0.5 + math.cos(rad) * 0.38
+        local ty = 0.5 + math.sin(rad) * 0.38
+        AddPart(h, {Pos = UDim2.new(tx, 0, ty, 0), Size = UDim2.new(0.18, 0, 0.14, 0), Rot = deg, Color = c, Fill = true, Radius = UDim.new(0, 1), ZIndex = z})
+    end
+end
+
+IconBuilders.cog = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.62, 0, 0.62, 0), Color = c, Stroke = 2, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.22, 0, 0.22, 0), Color = c, Stroke = 1.4, Radius = UDim.new(1, 0), ZIndex = z + 2})
+    for i = 0, 5 do
+        local deg = i * 60
+        local rad = math.rad(deg)
+        local tx = 0.5 + math.cos(rad) * 0.37
+        local ty = 0.5 + math.sin(rad) * 0.37
+        AddPart(h, {Pos = UDim2.new(tx, 0, ty, 0), Size = UDim2.new(0.20, 0, 0.18, 0), Rot = deg, Color = c, Fill = true, Radius = UDim.new(0, 2), ZIndex = z})
+    end
+end
+
 IconBuilders.games = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.5, 0, 0.52, 0), Size = UDim2.new(0.88, 0, 0.56, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 5), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.3, 0, 0.52, 0), Size = UDim2.new(0.22, 0, 0, 1.5), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
