@@ -34,6 +34,7 @@
 
 ## Updated
 
+[*] Make LogoBox transparent and auto-center title when Description is empty
 [*] Extract Settings system into standalone settings.lua
 [-] Remove all print statements from settings.lua
 
