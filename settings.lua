@@ -1,0 +1,489 @@
+-- YanzHub UI Library - Standalone Settings System
+-- Loaded dynamically by library.lua from:
+-- https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/settings.lua
+
+local SettingsModule = {}
+
+SettingsModule.Version = "1.0.0"
+SettingsModule.SchemaVersion = 4
+SettingsModule.SETTINGS_FILE = "YanzHub_Settings.json"
+SettingsModule.SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+
+function SettingsModule.CreateEmpty()
+    return {
+        Version = SettingsModule.SchemaVersion,
+        Toggles = {},
+        Dropdowns = {},
+        Sliders = {},
+        Inputs = {},
+        Keybinds = {},
+        Colors = {},
+        UI = {},
+    }
+end
+
+function SettingsModule.ResolveKeyCodeByName(keyName)
+    if type(keyName) ~= "string" or keyName == "" or keyName == "None" then
+        return nil
+    end
+    local ok, keyEnum = pcall(function()
+        return Enum.KeyCode[keyName]
+    end)
+    if ok and typeof(keyEnum) == "EnumItem" and keyEnum.EnumType == Enum.KeyCode and keyEnum ~= Enum.KeyCode.Unknown then
+        return keyEnum
+    end
+    return nil
+end
+
+function SettingsModule.Color3ToHex(col)
+    if typeof(col) ~= "Color3" then
+        return "#FFFFFF"
+    end
+    local r = math.clamp(math.floor(col.R * 255 + 0.5), 0, 255)
+    local g = math.clamp(math.floor(col.G * 255 + 0.5), 0, 255)
+    local b = math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
+    return string.format("#%02X%02X%02X", r, g, b)
+end
+
+function SettingsModule.HexToColor3(hex)
+    if typeof(hex) == "Color3" then
+        return hex
+    end
+    if type(hex) ~= "string" then
+        return nil
+    end
+    local cleaned = string.gsub(hex, "^#", "")
+    if #cleaned == 6 and string.match(cleaned, "^%x%x%x%x%x%x$") then
+        local r = tonumber(string.sub(cleaned, 1, 2), 16)
+        local g = tonumber(string.sub(cleaned, 3, 4), 16)
+        local b = tonumber(string.sub(cleaned, 5, 6), 16)
+        if r and g and b then
+            return Color3.fromRGB(r, g, b)
+        end
+    end
+    return nil
+end
+
+function SettingsModule.Decode(raw, opts)
+    opts = type(opts) == "table" and opts or {}
+    local HttpService = opts.HttpService or game:GetService("HttpService")
+    if type(raw) ~= "string" or raw == "" then
+        return nil, false
+    end
+
+    local decodeOk, decoded = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    if not decodeOk or type(decoded) ~= "table" then
+        return nil, false
+    end
+
+    local hasProfile = false
+    local activeToggles = {}
+    if type(decoded.Toggles) == "table" then
+        hasProfile = true
+        for stateKey, enabled in pairs(decoded.Toggles) do
+            if type(stateKey) == "string" and enabled == true then
+                activeToggles[stateKey] = true
+            end
+        end
+    elseif decoded.Version ~= nil then
+        hasProfile = true
+    end
+
+    local savedDropdowns = {}
+    if type(decoded.Dropdowns) == "table" then
+        for stateKey, val in pairs(decoded.Dropdowns) do
+            local vt = type(val)
+            if type(stateKey) == "string" then
+                if vt == "string" or vt == "number" or vt == "boolean" then
+                    savedDropdowns[stateKey] = val
+                elseif vt == "table" then
+                    local arr = {}
+                    for _, itemVal in ipairs(val) do
+                        local ivt = type(itemVal)
+                        if ivt == "string" or ivt == "number" or ivt == "boolean" then
+                            table.insert(arr, itemVal)
+                        end
+                    end
+                    savedDropdowns[stateKey] = arr
+                end
+            end
+        end
+    end
+
+    local savedSliders = {}
+    if type(decoded.Sliders) == "table" then
+        for stateKey, val in pairs(decoded.Sliders) do
+            if type(stateKey) == "string" and type(val) == "number" then
+                savedSliders[stateKey] = val
+            end
+        end
+    end
+
+    local savedInputs = {}
+    if type(decoded.Inputs) == "table" then
+        for stateKey, val in pairs(decoded.Inputs) do
+            if type(stateKey) == "string" and type(val) == "string" then
+                savedInputs[stateKey] = val
+            end
+        end
+    end
+
+    local savedKeybinds = {}
+    if type(decoded.Keybinds) == "table" then
+        for stateKey, val in pairs(decoded.Keybinds) do
+            if type(stateKey) == "string" and type(val) == "string" then
+                if val == "None" or SettingsModule.ResolveKeyCodeByName(val) then
+                    savedKeybinds[stateKey] = val
+                end
+            end
+        end
+    end
+
+    local savedColors = {}
+    if type(decoded.Colors) == "table" then
+        for stateKey, val in pairs(decoded.Colors) do
+            if type(stateKey) == "string" and type(val) == "string" and SettingsModule.HexToColor3(val) then
+                savedColors[stateKey] = val
+            end
+        end
+    end
+
+    local savedUI = {}
+    if type(decoded.UI) == "table" then
+        if type(decoded.UI.CustomThemes) == "table" then
+            savedUI.CustomThemes = {}
+            for cName, cData in pairs(decoded.UI.CustomThemes) do
+                if type(cName) == "string" and cName ~= "" and type(cData) == "table" then
+                    local bg = SettingsModule.HexToColor3(cData.Bg)
+                    local surf = SettingsModule.HexToColor3(cData.Surface)
+                    local acc = SettingsModule.HexToColor3(cData.Accent)
+                    local txt = SettingsModule.HexToColor3(cData.Text)
+                    if bg and surf and acc and txt then
+                        savedUI.CustomThemes[cName] = {
+                            Bg = SettingsModule.Color3ToHex(bg),
+                            Surface = SettingsModule.Color3ToHex(surf),
+                            Accent = SettingsModule.Color3ToHex(acc),
+                            Text = SettingsModule.Color3ToHex(txt),
+                        }
+                        if type(opts.OnCustomTheme) == "function" then
+                            opts.OnCustomTheme(cName, savedUI.CustomThemes[cName], bg, surf, acc, txt)
+                        end
+                    end
+                end
+            end
+        end
+
+        if type(opts.ResolveThemeName) == "function" then
+            local resolvedTheme = opts.ResolveThemeName(decoded.UI.Theme)
+            if resolvedTheme then
+                savedUI.Theme = resolvedTheme
+            end
+        elseif type(decoded.UI.Theme) == "string" and decoded.UI.Theme ~= "" then
+            savedUI.Theme = decoded.UI.Theme
+        end
+
+        if type(decoded.UI.TransparentBackground) == "boolean" then
+            savedUI.TransparentBackground = decoded.UI.TransparentBackground
+        end
+        if type(decoded.UI.DisableNotifications) == "boolean" then
+            savedUI.DisableNotifications = decoded.UI.DisableNotifications
+        end
+        if SettingsModule.ResolveKeyCodeByName(decoded.UI.ToggleKey) then
+            savedUI.ToggleKey = decoded.UI.ToggleKey
+        end
+        if type(decoded.UI.SnowBank) == "boolean" then
+            savedUI.SnowBank = decoded.UI.SnowBank
+        end
+        if type(decoded.UI.FallingSnow) == "boolean" then
+            savedUI.FallingSnow = decoded.UI.FallingSnow
+        end
+        if type(decoded.UI.Snowman) == "boolean" then
+            savedUI.Snowman = decoded.UI.Snowman
+        end
+        if type(decoded.UI.SnowBorder) == "boolean" then
+            savedUI.SnowBorder = decoded.UI.SnowBorder
+        end
+    end
+
+    return {
+        Version = SettingsModule.SchemaVersion,
+        Toggles = activeToggles,
+        Dropdowns = savedDropdowns,
+        Sliders = savedSliders,
+        Inputs = savedInputs,
+        Keybinds = savedKeybinds,
+        Colors = savedColors,
+        UI = savedUI,
+    }, hasProfile
+end
+
+function SettingsModule.Load(deps)
+    deps = type(deps) == "table" and deps or {}
+    local executionEnv = deps.executionEnv or {}
+    local settingsFile = deps.settingsFile or SettingsModule.SETTINGS_FILE
+    local cacheKey = deps.cacheKey or SettingsModule.SETTINGS_CACHE_KEY
+
+    local result = SettingsModule.CreateEmpty()
+    local hasProfile = false
+
+    local cachedSettingsRaw
+    pcall(function()
+        cachedSettingsRaw = executionEnv[cacheKey]
+    end)
+
+    local cachedSettings, cachedHasProfile = SettingsModule.Decode(cachedSettingsRaw, deps)
+    if cachedSettings then
+        result = cachedSettings
+        hasProfile = hasProfile or cachedHasProfile
+    end
+
+    local loadedFromFile = false
+    if type(deps.readfile) == "function" then
+        local readOk, raw = pcall(deps.readfile, settingsFile)
+        if readOk and type(raw) == "string" and raw ~= "" then
+            local fileSettings, fileHasProfile = SettingsModule.Decode(raw, deps)
+            if fileSettings then
+                result = fileSettings
+                hasProfile = hasProfile or fileHasProfile
+                loadedFromFile = true
+                pcall(function()
+                    executionEnv[cacheKey] = raw
+                end)
+            else
+                warn("[YanzHub] Settings file is invalid JSON; session cache will be used.")
+            end
+        end
+    end
+
+    if loadedFromFile then
+        print("[YanzHub] Settings loaded from file:", settingsFile)
+    elseif cachedSettings then
+        print("[YanzHub] Settings restored from executor session cache.")
+    else
+        print("[YanzHub] No saved settings found; using defaults.")
+    end
+
+    return result, hasProfile
+end
+
+local function MergeStore(pendingTbl, activeTbl)
+    local merged = {}
+    if type(pendingTbl) == "table" then
+        for k, v in pairs(pendingTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+    end
+    if type(activeTbl) == "table" then
+        for k, v in pairs(activeTbl) do
+            if type(k) == "string" and v ~= nil then
+                merged[k] = v
+            end
+        end
+    end
+    return merged
+end
+
+local saveWarningShown = false
+local saveSuccessReported = false
+
+function SettingsModule.Save(deps)
+    deps = type(deps) == "table" and deps or {}
+    local HttpService = deps.HttpService or game:GetService("HttpService")
+    local executionEnv = deps.executionEnv or {}
+    local settingsFile = deps.settingsFile or SettingsModule.SETTINGS_FILE
+    local cacheKey = deps.cacheKey or SettingsModule.SETTINGS_CACHE_KEY
+
+    local activeToggles = {}
+    if type(deps.pendingSavedToggleStates) == "table" then
+        for stateKey, enabled in pairs(deps.pendingSavedToggleStates) do
+            if type(stateKey) == "string" and enabled == true then
+                activeToggles[stateKey] = true
+            end
+        end
+    end
+    if type(deps.apiToggleKeys) == "table" and type(deps.toggleStates) == "table" then
+        for stateKey in pairs(deps.apiToggleKeys) do
+            if deps.toggleStates[stateKey] == true then
+                activeToggles[stateKey] = true
+            end
+        end
+    end
+
+    local savedCustomThemes = {}
+    if type(deps.customThemesStore) == "table" then
+        for cName, cData in pairs(deps.customThemesStore) do
+            if type(cName) == "string" and type(cData) == "table" then
+                savedCustomThemes[cName] = {
+                    Bg = cData.Bg,
+                    Surface = cData.Surface,
+                    Accent = cData.Accent,
+                    Text = cData.Text,
+                }
+            end
+        end
+    end
+
+    local winterState = type(deps.winterState) == "table" and deps.winterState or {}
+    local data = {
+        Version = SettingsModule.SchemaVersion,
+        Toggles = activeToggles,
+        Dropdowns = MergeStore(deps.pendingDropdowns, deps.dropdownValues),
+        Sliders = MergeStore(deps.pendingSliders, deps.sliders),
+        Inputs = MergeStore(deps.pendingInputs, deps.inputs),
+        Keybinds = MergeStore(deps.pendingKeybinds, deps.keybinds),
+        Colors = MergeStore(deps.pendingColors, deps.colors),
+        UI = {
+            Theme = deps.currentThemeName,
+            CustomThemes = savedCustomThemes,
+            TransparentBackground = deps.transparentBgEnabled == true,
+            DisableNotifications = deps.notificationsDisabled == true,
+            ToggleKey = (typeof(deps.windowToggleKey) == "EnumItem") and deps.windowToggleKey.Name or "RightShift",
+            SnowBank = winterState.SnowBank == true,
+            FallingSnow = winterState.FallingSnow == true,
+            Snowman = winterState.Snowman == true,
+            SnowBorder = winterState.SnowBorder == true,
+        },
+    }
+
+    local encodeOk, encoded = pcall(function()
+        return HttpService:JSONEncode(data)
+    end)
+    if not encodeOk or type(encoded) ~= "string" then
+        warn("[YanzHub] Failed to encode settings: " .. tostring(encoded))
+        return false
+    end
+
+    pcall(function()
+        executionEnv[cacheKey] = encoded
+    end)
+
+    if type(deps.writefile) ~= "function" then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Disk save unavailable: writefile/write_file was not found. Settings are kept in session cache only.")
+        end
+        return false
+    end
+
+    local writeOk, writeResult = pcall(deps.writefile, settingsFile, encoded)
+    if not writeOk or writeResult == false then
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] Failed to write settings: " .. tostring(writeResult))
+        end
+        return false
+    end
+
+    local verified = false
+    if type(deps.readfile) == "function" then
+        local readOk, savedContent = pcall(deps.readfile, settingsFile)
+        if readOk and type(savedContent) == "string" then
+            if savedContent ~= encoded then
+                warn("[YanzHub] Settings write verification failed: file content does not match.")
+                return false
+            end
+            verified = true
+        else
+            warn("[YanzHub] Settings were written, but readback failed: " .. tostring(savedContent))
+        end
+    else
+        if not saveWarningShown then
+            saveWarningShown = true
+            warn("[YanzHub] writefile is available but readfile is missing; settings write cannot be verified.")
+        end
+    end
+
+    if not saveSuccessReported then
+        saveSuccessReported = true
+        if verified then
+            print("[YanzHub] Settings saved and verified:", settingsFile)
+        else
+            print("[YanzHub] Settings written:", settingsFile)
+        end
+    end
+    return true
+end
+
+function SettingsModule.BuildTab(ctx)
+    return {
+        Name = "Settings",
+        Icon = "settings",
+        Group = "System",
+        Order = 12,
+        Items = {
+            {
+                section = "THEME",
+            },
+            {
+                title = "Theme",
+                description = "Overall colour scheme applied to the entire application",
+                themeGrid = true,
+            },
+            {
+                section = "Interface",
+            },
+            {
+                title = "Transparent Background",
+                description = "Toggle translucent glass background for the GUI",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetTransparentBackground(enabled)
+                end,
+            },
+            {
+                title = "Disable Notifications",
+                description = "Mute all GUI and UI toast notifications",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetNotificationsDisabled(enabled)
+                end,
+            },
+            {
+                title = "Toggle Key",
+                description = "Click to change the keyboard shortcut used to show or hide this GUI",
+                keybind = true,
+            },
+            {
+                section = "3D Snow & Snowman",
+            },
+            {
+                title = "3D Snow Bank",
+                description = "Toggle 3D snowdrifts behind the bottom of the GUI",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetSnowBankEnabled(enabled)
+                end,
+            },
+            {
+                title = "3D Falling Snow",
+                description = "Toggle 3D crystal snowflakes falling inside the GUI",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetSnowfallEnabled(enabled)
+                end,
+            },
+            {
+                title = "3D Snowman",
+                description = "Toggle animated 3D snowman inside the GUI",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetSnowmanEnabled(enabled)
+                end,
+            },
+            {
+                title = "3D Snow Border",
+                description = "Toggle 3D snow & icicles clinging along the GUI borders at all times",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetSnowBorderEnabled(enabled)
+                end,
+            },
+        },
+    }
+end
+
+return SettingsModule
