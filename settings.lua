@@ -1,7 +1,3 @@
--- YanzHub UI Library - Standalone Settings System
--- Loaded dynamically by library.lua from:
--- https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/settings.lua
-
 local SettingsModule = {}
 
 SettingsModule.Version = "1.0.0"
