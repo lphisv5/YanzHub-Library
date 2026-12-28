@@ -3428,22 +3428,6 @@ UI.TopBarDivider.Position = UDim2.new(0, 0, 1, -1)
 UI.TopBarDivider.Size = UDim2.new(1, 0, 0, 1)
 UI.TopBarDivider.ZIndex = 6
 
-local TOPBAR_RIGHT_RESERVE = 264
-
-UI.ActiveTabHeaderLabel = Instance.new("TextLabel")
-UI.ActiveTabHeaderLabel.Name = "ActiveTabHeaderLabel"
-UI.ActiveTabHeaderLabel.Parent = UI.TopBar
-UI.ActiveTabHeaderLabel.BackgroundTransparency = 1
-UI.ActiveTabHeaderLabel.Position = UDim2.new(0, 20, 0, 0)
-UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(20 + TOPBAR_RIGHT_RESERVE), 1, 0)
-UI.ActiveTabHeaderLabel.Font = Enum.Font.GothamBold
-UI.ActiveTabHeaderLabel.Text = "Races"
-UI.ActiveTabHeaderLabel.TextColor3 = THEME.TextPrimary
-UI.ActiveTabHeaderLabel.TextSize = 13
-UI.ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
-UI.ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
-UI.ActiveTabHeaderLabel.ZIndex = 6
-
 local topBarSystemItems = {}
 local topBarTooltips = {}
 local SyncSearchButtonState
@@ -4039,24 +4023,7 @@ UI.MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
 UI.CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
 
 UpdateResponsiveTopBar = function(animated)
-    local sw = GetCurrentSidebarWidth()
-    local topBarW = isWindowMaximized
-        and (GetViewportSize().X - 20 - sw)
-        or (savedWindowSize.X.Offset - sw)
-    local leftPad = (topBarW < 390) and 14 or 20
-    local targetPos = UDim2.new(0, leftPad, 0, 0)
-    local targetSize = UDim2.new(1, -(leftPad + TOPBAR_RIGHT_RESERVE), 1, 0)
-    if animated and not animationsDisabled then
-        TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_SMOOTH, {
-            Position = targetPos,
-            Size = targetSize,
-        }):Play()
-    else
-        UI.ActiveTabHeaderLabel.Position = targetPos
-        UI.ActiveTabHeaderLabel.Size = targetSize
-    end
 end
-UpdateResponsiveTopBar()
 
 
 local TWEEN_MAXIMIZE = TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -4161,12 +4128,6 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
         end
     end
 
-    local sw = GetCurrentSidebarWidth()
-    local topBarW = isWindowMaximized
-        and (GetViewportSize().X - 20 - sw)
-        or (savedWindowSize.X.Offset - sw)
-    local leftPad = (topBarW < 390) and 14 or 20
-
     local twFrame = TweenService:Create(UI.MainFrame, TWEEN_MAXIMIZE, {
         Size = goalSize,
         Position = goalPos,
@@ -4174,18 +4135,12 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
     local twScale = TweenService:Create(UI.UIScale, TWEEN_MAXIMIZE, {
         Scale = goalScale,
     })
-    local twHeader = TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_MAXIMIZE, {
-        Position = UDim2.new(0, leftPad, 0, 0),
-        Size = UDim2.new(1, -(leftPad + TOPBAR_RIGHT_RESERVE), 1, 0),
-    })
 
     table.insert(activeMaximizeTweens, twFrame)
     table.insert(activeMaximizeTweens, twScale)
-    table.insert(activeMaximizeTweens, twHeader)
 
     twFrame:Play()
     twScale:Play()
-    twHeader:Play()
 
     animateMaximizeIcon(nextIconName, rotDir)
 
@@ -6785,7 +6740,6 @@ ShowPage = function(pageName)
     end
 
     UI.PageTitleLabel.Text = tabConfig.Name
-    UI.ActiveTabHeaderLabel.Text = tabConfig.Name
 
     SetSidebarSelection(pageName)
     UI.PageScroll.Visible = (pageName ~= "Emotes")
@@ -7118,7 +7072,6 @@ ToggleGamesPanel = function(forceState)
             EmotesIntegration.SetVisible(false)
         end
         UI.GamesPanel.Visible = true
-        UI.ActiveTabHeaderLabel.Text = "Supported Games"
         SetSidebarSelection("Supported Games")
         LoadGamesFromAPI(false)
         TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
@@ -8955,7 +8908,6 @@ local function SyncWindowSurfaces(animated)
     if UI.TopBarSearchSep then
         applyProp(UI.TopBarSearchSep, {BackgroundColor3 = THEME.Border})
     end
-    applyProp(UI.ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.SearchBoxFrame, {
         BackgroundColor3 = THEME.Sidebar,
         BackgroundTransparency = isGlass and 0.08 or 0
@@ -11459,7 +11411,6 @@ function YanzHubLibrary:CreateWindow(options)
         activePage = nil
         currentSidebarTarget = nil
         UI.PageTitleLabel.Text = "Welcome"
-        UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
     end
 
     -- Supported Games, Settings and Emotes are permanent TopBar system entries; caller options cannot hide them.
@@ -11525,7 +11476,6 @@ function YanzHubLibrary:CreateWindow(options)
         self.Name = title
         UI.BrandTitle.Text = title
         UI.PillText.Text = title
-        UI.ActiveTabHeaderLabel.Text = activePage and activePage or title
     end
 
     function window:SetLogo(assetOrUrl)
