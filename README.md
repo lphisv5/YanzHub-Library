@@ -4,7 +4,7 @@
 - **↓** LINK INVITE **↓**
 > https://discord.gg/mNGeUVcjKB
 
-**library API version:** `2.3.0`
+**library API version:** `2.3.1`
 
 ## Contents
 
