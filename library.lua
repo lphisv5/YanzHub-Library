@@ -5776,11 +5776,12 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     local hasText = btnLabelText ~= nil
     local customIcon = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local showIcon = (not isKeybind) and (customIcon ~= nil or not hasText)
+    local isIconOnly = (not isKeybind) and (not hasText)
     local iconToRender = customIcon or "click"
     local pillWidth = isKeybind and 88
         or (hasText and showIcon and math.clamp(#btnLabelText * 7 + 42, 74, 146))
         or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128))
-        or 36
+        or 28
 
     local actionPill = Instance.new("Frame")
     actionPill.Parent = row
@@ -5788,18 +5789,22 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     actionPill.Position = UDim2.new(1, -14, 0.5, 0)
     actionPill.Size = UDim2.new(0, pillWidth, 0, 28)
     actionPill.BackgroundColor3 = THEME.Elevated
+    actionPill.BackgroundTransparency = isIconOnly and 1 or 0
+    actionPill.BorderSizePixel = 0
     actionPill.ZIndex = 6
 
     local pillCorner = Instance.new("UICorner")
     pillCorner.CornerRadius = UDim.new(0, 6)
     pillCorner.Parent = actionPill
 
-    local pillStroke = Instance.new("UIStroke")
-    pillStroke.Color = THEME.Border
-    pillStroke.Thickness = 1
-    pillStroke.Parent = actionPill
+    if not isIconOnly then
+        local pillStroke = Instance.new("UIStroke")
+        pillStroke.Color = THEME.Border
+        pillStroke.Thickness = 1
+        pillStroke.Parent = actionPill
+    end
 
-    local actionIcon = showIcon and IconEngine.Create(iconToRender, actionPill, 14, hasText and THEME.TextPrimary or THEME.TextSecondary, 7) or nil
+    local actionIcon = showIcon and IconEngine.Create(iconToRender, actionPill, isIconOnly and 16 or 14, hasText and THEME.TextPrimary or THEME.TextSecondary, 7) or nil
     if actionIcon then
         if hasText then
             actionIcon.AnchorPoint = Vector2.new(0, 0.5)
@@ -5828,17 +5833,21 @@ function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
     end
 
     row.MouseEnter:Connect(function()
-        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
+        if not isIconOnly then
+            TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Accent}):Play()
+        end
         if hasText then
             TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.AccentInverse}):Play()
         end
         if actionIcon then
-            IconEngine.SetColor(actionIcon, THEME.AccentInverse, true)
+            IconEngine.SetColor(actionIcon, isIconOnly and THEME.Accent or THEME.AccentInverse, true)
         end
     end)
 
     row.MouseLeave:Connect(function()
-        TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Elevated}):Play()
+        if not isIconOnly then
+            TweenService:Create(actionPill, TWEEN_FAST, {BackgroundColor3 = THEME.Elevated}):Play()
+        end
         if hasText then
             TweenService:Create(actionText, TWEEN_FAST, {TextColor3 = THEME.TextPrimary}):Play()
         end
