@@ -1,5 +1,6 @@
 -- Yanz Hub - (v8.4 - Android & PC)
 local CoreGui = game:GetService("CoreGui")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -495,6 +496,11 @@ end)()
 local THEMES_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/themes.lua"
 local WINDOW_RADIUS = 12
 local SIDEBAR_WIDTH = 212
+local COLLAPSED_SIDEBAR_WIDTH = 64
+local isSidebarCollapsed = false
+local function GetCurrentSidebarWidth()
+    return isSidebarCollapsed and COLLAPSED_SIDEBAR_WIDTH or SIDEBAR_WIDTH
+end
 local HEADER_HEIGHT = 54
 local DEFAULT_WIDTH = 780
 local DEFAULT_HEIGHT = 540
@@ -1181,6 +1187,13 @@ end
 IconBuilders.resize_grip = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.52, 0, 0.52, 0), Size = UDim2.new(0.74, 0, 0, 1.5), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
     AddPart(h, {Pos = UDim2.new(0.73, 0, 0.73, 0), Size = UDim2.new(0.40, 0, 0, 1.5), Rot = -45, Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z})
+end
+
+IconBuilders.sidebar = function(h, c, z)
+    AddPart(h, {Pos = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.84, 0, 0.72, 0), Color = c, Stroke = 1.4, Radius = UDim.new(0, 2), ZIndex = z})
+    AddPart(h, {Pos = UDim2.new(0.36, 0, 0.5, 0), Size = UDim2.new(0, 1.5, 0.68, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.38, 0), Size = UDim2.new(0.28, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+    AddPart(h, {Pos = UDim2.new(0.62, 0, 0.62, 0), Size = UDim2.new(0.28, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
 end
 
 IconBuilders.home = function(h, c, z)
@@ -2191,6 +2204,7 @@ function TabModules.Settings(ctx)
     if SettingsModule and type(SettingsModule.BuildTab) == "function" then
         return SettingsModule.BuildTab(ctx)
     end
+    local initialPillPos = (type(ctx.GetFloatingPillPosition) == "function" and ctx.GetFloatingPillPosition()) or "Top Center"
     return {
         Name = "Settings",
         Icon = "settings",
@@ -2202,6 +2216,26 @@ function TabModules.Settings(ctx)
                 title = "Theme",
                 description = "Overall colour scheme applied to the entire application",
                 themeGrid = true,
+            },
+            { section = "Interface" },
+            {
+                title = "Toggle Button Position",
+                description = "Move the minimized floating toggle button on screen",
+                selectedValue = initialPillPos,
+                selectedLabel = initialPillPos,
+                dropdown = {
+                    { label = "Top Left", value = "Top Left" },
+                    { label = "Top Center", value = "Top Center" },
+                    { label = "Top Right", value = "Top Right" },
+                    { label = "Bottom Left", value = "Bottom Left" },
+                    { label = "Bottom Center", value = "Bottom Center" },
+                    { label = "Bottom Right", value = "Bottom Right" },
+                },
+                onSelect = function(value)
+                    if type(ctx.SetFloatingPillPosition) == "function" then
+                        ctx.SetFloatingPillPosition(value)
+                    end
+                end,
             },
         },
     }
@@ -2241,6 +2275,41 @@ local TAB_ORDER = {
     "Settings",
     "Emotes",
 }
+
+local FLOATING_PILL_POSITIONS = {
+    ["Top Left"] = true,
+    ["Top Center"] = true,
+    ["Top Right"] = true,
+    ["Bottom Left"] = true,
+    ["Bottom Center"] = true,
+    ["Bottom Right"] = true,
+}
+
+local GIFT_BOX_POSITIONS = {
+    ["Top Left"] = true,
+    ["Top Right"] = true,
+    ["Bottom Left"] = true,
+    ["Bottom Right"] = true,
+}
+
+local function ResolveFloatingPillPosition(posName)
+    if type(posName) == "string" and FLOATING_PILL_POSITIONS[posName] then
+        return posName
+    end
+    return "Top Center"
+end
+
+local function ResolveGiftBoxPosition(posName)
+    if type(posName) == "string" and GIFT_BOX_POSITIONS[posName] then
+        return posName
+    end
+    return "Bottom Right"
+end
+
+local initialUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
+local floatingPillPosition = ResolveFloatingPillPosition(initialUIPrefs.FloatingPillPosition)
+local initialGiftBoxCount = math.clamp(math.floor((tonumber(initialUIPrefs.GiftBoxCount) or 3) + 0.5), 1, 3)
+local initialGiftBoxPosition = ResolveGiftBoxPosition(initialUIPrefs.GiftBoxPosition)
 
 local UI = {}
 
@@ -2348,11 +2417,16 @@ UI.FloatingPill.Parent = YanzHubUI
 UI.FloatingPill.BackgroundColor3 = THEME.Void
 UI.FloatingPill.AnchorPoint = Vector2.new(0.5, 0)
 UI.FloatingPill.Position = UDim2.new(0.5, 0, 0, 16)
-UI.FloatingPill.Size = UDim2.new(0, 134, 0, 36)
+UI.FloatingPill.Size = UDim2.new(0, 122, 0, 36)
 UI.FloatingPill.Text = ""
 UI.FloatingPill.AutoButtonColor = false
 UI.FloatingPill.Visible = false
 UI.FloatingPill.ZIndex = 100
+
+UI.PillScale = Instance.new("UIScale")
+UI.PillScale.Name = "PillScale"
+UI.PillScale.Scale = 1
+UI.PillScale.Parent = UI.FloatingPill
 
 do
     local PillCorner = Instance.new("UICorner")
@@ -2388,8 +2462,8 @@ Assets.RegisterHubLogo(UI.PillIcon)
 UI.PillText = Instance.new("TextLabel")
 UI.PillText.Parent = UI.FloatingPill
 UI.PillText.BackgroundTransparency = 1
-UI.PillText.Position = UDim2.new(0, 35, 0, 0)
-UI.PillText.Size = UDim2.new(1, -56, 1, 0)
+UI.PillText.Position = UDim2.new(0, 36, 0, 0)
+UI.PillText.Size = UDim2.new(1, -46, 1, 0)
 UI.PillText.Font = Enum.Font.GothamBold
 UI.PillText.Text = "YanzHub"
 UI.PillText.TextColor3 = THEME.TextPrimary
@@ -2397,18 +2471,163 @@ UI.PillText.TextSize = 12
 UI.PillText.TextXAlignment = Enum.TextXAlignment.Left
 UI.PillText.ZIndex = 101
 
-UI.PillDot = Instance.new("Frame")
-UI.PillDot.Parent = UI.FloatingPill
-UI.PillDot.BackgroundColor3 = THEME.Success
-UI.PillDot.AnchorPoint = Vector2.new(1, 0.5)
-UI.PillDot.Position = UDim2.new(1, -13, 0.5, 0)
-UI.PillDot.Size = UDim2.new(0, 6, 0, 6)
-UI.PillDot.ZIndex = 101
+local function UpdateFloatingPillSize()
+    if not (UI.FloatingPill and UI.PillText) then return end
+    local textW = math.ceil(UI.PillText.TextBounds.X)
+    local pillW = math.clamp(textW + 50, 112, 240)
+    UI.FloatingPill.Size = UDim2.new(0, pillW, 0, 36)
+end
+UpdateFloatingPillSize()
+TrackConnection(UI.PillText:GetPropertyChangedSignal("TextBounds"):Connect(UpdateFloatingPillSize))
+TrackConnection(UI.PillText:GetPropertyChangedSignal("Text"):Connect(function()
+    task.defer(UpdateFloatingPillSize)
+end))
 
-do
-    local PillDotCorner = Instance.new("UICorner")
-    PillDotCorner.CornerRadius = UDim.new(1, 0)
-    PillDotCorner.Parent = UI.PillDot
+local function GetFloatingPillLayout(posName)
+    local resolved = ResolveFloatingPillPosition(posName or floatingPillPosition)
+    local topInset = 0
+    pcall(function()
+        local inset = GuiService:GetGuiInset()
+        if typeof(inset) == "Vector2" then
+            topInset = inset.Y
+        end
+    end)
+    local sideTopY = math.max(topInset + 8, 16)
+
+    if resolved == "Top Left" then
+        return Vector2.new(0, 0), UDim2.new(0, 16, 0, sideTopY), -16
+    elseif resolved == "Top Right" then
+        return Vector2.new(1, 0), UDim2.new(1, -16, 0, sideTopY), -16
+    elseif resolved == "Bottom Left" then
+        return Vector2.new(0, 1), UDim2.new(0, 16, 1, -16), 16
+    elseif resolved == "Bottom Center" then
+        return Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), 16
+    elseif resolved == "Bottom Right" then
+        return Vector2.new(1, 1), UDim2.new(1, -16, 1, -16), 16
+    end
+    return Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 16), -16
+end
+
+local pillAnimSeq = 0
+local activePillTweens = {}
+local activeMainScaleTween = nil
+
+local function CancelPillTweens()
+    for _, tw in ipairs(activePillTweens) do
+        pcall(function() tw:Cancel() end)
+    end
+    table.clear(activePillTweens)
+end
+
+local function ApplyFloatingPillLayout(animated)
+    local anchor, targetPos = GetFloatingPillLayout(floatingPillPosition)
+    UI.FloatingPill.AnchorPoint = anchor
+    if animated and UI.FloatingPill.Visible then
+        CancelPillTweens()
+        local tw = TweenService:Create(UI.FloatingPill, TWEEN_SMOOTH, {Position = targetPos})
+        table.insert(activePillTweens, tw)
+        tw:Play()
+    else
+        UI.FloatingPill.Position = targetPos
+    end
+end
+ApplyFloatingPillLayout(false)
+
+local function ShowFloatingPillAnimated()
+    pillAnimSeq = pillAnimSeq + 1
+    local mySeq = pillAnimSeq
+    CancelPillTweens()
+    UpdateFloatingPillSize()
+
+    local anchor, targetPos, slideDy = GetFloatingPillLayout(floatingPillPosition)
+    local targetBgAlpha = transparentBgEnabled and 0.22 or 0
+
+    UI.FloatingPill.AnchorPoint = anchor
+    UI.FloatingPill.Position = UDim2.new(
+        targetPos.X.Scale,
+        targetPos.X.Offset,
+        targetPos.Y.Scale,
+        targetPos.Y.Offset + slideDy
+    )
+    UI.PillScale.Scale = 0.72
+    UI.FloatingPill.BackgroundTransparency = 1
+    UI.PillStroke.Transparency = 1
+    UI.PillIcon.ImageTransparency = 1
+    UI.PillText.TextTransparency = 1
+    UI.FloatingPill.Visible = true
+
+    local twScale = TweenService:Create(UI.PillScale, TWEEN_SPRING, {Scale = 1})
+    local twMain = TweenService:Create(UI.FloatingPill, TWEEN_SMOOTH, {
+        Position = targetPos,
+        BackgroundTransparency = targetBgAlpha,
+    })
+    local twStroke = TweenService:Create(UI.PillStroke, TWEEN_SMOOTH, {Transparency = 0})
+    local twIcon = TweenService:Create(UI.PillIcon, TWEEN_SMOOTH, {ImageTransparency = 0})
+    local twText = TweenService:Create(UI.PillText, TWEEN_SMOOTH, {TextTransparency = 0})
+
+    table.insert(activePillTweens, twScale)
+    table.insert(activePillTweens, twMain)
+    table.insert(activePillTweens, twStroke)
+    table.insert(activePillTweens, twIcon)
+    table.insert(activePillTweens, twText)
+
+    for _, tw in ipairs(activePillTweens) do
+        tw:Play()
+    end
+
+    return mySeq
+end
+
+local function HideFloatingPillAnimated(instant)
+    pillAnimSeq = pillAnimSeq + 1
+    local mySeq = pillAnimSeq
+    CancelPillTweens()
+
+    if instant or not UI.FloatingPill.Visible then
+        UI.FloatingPill.Visible = false
+        UI.PillScale.Scale = 1
+        UI.FloatingPill.BackgroundTransparency = transparentBgEnabled and 0.22 or 0
+        UI.PillStroke.Transparency = 0
+        UI.PillIcon.ImageTransparency = 0
+        UI.PillText.TextTransparency = 0
+        return
+    end
+
+    local _, targetPos, slideDy = GetFloatingPillLayout(floatingPillPosition)
+    local outPos = UDim2.new(
+        targetPos.X.Scale,
+        targetPos.X.Offset,
+        targetPos.Y.Scale,
+        targetPos.Y.Offset + (slideDy * 0.6)
+    )
+    local outTweenInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+    local twScale = TweenService:Create(UI.PillScale, outTweenInfo, {Scale = 0.78})
+    local twMain = TweenService:Create(UI.FloatingPill, outTweenInfo, {
+        Position = outPos,
+        BackgroundTransparency = 1,
+    })
+    local twStroke = TweenService:Create(UI.PillStroke, outTweenInfo, {Transparency = 1})
+    local twIcon = TweenService:Create(UI.PillIcon, outTweenInfo, {ImageTransparency = 1})
+    local twText = TweenService:Create(UI.PillText, outTweenInfo, {TextTransparency = 1})
+
+    table.insert(activePillTweens, twScale)
+    table.insert(activePillTweens, twMain)
+    table.insert(activePillTweens, twStroke)
+    table.insert(activePillTweens, twIcon)
+    table.insert(activePillTweens, twText)
+
+    twMain.Completed:Connect(function()
+        if mySeq == pillAnimSeq and UI.FloatingPill and UI.FloatingPill.Parent then
+            UI.FloatingPill.Visible = false
+            UI.FloatingPill.Position = targetPos
+            UI.PillScale.Scale = 1
+        end
+    end)
+
+    for _, tw in ipairs(activePillTweens) do
+        tw:Play()
+    end
 end
 
 UI.FloatingPill.MouseEnter:Connect(function()
@@ -2446,19 +2665,33 @@ local ConfigStore = {
 
 local function ToggleGuiState()
     isGuiVisible = not isGuiVisible
+    if activeMainScaleTween then
+        pcall(function() activeMainScaleTween:Cancel() end)
+        activeMainScaleTween = nil
+    end
+
     if isGuiVisible then
-        UI.FloatingPill.Visible = false
+        HideFloatingPillAnimated(false)
         UI.MainFrame.Visible = true
-        TweenService:Create(UI.UIScale, TWEEN_SPRING, {
+        local tw = TweenService:Create(UI.UIScale, TWEEN_SPRING, {
             Scale = isWindowMaximized and 1 or targetScaleValue
-        }):Play()
+        })
+        activeMainScaleTween = tw
+        tw:Play()
+        if Winter3D and Winter3D.SyncGiftVisibility then
+            Winter3D.SyncGiftVisibility()
+        end
     else
-        local shrink = TweenService:Create(UI.UIScale, TWEEN_SMOOTH, {Scale = 0.01})
+        if Winter3D and Winter3D.SyncGiftVisibility then
+            Winter3D.SyncGiftVisibility()
+        end
+        local shrink = TweenService:Create(UI.UIScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.01})
+        activeMainScaleTween = shrink
         shrink:Play()
         shrink.Completed:Connect(function()
             if not isGuiVisible then
                 UI.MainFrame.Visible = false
-                UI.FloatingPill.Visible = true
+                ShowFloatingPillAnimated()
             end
         end)
     end
@@ -2667,7 +2900,7 @@ UI.NavScroll.Parent = UI.Sidebar
 UI.NavScroll.BackgroundTransparency = 1
 UI.NavScroll.BorderSizePixel = 0
 UI.NavScroll.Position = UDim2.new(0, 0, 0, 72)
-UI.NavScroll.Size = UDim2.new(1, -1, 1, -148)
+UI.NavScroll.Size = UDim2.new(1, -1, 1, -176)
 UI.NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 UI.NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 UI.NavScroll.ClipsDescendants = true
@@ -2703,6 +2936,10 @@ local function CreateNavSectionTitle(text, order)
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.TextYAlignment = Enum.TextYAlignment.Bottom
     lbl.ZIndex = 6
+    lbl:SetAttribute("HiddenByClearDefault", false)
+    if isSidebarCollapsed then
+        lbl.Visible = false
+    end
     table.insert(navSectionLabels, lbl)
     return lbl
 end
@@ -2758,6 +2995,7 @@ local function CreateNavItem(name, iconName, order)
         end
     end
 
+    local defaultIconX = isImageIcon and 11 or 12
     local icon
     if isImageIcon then
         icon = Instance.new("ImageLabel")
@@ -2765,8 +3003,6 @@ local function CreateNavItem(name, iconName, order)
         icon.Parent = btn
         icon.BackgroundTransparency = 1
         icon.BorderSizePixel = 0
-        icon.AnchorPoint = Vector2.new(0, 0.5)
-        icon.Position = UDim2.new(0, 11, 0.5, 0)
         icon.Size = UDim2.new(0, 16, 0, 16)
         icon.Image = resolvedIconAsset
         icon.ImageColor3 = THEME.TextSecondary
@@ -2774,8 +3010,14 @@ local function CreateNavItem(name, iconName, order)
         icon.ZIndex = 7
     else
         icon = IconEngine.Create(iconName, btn, 15, THEME.TextSecondary, 7)
+    end
+
+    if isSidebarCollapsed then
+        icon.AnchorPoint = Vector2.new(0.5, 0.5)
+        icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    else
         icon.AnchorPoint = Vector2.new(0, 0.5)
-        icon.Position = UDim2.new(0, 12, 0.5, 0)
+        icon.Position = UDim2.new(0, defaultIconX, 0.5, 0)
     end
 
     local label = Instance.new("TextLabel")
@@ -2789,6 +3031,8 @@ local function CreateNavItem(name, iconName, order)
     label.TextColor3 = THEME.TextSecondary
     label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextTruncate = Enum.TextTruncate.AtEnd
+    label.Visible = not isSidebarCollapsed
     label.ZIndex = 7
 
     btn:SetAttribute("Selected", false)
@@ -2826,12 +3070,80 @@ local function CreateNavItem(name, iconName, order)
         Name = name,
         Icon = icon,
         IsImageIcon = isImageIcon,
+        DefaultIconX = defaultIconX,
         TintIcon = tintNavIcon,
         Label = label,
         ActiveBar = pill,
         Stroke = stroke
     }
 end
+
+UI.SidebarToggleBtn = Instance.new("TextButton")
+UI.SidebarToggleBtn.Name = "SidebarToggleBtn"
+UI.SidebarToggleBtn.Parent = UI.Sidebar
+UI.SidebarToggleBtn.BackgroundColor3 = THEME.Card
+UI.SidebarToggleBtn.BackgroundTransparency = GetCardTransparency(false)
+UI.SidebarToggleBtn.BorderSizePixel = 0
+UI.SidebarToggleBtn.Position = UDim2.new(0, 10, 1, -98)
+UI.SidebarToggleBtn.Size = UDim2.new(1, -21, 0, 30)
+UI.SidebarToggleBtn.Text = ""
+UI.SidebarToggleBtn.AutoButtonColor = false
+UI.SidebarToggleBtn.ZIndex = 6
+
+do
+    local ToggleBtnCorner = Instance.new("UICorner")
+    ToggleBtnCorner.CornerRadius = UDim.new(0, 8)
+    ToggleBtnCorner.Parent = UI.SidebarToggleBtn
+end
+
+UI.SidebarToggleStroke = Instance.new("UIStroke")
+UI.SidebarToggleStroke.Color = THEME.Border
+UI.SidebarToggleStroke.Thickness = 1
+UI.SidebarToggleStroke.Parent = UI.SidebarToggleBtn
+
+UI.SidebarToggleIcon = IconEngine.Create("sidebar", UI.SidebarToggleBtn, 14, THEME.TextSecondary, 7)
+UI.SidebarToggleIcon.AnchorPoint = Vector2.new(0, 0.5)
+UI.SidebarToggleIcon.Position = UDim2.new(0, 12, 0.5, 0)
+
+UI.SidebarToggleLabel = Instance.new("TextLabel")
+UI.SidebarToggleLabel.Name = "Label"
+UI.SidebarToggleLabel.Parent = UI.SidebarToggleBtn
+UI.SidebarToggleLabel.BackgroundTransparency = 1
+UI.SidebarToggleLabel.Position = UDim2.new(0, 34, 0, 0)
+UI.SidebarToggleLabel.Size = UDim2.new(1, -56, 1, 0)
+UI.SidebarToggleLabel.Font = Enum.Font.GothamMedium
+UI.SidebarToggleLabel.Text = "Sidebar"
+UI.SidebarToggleLabel.TextColor3 = THEME.TextSecondary
+UI.SidebarToggleLabel.TextSize = 11
+UI.SidebarToggleLabel.TextXAlignment = Enum.TextXAlignment.Left
+UI.SidebarToggleLabel.ZIndex = 7
+
+UI.SidebarToggleArrow = IconEngine.Create("chevron", UI.SidebarToggleBtn, 10, THEME.TextMuted, 7)
+UI.SidebarToggleArrow.AnchorPoint = Vector2.new(1, 0.5)
+UI.SidebarToggleArrow.Position = UDim2.new(1, -10, 0.5, 0)
+UI.SidebarToggleArrow.Rotation = 180
+
+UI.SidebarToggleBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.SidebarToggleBtn, TWEEN_FAST, {
+        BackgroundColor3 = THEME.CardHover,
+        BackgroundTransparency = GetCardTransparency(true)
+    }):Play()
+    TweenService:Create(UI.SidebarToggleStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
+    TweenService:Create(UI.SidebarToggleLabel, TWEEN_FAST, {TextColor3 = THEME.TextPrimary}):Play()
+    IconEngine.SetColor(UI.SidebarToggleIcon, THEME.Accent, true)
+    IconEngine.SetColor(UI.SidebarToggleArrow, THEME.TextPrimary, true)
+end)
+
+UI.SidebarToggleBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.SidebarToggleBtn, TWEEN_FAST, {
+        BackgroundColor3 = THEME.Card,
+        BackgroundTransparency = GetCardTransparency(false)
+    }):Play()
+    TweenService:Create(UI.SidebarToggleStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
+    TweenService:Create(UI.SidebarToggleLabel, TWEEN_FAST, {TextColor3 = THEME.TextSecondary}):Play()
+    IconEngine.SetColor(UI.SidebarToggleIcon, isSidebarCollapsed and THEME.Accent or THEME.TextSecondary, true)
+    IconEngine.SetColor(UI.SidebarToggleArrow, THEME.TextMuted, true)
+end)
 
 UI.ProfileCard = Instance.new("Frame")
 UI.ProfileCard.Name = "ProfileCard"
@@ -3076,13 +3388,23 @@ UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "clo
 UI.MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
 UI.CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
 
-UpdateResponsiveTopBar = function()
+UpdateResponsiveTopBar = function(animated)
+    local sw = GetCurrentSidebarWidth()
     local topBarW = isWindowMaximized
-        and (GetViewportSize().X - 20 - SIDEBAR_WIDTH)
-        or (savedWindowSize.X.Offset - SIDEBAR_WIDTH)
+        and (GetViewportSize().X - 20 - sw)
+        or (savedWindowSize.X.Offset - sw)
     local searchW = math.clamp(math.floor(topBarW - 255), 110, 210)
-    UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
-    UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
+    if animated then
+        TweenService:Create(UI.SearchBoxFrame, TWEEN_SMOOTH, {
+            Size = UDim2.new(0, searchW, 0, 30)
+        }):Play()
+        TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_SMOOTH, {
+            Size = UDim2.new(1, -(150 + searchW), 1, 0)
+        }):Play()
+    else
+        UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
+        UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
+    end
 end
 UpdateResponsiveTopBar()
 
@@ -3177,9 +3499,10 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
         end
     end
 
+    local sw = GetCurrentSidebarWidth()
     local topBarW = isWindowMaximized
-        and (GetViewportSize().X - 20 - SIDEBAR_WIDTH)
-        or (savedWindowSize.X.Offset - SIDEBAR_WIDTH)
+        and (GetViewportSize().X - 20 - sw)
+        or (savedWindowSize.X.Offset - sw)
     local targetSearchW = math.clamp(math.floor(topBarW - 255), 110, 210)
 
     local twFrame = TweenService:Create(UI.MainFrame, TWEEN_MAXIMIZE, {
@@ -3332,6 +3655,25 @@ local ApplyTheme
 local SetTransparentBackground
 local Winter3D
 
+local function SetFloatingPillPosition(posName, silent)
+    floatingPillPosition = ResolveFloatingPillPosition(posName)
+    ApplyFloatingPillLayout(true)
+    if not silent then
+        ShowNotification("Toggle button moved to " .. floatingPillPosition .. ".", "Settings", THEME.Success)
+        if SaveSettings then
+            SaveSettings()
+        end
+    end
+end
+
+local ApplySidebarState
+local function ToggleSidebarCollapsed()
+    if ApplySidebarState then
+        ApplySidebarState(not isSidebarCollapsed, true)
+    end
+end
+UI.SidebarToggleBtn.MouseButton1Click:Connect(ToggleSidebarCollapsed)
+
 local saveWarningShown = false
 local saveSuccessReported = false
 
@@ -3370,6 +3712,7 @@ SaveSettings = function()
         transparentBgEnabled = transparentBgEnabled,
         notificationsDisabled = notificationsDisabled,
         windowToggleKey = windowToggleKey,
+        floatingPillPosition = floatingPillPosition,
         winterState = winterState,
     })
 end
@@ -3408,6 +3751,12 @@ local tabContext = {
     SetNotificationsDisabled = function(disabled)
         SetNotificationsDisabled(disabled)
     end,
+    GetFloatingPillPosition = function()
+        return floatingPillPosition
+    end,
+    SetFloatingPillPosition = function(posName)
+        SetFloatingPillPosition(posName, false)
+    end,
     SetSnowBankEnabled = function(enabled)
         if Winter3D then
             Winter3D.SetSnowBankEnabled(enabled)
@@ -3426,6 +3775,33 @@ local tabContext = {
     SetSnowBorderEnabled = function(enabled)
         if Winter3D then
             Winter3D.SetSnowBorderEnabled(enabled)
+        end
+    end,
+    SetGiftBoxesEnabled = function(enabled)
+        if Winter3D then
+            Winter3D.SetGiftBoxesEnabled(enabled)
+        end
+    end,
+    GetGiftBoxCount = function()
+        if Winter3D and Winter3D.GetGiftBoxCount then
+            return Winter3D.GetGiftBoxCount()
+        end
+        return initialGiftBoxCount
+    end,
+    SetGiftBoxCount = function(count)
+        if Winter3D then
+            Winter3D.SetGiftBoxCount(count)
+        end
+    end,
+    GetGiftBoxPosition = function()
+        if Winter3D and Winter3D.GetGiftBoxPosition then
+            return Winter3D.GetGiftBoxPosition()
+        end
+        return initialGiftBoxPosition
+    end,
+    SetGiftBoxPosition = function(posName)
+        if Winter3D then
+            Winter3D.SetGiftBoxPosition(posName)
         end
     end,
 }
@@ -6041,7 +6417,7 @@ ToggleGamesPanel = function(forceState)
         SetSidebarSelection("Supported Games")
         LoadGamesFromAPI(false)
         TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
-            Position = UDim2.new(0, SIDEBAR_WIDTH, 0, HEADER_HEIGHT)
+            Position = UDim2.new(0, GetCurrentSidebarWidth(), 0, HEADER_HEIGHT)
         }):Play()
     else
         UI.PageHeaderBlock.Visible = true
@@ -6061,6 +6437,116 @@ end
 navGamesItem.Button.MouseButton1Click:Connect(function()
     ToggleGamesPanel(true)
 end)
+
+ApplySidebarState = function(collapsed, animated)
+    isSidebarCollapsed = (collapsed == true)
+    local targetW = GetCurrentSidebarWidth()
+    local animTween = animated and TWEEN_SMOOTH or TweenInfo.new(0)
+
+    local function setOrTween(obj, props)
+        if animated then
+            TweenService:Create(obj, animTween, props):Play()
+        else
+            for k, v in pairs(props) do
+                obj[k] = v
+            end
+        end
+    end
+
+    setOrTween(UI.Sidebar, {Size = UDim2.new(0, targetW, 1, 0)})
+    setOrTween(UI.TopBar, {
+        Position = UDim2.new(0, targetW, 0, 0),
+        Size = UDim2.new(1, -targetW, 0, HEADER_HEIGHT),
+    })
+    setOrTween(UI.ContentFrame, {
+        Position = UDim2.new(0, targetW, 0, HEADER_HEIGHT),
+        Size = UDim2.new(1, -targetW, 1, -HEADER_HEIGHT),
+    })
+    setOrTween(UI.GamesPanel, {
+        Size = UDim2.new(1, -targetW, 1, -HEADER_HEIGHT),
+    })
+    if isGamesPanelOpen then
+        setOrTween(UI.GamesPanel, {
+            Position = UDim2.new(0, targetW, 0, HEADER_HEIGHT),
+        })
+    end
+
+    UpdateResponsiveTopBar(animated)
+
+    -- Header branding collapse -> icon only
+    UI.BrandTitle.Visible = not isSidebarCollapsed
+    UI.BrandAuthor.Visible = not isSidebarCollapsed
+    setOrTween(UI.LogoBox, {
+        Position = isSidebarCollapsed and UDim2.new(0.5, -16, 0.5, -16) or UDim2.new(0, 16, 0.5, -16),
+    })
+
+    -- Section labels
+    for _, lbl in ipairs(navSectionLabels) do
+        lbl.Visible = (not isSidebarCollapsed) and (lbl:GetAttribute("HiddenByClearDefault") ~= true)
+    end
+
+    -- Navigation tabs -> centered icon-only when collapsed
+    local allNav = {navGamesItem}
+    for _, item in ipairs(navItems) do
+        table.insert(allNav, item)
+    end
+    for _, item in ipairs(allNav) do
+        if item and item.Button and item.Icon then
+            item.Label.Visible = not isSidebarCollapsed
+            if isSidebarCollapsed then
+                item.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                setOrTween(item.Icon, {Position = UDim2.new(0.5, 0, 0.5, 0)})
+            else
+                item.Icon.AnchorPoint = Vector2.new(0, 0.5)
+                setOrTween(item.Icon, {Position = UDim2.new(0, item.DefaultIconX or 12, 0.5, 0)})
+            end
+        end
+    end
+
+    -- Sidebar Toggle button
+    local profileHidden = (UI.ProfileCard.Visible == false)
+    UI.SidebarToggleLabel.Visible = not isSidebarCollapsed
+    UI.SidebarToggleArrow.Visible = not isSidebarCollapsed
+    if isSidebarCollapsed then
+        UI.SidebarToggleIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+        setOrTween(UI.SidebarToggleIcon, {Position = UDim2.new(0.5, 0, 0.5, 0)})
+        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.Accent, animated)
+        UI.SidebarToggleArrow.Rotation = 0
+    else
+        UI.SidebarToggleIcon.AnchorPoint = Vector2.new(0, 0.5)
+        setOrTween(UI.SidebarToggleIcon, {Position = UDim2.new(0, 12, 0.5, 0)})
+        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.TextSecondary, animated)
+        UI.SidebarToggleArrow.Rotation = 180
+    end
+    setOrTween(UI.SidebarToggleBtn, {
+        Position = profileHidden and UDim2.new(0, 10, 1, -44) or UDim2.new(0, 10, 1, -98),
+        Size = UDim2.new(1, -21, 0, 30),
+    })
+    setOrTween(UI.NavScroll, {
+        Size = profileHidden and UDim2.new(1, -1, 1, -124) or UDim2.new(1, -1, 1, -176),
+    })
+
+    -- ProfileCard -> circular avatar icon only when collapsed
+    UI.PlayerNameLabel.Visible = not isSidebarCollapsed
+    UI.KeybindHintLabel.Visible = not isSidebarCollapsed
+    if isSidebarCollapsed then
+        setOrTween(UI.AvatarFrame, {Position = UDim2.new(0.5, -15, 0.5, -15)})
+    else
+        setOrTween(UI.AvatarFrame, {Position = UDim2.new(0, 8, 0.5, -15)})
+    end
+
+    if activePage == "Emotes" and EmotesIntegration.RefreshBrowser then
+        if animated then
+            task.delay(0.26, function()
+                if activePage == "Emotes" and EmotesIntegration.RefreshBrowser then
+                    EmotesIntegration.RefreshBrowser()
+                end
+            end)
+        else
+            EmotesIntegration.RefreshBrowser()
+        end
+    end
+end
 
 TrackConnection(UI.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
     if isGamesPanelOpen then
@@ -6311,8 +6797,13 @@ Winter3D = (function()
     local TAN_HALF_FOV = math.tan(math.rad(CAM_FOV * 0.5))
     local SNOWMAN_Z = 2.05
     local SNOWMAN_SCALE = 0.66
-    local CRYSTAL_FLAKE_COUNT = 18
-    local POWDER_FLAKE_COUNT = 28
+    local CRYSTAL_FLAKE_COUNT = 10
+    local POWDER_FLAKE_COUNT = 16
+    local SNOWFALL_INTERVAL = 1 / 30
+    local GIFT_INTERVAL = 1 / 35
+    local SPARKLE_INTERVAL = 0.08
+    local GIFT_VP_W = 196
+    local GIFT_VP_H = 128
 
     local function createLayerViewport(name, zIndex)
         local vp = Instance.new("ViewportFrame")
@@ -6348,9 +6839,36 @@ Winter3D = (function()
     local snowBankViewport = createLayerViewport("WinterSnowBank3D", 3)
     local snowmanViewport = createLayerViewport("WinterSnowman3D", 21)
     local snowflakesViewport = createLayerViewport("WinterSnowflakes3D", 22)
+    snowflakesViewport.ImageTransparency = 0.14
     local snowBorderViewport = createLayerViewport("WinterSnowBorder3D", 24)
 
-    local allViewports = {snowBankViewport, snowmanViewport, snowflakesViewport, snowBorderViewport}
+    -- External 3D Gift Boxes ViewportFrame (strictly outside MainFrame)
+    local giftViewport = Instance.new("ViewportFrame")
+    giftViewport.Name = "WinterGiftBoxes3D"
+    giftViewport.Parent = YanzHubUI
+    giftViewport.BackgroundTransparency = 1
+    giftViewport.BorderSizePixel = 0
+    giftViewport.Position = UDim2.new(0, 0, 0, 0)
+    giftViewport.Size = UDim2.new(0, GIFT_VP_W, 0, GIFT_VP_H)
+    giftViewport.Active = false
+    giftViewport.Selectable = false
+    giftViewport.ClipsDescendants = true
+    giftViewport.Visible = false
+    giftViewport.ZIndex = 2
+    giftViewport.Ambient = Color3.fromRGB(196, 214, 238)
+    giftViewport.LightColor = Color3.fromRGB(255, 255, 255)
+    giftViewport.LightDirection = Vector3.new(-0.45, -1, -0.75)
+
+    do
+        local giftCam = Instance.new("Camera")
+        giftCam.Name = "WinterGiftBoxes3D_Camera"
+        giftCam.FieldOfView = 40
+        giftCam.CFrame = CFrame.new(0, 0.35, 13.5)
+        giftCam.Parent = giftViewport
+        giftViewport.CurrentCamera = giftCam
+    end
+
+    local allViewports = {snowBankViewport, snowmanViewport, snowflakesViewport, snowBorderViewport, giftViewport}
 
     local snowBankModel = Instance.new("Model")
     snowBankModel.Name = "SnowBank3D"
@@ -6363,6 +6881,10 @@ Winter3D = (function()
     local snowModel = Instance.new("Model")
     snowModel.Name = "Snowflakes3D"
     snowModel.Parent = snowflakesViewport
+
+    local giftModel = Instance.new("Model")
+    giftModel.Name = "GiftBoxes3D"
+    giftModel.Parent = giftViewport
 
     local function makePart(parent, name, shape, size, color, material, transparency)
         local p = Instance.new("Part")
@@ -6515,7 +7037,7 @@ Winter3D = (function()
     local rightTwigA = makePart(snowmanModel, "RightTwigA", Enum.PartType.Cylinder, Vector3.new(0.32, 0.06, 0.06) * S, woodColor)
     local rightTwigB = makePart(snowmanModel, "RightTwigB", Enum.PartType.Cylinder, Vector3.new(0.28, 0.06, 0.06) * S, woodColor)
 
-    -- [ 3. TRUE 3D 6-POINTED STAR SNOWFLAKES ]
+    -- [ 3. TRUE 3D 6-POINTED STAR SNOWFLAKES (OPTIMIZED) ]
     local rng = Random.new(202612)
     local crystalFlakes = {}
     local powderFlakes = {}
@@ -6531,7 +7053,7 @@ Winter3D = (function()
         Color3.fromRGB(82, 154, 226),
     }
 
-    local function create3DCrystalSnowflake(index, radius, color, alpha)
+    local function create3DCrystalSnowflake(index, radius, color)
         local parts = {}
         local armThickness = radius * 0.145
         local branchLen = radius * 0.44
@@ -6546,7 +7068,7 @@ Winter3D = (function()
                 Vector3.new(radius * 2, armThickness, armThickness),
                 color,
                 Enum.Material.SmoothPlastic,
-                alpha
+                0
             )
             table.insert(parts, {
                 part = arm,
@@ -6566,7 +7088,7 @@ Winter3D = (function()
                 Vector3.new(branchLen, branchThickness, branchThickness),
                 color,
                 Enum.Material.SmoothPlastic,
-                alpha
+                0
             )
             table.insert(parts, {
                 part = brL,
@@ -6581,7 +7103,7 @@ Winter3D = (function()
                 Vector3.new(branchLen, branchThickness, branchThickness),
                 color,
                 Enum.Material.SmoothPlastic,
-                alpha
+                0
             )
             table.insert(parts, {
                 part = brR,
@@ -6597,7 +7119,7 @@ Winter3D = (function()
             Vector3.new(radius * 0.68, armThickness * 1.05, armThickness * 1.05),
             color,
             Enum.Material.SmoothPlastic,
-            alpha
+            0
         )
         table.insert(parts, {
             part = depthSpike,
@@ -6612,7 +7134,7 @@ Winter3D = (function()
             Vector3.new(radius * 0.36, radius * 0.36, radius * 0.36),
             color,
             Enum.Material.Neon,
-            math.max(alpha - 0.08, 0)
+            0
         )
         table.insert(parts, {
             part = core,
@@ -6625,14 +7147,14 @@ Winter3D = (function()
 
     for i = 1, CRYSTAL_FLAKE_COUNT do
         local zDepth = rng:NextNumber(-3.2, 4.4)
-        local radius = rng:NextNumber(0.24, 0.40)
+        local radius = rng:NextNumber(0.25, 0.41)
         local colorIdx = rng:NextInteger(1, 3)
-        local alpha = rng:NextNumber(0.04, 0.22)
 
         crystalFlakes[i] = {
-            parts = create3DCrystalSnowflake(i, radius, flakeColorsDark[colorIdx], alpha),
+            parts = create3DCrystalSnowflake(i, radius, flakeColorsDark[colorIdx]),
             colorIndex = colorIdx,
             z = zDepth,
+            halfH = (CAM_Z - zDepth) * TAN_HALF_FOV,
             normX = rng:NextNumber(-1.05, 1.05),
             normY = rng:NextNumber(-1.10, 1.18),
             fallSpeed = rng:NextNumber(0.11, 0.24) * (1 + (zDepth + 4) * 0.045),
@@ -6651,7 +7173,7 @@ Winter3D = (function()
 
     for i = 1, POWDER_FLAKE_COUNT do
         local zDepth = rng:NextNumber(-4.8, 4.8)
-        local sizeVal = rng:NextNumber(0.075, 0.16)
+        local sizeVal = rng:NextNumber(0.085, 0.165)
         local colorIdx = rng:NextInteger(1, 3)
         local p = makePart(
             snowModel,
@@ -6660,13 +7182,14 @@ Winter3D = (function()
             Vector3.new(sizeVal, sizeVal, sizeVal),
             flakeColorsDark[colorIdx],
             Enum.Material.SmoothPlastic,
-            rng:NextNumber(0.08, 0.34)
+            0
         )
 
         powderFlakes[i] = {
             part = p,
             colorIndex = colorIdx,
             z = zDepth,
+            halfH = (CAM_Z - zDepth) * TAN_HALF_FOV,
             normX = rng:NextNumber(-1.08, 1.08),
             normY = rng:NextNumber(-1.12, 1.18),
             fallSpeed = rng:NextNumber(0.14, 0.30) * (1 + (zDepth + 5) * 0.04),
@@ -6820,6 +7343,7 @@ Winter3D = (function()
         end
 
         local lastAspect = -1
+        local lastSparkleAspect = -1
 
         local function layout(aspect, force)
             if not force and math.abs(aspect - lastAspect) < 0.002 then
@@ -6881,13 +7405,20 @@ Winter3D = (function()
         end
 
         local function updateSparkles(t, aspect)
-            local halfH = (CAM_Z - (BORDER_Z + 0.35)) * TAN_HALF_FOV
-            local halfW = halfH * aspect
+            local posDirty = math.abs(aspect - lastSparkleAspect) >= 0.002
+            local halfW, halfH
+            if posDirty then
+                lastSparkleAspect = aspect
+                halfH = (CAM_Z - (BORDER_Z + 0.35)) * TAN_HALF_FOV
+                halfW = halfH * aspect
+            end
             for _, entry in ipairs(sparkleEntries) do
                 local d = entry.def
                 local twinkle = 0.5 + 0.5 * math.sin(t * d.speed + d.phase)
                 entry.part.Transparency = 0.12 + (1 - twinkle) * 0.80
-                entry.part.CFrame = CFrame.new(d.nx * halfW, d.ny * halfH, BORDER_Z + 0.35)
+                if posDirty then
+                    entry.part.CFrame = CFrame.new(d.nx * halfW, d.ny * halfH, BORDER_Z + 0.35)
+                end
             end
         end
 
@@ -6907,17 +7438,240 @@ Winter3D = (function()
             Layout = layout,
             UpdateSparkles = updateSparkles,
             UpdateTheme = updateTheme,
-            ResetCache = function() lastAspect = -1 end,
+            ResetCache = function()
+                lastAspect = -1
+                lastSparkleAspect = -1
+            end,
         }
     end)()
+
+    -- [ 5. ANIMATED 3D GIFT BOXES (OUTSIDE GUI CORNERS, COUNT 1-3) ]
+    local giftBoxes = {}
+    local giftPadParts = {}
+
+    local function buildGiftBox(idx, cfg)
+        local model = Instance.new("Model")
+        model.Name = "GiftBox_" .. idx
+        model.Parent = giftModel
+
+        local baseParts = {}
+        local lidParts = {}
+
+        local bw, bh, bd = cfg.w, cfg.h, cfg.d
+        local lh = cfg.lidH
+        local lw, ld = bw + 0.14, bd + 0.14
+        local ribT = 0.045
+
+        local pad = makeEllipsoid(
+            model,
+            "GiftSnowPad_" .. idx,
+            Vector3.new(bw * 1.48, 0.24, bd * 1.38),
+            Color3.fromRGB(238, 246, 255),
+            Enum.Material.SmoothPlastic,
+            0
+        )
+        table.insert(giftPadParts, pad)
+
+        local body = makePart(model, "GiftBody_" .. idx, Enum.PartType.Block, Vector3.new(bw, bh, bd), cfg.boxColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(baseParts, {part = body, offset = CFrame.new(0, 0, 0)})
+
+        local ribX = makePart(model, "GiftRibX_" .. idx, Enum.PartType.Block, Vector3.new(bw + ribT, bh + 0.01, cfg.ribW), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(baseParts, {part = ribX, offset = CFrame.new(0, 0, 0)})
+
+        local ribZ = makePart(model, "GiftRibZ_" .. idx, Enum.PartType.Block, Vector3.new(cfg.ribW, bh + 0.01, bd + ribT), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(baseParts, {part = ribZ, offset = CFrame.new(0, 0, 0)})
+
+        local lidBaseY = bh * 0.5 + lh * 0.42
+        local lid = makePart(model, "GiftLid_" .. idx, Enum.PartType.Block, Vector3.new(lw, lh, ld), cfg.lidColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = lid, offset = CFrame.new(0, 0, 0)})
+
+        local lidRibX = makePart(model, "GiftLidRibX_" .. idx, Enum.PartType.Block, Vector3.new(lw + ribT, lh + 0.02, cfg.ribW), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = lidRibX, offset = CFrame.new(0, 0.005, 0)})
+
+        local lidRibZ = makePart(model, "GiftLidRibZ_" .. idx, Enum.PartType.Block, Vector3.new(cfg.ribW, lh + 0.02, ld + ribT), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = lidRibZ, offset = CFrame.new(0, 0.005, 0)})
+
+        local bowY = lh * 0.5 + 0.10
+        local knot = makePart(model, "GiftKnot_" .. idx, Enum.PartType.Ball, Vector3.new(cfg.ribW * 1.45, cfg.ribW * 1.35, cfg.ribW * 1.45), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = knot, offset = CFrame.new(0, bowY, 0)})
+
+        local loopL = makeEllipsoid(model, "GiftLoopL_" .. idx, Vector3.new(bw * 0.36, bw * 0.22, cfg.ribW * 1.05), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = loopL, offset = CFrame.new(-bw * 0.18, bowY + 0.08, 0) * CFrame.Angles(0, 0, math.rad(28))})
+
+        local loopR = makeEllipsoid(model, "GiftLoopR_" .. idx, Vector3.new(bw * 0.36, bw * 0.22, cfg.ribW * 1.05), cfg.ribbonColor, Enum.Material.SmoothPlastic, 0)
+        table.insert(lidParts, {part = loopR, offset = CFrame.new(bw * 0.18, bowY + 0.08, 0) * CFrame.Angles(0, 0, math.rad(-28))})
+
+        local sparkle = makePart(model, "GiftSparkle_" .. idx, Enum.PartType.Ball, Vector3.new(0.11, 0.11, 0.11), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, 0.1)
+
+        return {
+            model = model,
+            pad = pad,
+            padOffsetY = -bh * 0.5 - 0.10,
+            lidBaseY = lidBaseY,
+            baseParts = baseParts,
+            lidParts = lidParts,
+            sparkle = sparkle,
+            sparkleBase = Vector3.new(bw * 0.45, bh * 0.5 + lh + 0.45, 0.42),
+            cfg = cfg,
+        }
+    end
+
+    local giftBoxConfigs = {
+        {
+            w = 1.46, h = 1.24, d = 1.46, lidH = 0.28, ribW = 0.22,
+            boxColor = Color3.fromRGB(214, 48, 62),
+            lidColor = Color3.fromRGB(232, 66, 80),
+            ribbonColor = Color3.fromRGB(246, 202, 74),
+            yaw = -18, phase = 0.0, bobAmp = 0.14, speed = 2.6,
+        },
+        {
+            w = 1.18, h = 1.02, d = 1.18, lidH = 0.24, ribW = 0.18,
+            boxColor = Color3.fromRGB(56, 134, 232),
+            lidColor = Color3.fromRGB(76, 154, 248),
+            ribbonColor = Color3.fromRGB(244, 248, 255),
+            yaw = 20, phase = 2.1, bobAmp = 0.12, speed = 2.9,
+        },
+        {
+            w = 0.96, h = 0.86, d = 0.96, lidH = 0.20, ribW = 0.16,
+            boxColor = Color3.fromRGB(42, 178, 122),
+            lidColor = Color3.fromRGB(60, 198, 140),
+            ribbonColor = Color3.fromRGB(252, 212, 86),
+            yaw = -8, phase = 4.2, bobAmp = 0.11, speed = 3.2,
+        },
+    }
+
+    for idx, cfg in ipairs(giftBoxConfigs) do
+        giftBoxes[idx] = buildGiftBox(idx, cfg)
+    end
 
     local snowBankEnabled = false
     local snowfallEnabled = false
     local snowmanEnabled = false
     local snowBorderEnabled = false
+    local giftBoxesEnabled = false
+    local giftBoxCount = initialGiftBoxCount
+    local giftBoxPosition = initialGiftBoxPosition
+
     local renderConn = nil
     local elapsed = 0
     local lastBankAspect = -1
+    local lastBankSparkleAspect = -1
+    local snowfallAccum = 0
+    local giftAccum = 0
+    local sparkleAccum = 0
+
+    local function syncGiftBoxModels()
+        for i, gb in ipairs(giftBoxes) do
+            gb.model.Parent = (i <= giftBoxCount) and giftModel or nil
+        end
+    end
+    syncGiftBoxModels()
+
+    local function syncGiftVisibility()
+        giftViewport.Visible = (giftBoxesEnabled == true)
+            and isGuiVisible
+            and UI.MainFrame.Visible
+            and (not UI.UIScale or UI.UIScale.Scale > 0.25)
+    end
+
+    local function updateGiftViewportLayout()
+        syncGiftVisibility()
+        if not giftViewport.Visible then
+            return
+        end
+
+        local mainPos = UI.MainFrame.AbsolutePosition
+        local mainSize = UI.MainFrame.AbsoluteSize
+        local vpSize = GetViewportSize()
+        local uiScale = math.clamp(UI.UIScale and UI.UIScale.Scale or 1, 0.35, 1.2)
+
+        local vpW = math.floor(GIFT_VP_W * uiScale + 0.5)
+        local vpH = math.floor(GIFT_VP_H * uiScale + 0.5)
+        local gap = math.max(math.floor(4 * uiScale + 0.5), 2)
+        local vPad = math.floor(6 * uiScale)
+
+        local xPos, yPos
+        if giftBoxPosition == "Top Left" then
+            xPos = mainPos.X - gap - vpW
+            yPos = mainPos.Y - vPad
+        elseif giftBoxPosition == "Top Right" then
+            xPos = mainPos.X + mainSize.X + gap
+            yPos = mainPos.Y - vPad
+        elseif giftBoxPosition == "Bottom Left" then
+            xPos = mainPos.X - gap - vpW
+            yPos = mainPos.Y + mainSize.Y - vpH + vPad
+        else -- "Bottom Right"
+            xPos = mainPos.X + mainSize.X + gap
+            yPos = mainPos.Y + mainSize.Y - vpH + vPad
+        end
+
+        xPos = math.clamp(math.floor(xPos + 0.5), 4, math.max(4, math.floor(vpSize.X - vpW - 4)))
+        yPos = math.clamp(math.floor(yPos + 0.5), 4, math.max(4, math.floor(vpSize.Y - vpH - 4)))
+
+        giftViewport.Size = UDim2.new(0, vpW, 0, vpH)
+        giftViewport.Position = UDim2.new(0, xPos, 0, yPos)
+    end
+
+    TrackConnection(UI.MainFrame:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateGiftViewportLayout))
+    TrackConnection(UI.MainFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateGiftViewportLayout))
+    TrackConnection(UI.UIScale:GetPropertyChangedSignal("Scale"):Connect(updateGiftViewportLayout))
+
+    local giftSlotLayouts = {
+        [1] = {
+            {x = 0.0, y = -0.32, z = 0.4},
+        },
+        [2] = {
+            {x = -0.78, y = -0.34, z = 0.2},
+            {x =  0.76, y = -0.44, z = 0.6},
+        },
+        [3] = {
+            {x = -1.28, y = -0.38, z = 0.15},
+            {x =  0.10, y = -0.26, z = 0.55},
+            {x =  1.28, y = -0.48, z = 0.85},
+        },
+    }
+
+    local function animateGiftBoxes(t)
+        local isLeft = (giftBoxPosition == "Top Left" or giftBoxPosition == "Bottom Left")
+        local mirror = isLeft and -1 or 1
+        local verticalBias = (giftBoxPosition == "Top Left" or giftBoxPosition == "Top Right") and 0.48 or -0.38
+        local slots = giftSlotLayouts[giftBoxCount] or giftSlotLayouts[3]
+
+        for i = 1, giftBoxCount do
+            local gb = giftBoxes[i]
+            local slot = slots[i]
+            if gb and slot then
+                local cfg = gb.cfg
+                local baseX = slot.x * mirror
+                local baseY = slot.y + verticalBias
+                local phase = t * cfg.speed + cfg.phase
+                local sinVal = math.sin(phase)
+                local hop = math.max(0, sinVal) * cfg.bobAmp
+                local tiltZ = math.sin(t * (cfg.speed * 0.62) + cfg.phase) * math.rad(7)
+                local tiltX = math.cos(t * (cfg.speed * 0.55) + cfg.phase) * math.rad(4)
+                local yawRad = math.rad(cfg.yaw * mirror) + math.sin(t * 1.1 + cfg.phase) * math.rad(9)
+
+                local groundCF = CFrame.new(baseX, baseY + gb.padOffsetY, slot.z) * CFrame.Angles(0, yawRad * 0.35, 0)
+                gb.pad.CFrame = groundCF
+
+                local boxCF = CFrame.new(baseX, baseY + hop, slot.z) * CFrame.Angles(tiltX, yawRad, tiltZ)
+                for _, entry in ipairs(gb.baseParts) do
+                    entry.part.CFrame = boxCF * entry.offset
+                end
+
+                local lidLift = (hop * 0.32) + math.max(0, sinVal) * 0.04
+                local lidTilt = math.sin(phase + 0.4) * math.rad(5)
+                local lidCF = boxCF * CFrame.new(0, gb.lidBaseY + lidLift, 0) * CFrame.Angles(lidTilt * 0.5, 0, lidTilt)
+                for _, entry in ipairs(gb.lidParts) do
+                    entry.part.CFrame = lidCF * entry.offset
+                end
+
+                local twinkle = 0.5 + 0.5 * math.sin(t * 3.4 + cfg.phase)
+                gb.sparkle.Transparency = 0.1 + (1 - twinkle) * 0.85
+                gb.sparkle.CFrame = boxCF * CFrame.new(gb.sparkleBase.X * mirror, gb.sparkleBase.Y + (1 - twinkle) * 0.08, gb.sparkleBase.Z)
+            end
+        end
+    end
 
     local function getHalfBoundsAtZ(zVal, aspect)
         local halfH = (CAM_Z - zVal) * TAN_HALF_FOV
@@ -6949,25 +7703,46 @@ Winter3D = (function()
     end
 
     local function updateScene(dt)
-        if not UI.MainFrame.Visible then
+        if not UI.MainFrame.Visible or (UI.UIScale and UI.UIScale.Scale <= 0.12) then
+            if giftViewport.Visible then
+                giftViewport.Visible = false
+            end
             return
         end
-        if not (snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled) then
+        if not (snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled or giftBoxesEnabled) then
             return
         end
 
-        elapsed = elapsed + math.min(dt, 0.05)
+        local clampedDt = math.min(dt, 0.05)
+        elapsed = elapsed + clampedDt
         local absSize = UI.MainFrame.AbsoluteSize
         local aspect = (absSize.Y > 1) and (absSize.X / absSize.Y) or (DEFAULT_WIDTH / DEFAULT_HEIGHT)
 
+        sparkleAccum = sparkleAccum + clampedDt
+        local doSparkle = (sparkleAccum >= SPARKLE_INTERVAL) or (dt == 0)
+        if sparkleAccum >= SPARKLE_INTERVAL then
+            sparkleAccum = 0
+        end
+
         if snowBankEnabled then
             layoutSnowBank(aspect)
-            local spHalfW, spHalfH = getHalfBoundsAtZ(3.15, aspect)
-            for _, entry in ipairs(bankSparkles) do
-                local def = entry.def
-                local twinkle = 0.5 + 0.5 * math.sin(elapsed * def.speed + def.phase)
-                entry.part.Transparency = 0.15 + (1 - twinkle) * 0.78
-                entry.part.CFrame = CFrame.new(def.normX * spHalfW, -spHalfH + def.yOff, 3.15)
+            local posDirty = math.abs(aspect - lastBankSparkleAspect) >= 0.002
+            local spHalfW, spHalfH
+            if posDirty then
+                lastBankSparkleAspect = aspect
+                spHalfW, spHalfH = getHalfBoundsAtZ(3.15, aspect)
+            end
+            if posDirty or doSparkle then
+                for _, entry in ipairs(bankSparkles) do
+                    local def = entry.def
+                    if doSparkle then
+                        local twinkle = 0.5 + 0.5 * math.sin(elapsed * def.speed + def.phase)
+                        entry.part.Transparency = 0.15 + (1 - twinkle) * 0.78
+                    end
+                    if posDirty then
+                        entry.part.CFrame = CFrame.new(def.normX * spHalfW, -spHalfH + def.yOff, 3.15)
+                    end
+                end
             end
         end
 
@@ -7028,63 +7803,86 @@ Winter3D = (function()
         end
 
         if snowfallEnabled then
-            for _, cf in ipairs(crystalFlakes) do
-                cf.normY = cf.normY - cf.fallSpeed * dt
-                cf.normX = cf.normX + cf.driftSpeed * dt
+            snowfallAccum = snowfallAccum + clampedDt
+            if snowfallAccum >= SNOWFALL_INTERVAL or dt == 0 then
+                local stepDt = (dt == 0) and 0 or snowfallAccum
+                snowfallAccum = 0
 
-                if cf.normY < -1.06 then
-                    cf.normY = 1.18
-                    cf.normX = rng:NextNumber(-1.05, 1.05)
-                end
-                if cf.normX > 1.14 then
-                    cf.normX = -1.14
-                elseif cf.normX < -1.14 then
-                    cf.normX = 1.14
-                end
+                for i = 1, CRYSTAL_FLAKE_COUNT do
+                    local cf = crystalFlakes[i]
+                    cf.normY = cf.normY - cf.fallSpeed * stepDt
+                    cf.normX = cf.normX + cf.driftSpeed * stepDt
 
-                cf.rotX = cf.rotX + cf.rotSpeedX * dt
-                cf.rotY = cf.rotY + cf.rotSpeedY * dt
-                cf.rotZ = cf.rotZ + cf.rotSpeedZ * dt
+                    if cf.normY < -1.06 then
+                        cf.normY = 1.18
+                        cf.normX = rng:NextNumber(-1.05, 1.05)
+                    end
+                    if cf.normX > 1.14 then
+                        cf.normX = -1.14
+                    elseif cf.normX < -1.14 then
+                        cf.normX = 1.14
+                    end
 
-                local halfW, halfH = getHalfBoundsAtZ(cf.z, aspect)
-                local xPos = (cf.normX + math.sin(elapsed * cf.swayFreq + cf.phase) * cf.swayAmp) * halfW
-                local yPos = cf.normY * halfH
-                local centerCF = CFrame.new(xPos, yPos, cf.z) * CFrame.Angles(cf.rotX, cf.rotY, cf.rotZ)
+                    cf.rotX = cf.rotX + cf.rotSpeedX * stepDt
+                    cf.rotY = cf.rotY + cf.rotSpeedY * stepDt
+                    cf.rotZ = cf.rotZ + cf.rotSpeedZ * stepDt
 
-                for _, sub in ipairs(cf.parts) do
-                    sub.part.CFrame = centerCF * sub.offset
-                end
-            end
+                    local halfH = cf.halfH
+                    local halfW = halfH * aspect
+                    local xPos = (cf.normX + math.sin(elapsed * cf.swayFreq + cf.phase) * cf.swayAmp) * halfW
+                    local yPos = cf.normY * halfH
+                    local centerCF = CFrame.new(xPos, yPos, cf.z) * CFrame.Angles(cf.rotX, cf.rotY, cf.rotZ)
 
-            for _, pf in ipairs(powderFlakes) do
-                pf.normY = pf.normY - pf.fallSpeed * dt
-                pf.normX = pf.normX + pf.driftSpeed * dt
-
-                if pf.normY < -1.06 then
-                    pf.normY = 1.18
-                    pf.normX = rng:NextNumber(-1.08, 1.08)
-                end
-                if pf.normX > 1.14 then
-                    pf.normX = -1.14
-                elseif pf.normX < -1.14 then
-                    pf.normX = 1.14
+                    local flakeParts = cf.parts
+                    for j = 1, #flakeParts do
+                        local sub = flakeParts[j]
+                        sub.part.CFrame = centerCF * sub.offset
+                    end
                 end
 
-                local halfW, halfH = getHalfBoundsAtZ(pf.z, aspect)
-                local xPos = (pf.normX + math.sin(elapsed * pf.swayFreq + pf.phase) * pf.swayAmp) * halfW
-                local yPos = pf.normY * halfH
-                pf.part.CFrame = CFrame.new(xPos, yPos, pf.z)
+                for i = 1, POWDER_FLAKE_COUNT do
+                    local pf = powderFlakes[i]
+                    pf.normY = pf.normY - pf.fallSpeed * stepDt
+                    pf.normX = pf.normX + pf.driftSpeed * stepDt
+
+                    if pf.normY < -1.06 then
+                        pf.normY = 1.18
+                        pf.normX = rng:NextNumber(-1.08, 1.08)
+                    end
+                    if pf.normX > 1.14 then
+                        pf.normX = -1.14
+                    elseif pf.normX < -1.14 then
+                        pf.normX = 1.14
+                    end
+
+                    local halfH = pf.halfH
+                    local halfW = halfH * aspect
+                    local xPos = (pf.normX + math.sin(elapsed * pf.swayFreq + pf.phase) * pf.swayAmp) * halfW
+                    local yPos = pf.normY * halfH
+                    pf.part.CFrame = CFrame.new(xPos, yPos, pf.z)
+                end
             end
         end
 
         if snowBorderEnabled then
             snowBorder.Layout(aspect, false)
-            snowBorder.UpdateSparkles(elapsed, aspect)
+            if doSparkle then
+                snowBorder.UpdateSparkles(elapsed, aspect)
+            end
+        end
+
+        if giftBoxesEnabled then
+            updateGiftViewportLayout()
+            giftAccum = giftAccum + clampedDt
+            if giftAccum >= GIFT_INTERVAL or dt == 0 then
+                giftAccum = 0
+                animateGiftBoxes(elapsed)
+            end
         end
     end
 
     local function syncRenderLoop()
-        local anyActive = snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled
+        local anyActive = snowBankEnabled or snowfallEnabled or snowmanEnabled or snowBorderEnabled or giftBoxesEnabled
         if anyActive then
             updateScene(0)
             if not renderConn then
@@ -7109,6 +7907,11 @@ Winter3D = (function()
         for _, vp in ipairs(allViewports) do
             vp.Ambient = ambientCol
             vp.LightColor = lightCol
+        end
+
+        local giftPadCol = isLight and Color3.fromRGB(214, 232, 252) or Color3.fromRGB(238, 246, 255)
+        for _, gp in ipairs(giftPadParts) do
+            gp.Color = giftPadCol
         end
 
         if isLight then
@@ -7167,6 +7970,7 @@ Winter3D = (function()
         snowBankViewport.Visible = snowBankEnabled
         if snowBankEnabled then
             lastBankAspect = -1
+            lastBankSparkleAspect = -1
             updateTheme(currentThemeName)
             if not silent then
                 ShowNotification("3D Snow Bank enabled behind GUI.", "Settings", THEME.Success)
@@ -7184,6 +7988,7 @@ Winter3D = (function()
         snowfallEnabled = (enabled == true)
         snowflakesViewport.Visible = snowfallEnabled
         if snowfallEnabled then
+            snowfallAccum = SNOWFALL_INTERVAL
             updateTheme(currentThemeName)
             if not silent then
                 ShowNotification("3D Falling Snow enabled.", "Settings", THEME.Success)
@@ -7232,6 +8037,56 @@ Winter3D = (function()
         end
     end
 
+    local function setGiftBoxesEnabled(enabled, silent)
+        giftBoxesEnabled = (enabled == true)
+        if giftBoxesEnabled then
+            syncGiftBoxModels()
+            updateTheme(currentThemeName)
+            updateGiftViewportLayout()
+            giftAccum = GIFT_INTERVAL
+            if not silent then
+                ShowNotification("3D Gift Boxes enabled outside GUI.", "Settings", THEME.Success)
+            end
+        else
+            giftViewport.Visible = false
+            if not silent then
+                ShowNotification("3D Gift Boxes disabled.", "Settings", THEME.TextSecondary)
+            end
+        end
+        syncRenderLoop()
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
+    end
+
+    local function setGiftBoxCount(count, silent)
+        local n = math.clamp(math.floor((tonumber(count) or 3) + 0.5), 1, 3)
+        giftBoxCount = n
+        syncGiftBoxModels()
+        if giftBoxesEnabled then
+            giftAccum = GIFT_INTERVAL
+            animateGiftBoxes(elapsed)
+        end
+        if not silent and SaveSettings then
+            SaveSettings()
+        end
+    end
+
+    local function setGiftBoxPosition(posName, silent)
+        giftBoxPosition = ResolveGiftBoxPosition(posName)
+        if giftBoxesEnabled then
+            updateGiftViewportLayout()
+            giftAccum = GIFT_INTERVAL
+            animateGiftBoxes(elapsed)
+        end
+        if not silent then
+            ShowNotification("3D Gift Boxes moved to " .. giftBoxPosition .. ".", "Settings", THEME.Success)
+            if SaveSettings then
+                SaveSettings()
+            end
+        end
+    end
+
     updateTheme(currentThemeName)
 
     return {
@@ -7239,10 +8094,22 @@ Winter3D = (function()
         SnowmanViewport = snowmanViewport,
         SnowflakesViewport = snowflakesViewport,
         SnowBorderViewport = snowBorderViewport,
+        GiftViewport = giftViewport,
+        SyncGiftVisibility = syncGiftVisibility,
+        UpdateGiftLayout = updateGiftViewportLayout,
         SetSnowBankEnabled = setSnowBankEnabled,
         SetSnowfallEnabled = setSnowfallEnabled,
         SetSnowmanEnabled = setSnowmanEnabled,
         SetSnowBorderEnabled = setSnowBorderEnabled,
+        SetGiftBoxesEnabled = setGiftBoxesEnabled,
+        GetGiftBoxCount = function()
+            return giftBoxCount
+        end,
+        SetGiftBoxCount = setGiftBoxCount,
+        GetGiftBoxPosition = function()
+            return giftBoxPosition
+        end,
+        SetGiftBoxPosition = setGiftBoxPosition,
         UpdateTheme = updateTheme,
         GetState = function()
             return {
@@ -7250,6 +8117,9 @@ Winter3D = (function()
                 FallingSnow = snowfallEnabled == true,
                 Snowman = snowmanEnabled == true,
                 SnowBorder = snowBorderEnabled == true,
+                GiftBoxes = giftBoxesEnabled == true,
+                GiftBoxCount = giftBoxCount,
+                GiftBoxPosition = giftBoxPosition,
             }
         end,
     }
@@ -7293,7 +8163,6 @@ local function SyncWindowSurfaces(animated)
     })
     applyProp(UI.PillStroke, {Color = THEME.BorderBright})
     applyProp(UI.PillText, {TextColor3 = THEME.TextPrimary})
-    applyProp(UI.PillDot, {BackgroundColor3 = THEME.Success})
 
     applyProp(UI.SidebarDivider, {BackgroundColor3 = THEME.Border})
     applyProp(UI.LogoBox, {
@@ -7309,6 +8178,15 @@ local function SyncWindowSurfaces(animated)
     for _, lbl in ipairs(navSectionLabels) do
         applyProp(lbl, {TextColor3 = THEME.TextMuted})
     end
+
+    applyProp(UI.SidebarToggleBtn, {
+        BackgroundColor3 = THEME.Card,
+        BackgroundTransparency = cardAlpha
+    })
+    applyProp(UI.SidebarToggleStroke, {Color = THEME.Border})
+    applyProp(UI.SidebarToggleLabel, {TextColor3 = THEME.TextSecondary})
+    IconEngine.SetColor(UI.SidebarToggleIcon, isSidebarCollapsed and THEME.Accent or THEME.TextSecondary, animated)
+    IconEngine.SetColor(UI.SidebarToggleArrow, THEME.TextMuted, animated)
 
     applyProp(UI.ProfileCard, {
         BackgroundColor3 = THEME.Card,
@@ -7451,6 +8329,10 @@ do
         end
     end
 
+    if type(ui.FloatingPillPosition) == "string" then
+        SetFloatingPillPosition(ui.FloatingPillPosition, true)
+    end
+
     local savedThemeName = ResolveThemeName(ui.Theme)
     if savedThemeName then
         ApplyTheme(savedThemeName, false, true)
@@ -7477,6 +8359,16 @@ do
         if ui.SnowBorder == true then
             toggleStates["Settings:3D Snow Border"] = true
             Winter3D.SetSnowBorderEnabled(true, true)
+        end
+        if type(ui.GiftBoxCount) == "number" and Winter3D.SetGiftBoxCount then
+            Winter3D.SetGiftBoxCount(ui.GiftBoxCount, true)
+        end
+        if type(ui.GiftBoxPosition) == "string" and Winter3D.SetGiftBoxPosition then
+            Winter3D.SetGiftBoxPosition(ui.GiftBoxPosition, true)
+        end
+        if ui.GiftBoxes == true and Winter3D.SetGiftBoxesEnabled then
+            toggleStates["Settings:3D Gift Boxes"] = true
+            Winter3D.SetGiftBoxesEnabled(true, true)
         end
     end
 
@@ -9682,6 +10574,7 @@ function YanzHubLibrary:ResetSettings()
 
     windowToggleKey = Enum.KeyCode.RightShift
     if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = windowToggleKey.Name end
+    SetFloatingPillPosition("Top Center", true)
     SetTransparentBackground(false, true)
     SetNotificationsDisabled(false, true)
     if Winter3D then
@@ -9689,6 +10582,23 @@ function YanzHubLibrary:ResetSettings()
         Winter3D.SetSnowfallEnabled(false, true)
         Winter3D.SetSnowmanEnabled(false, true)
         Winter3D.SetSnowBorderEnabled(false, true)
+        if Winter3D.SetGiftBoxesEnabled then Winter3D.SetGiftBoxesEnabled(false, true) end
+        if Winter3D.SetGiftBoxCount then Winter3D.SetGiftBoxCount(3, true) end
+        if Winter3D.SetGiftBoxPosition then Winter3D.SetGiftBoxPosition("Bottom Right", true) end
+    end
+    local settingsTab = RegisteredTabs["Settings"]
+    if settingsTab and type(settingsTab.Items) == "table" then
+        for _, item in ipairs(settingsTab.Items) do
+            if item.title == "Toggle Button Position" then
+                item.selectedValue = "Top Center"
+                item.selectedLabel = "Top Center"
+            elseif item.title == "3D Gift Box Count" then
+                item.value = 3
+            elseif item.title == "3D Gift Box Position" then
+                item.selectedValue = "Bottom Right"
+                item.selectedLabel = "Bottom Right"
+            end
+        end
     end
     ApplyTheme("Black", false, true)
     if SaveSettings then SaveSettings() end
@@ -9698,13 +10608,14 @@ end
 
 function YanzHubLibrary:GetSettingsStatus()
     return {
-        Version = 4,
+        Version = 5,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
         CanWrite = type(Assets.writefile) == "function",
         SessionCacheAvailable = type(executionEnv) == "table",
         Theme = currentThemeName,
         ToggleKey = windowToggleKey.Name,
+        FloatingPillPosition = floatingPillPosition,
     }
 end
 
@@ -9754,8 +10665,10 @@ function YanzHubLibrary:CreateWindow(options)
 
         for _, sectionLabel in ipairs(navSectionLabels) do
             if sectionLabel.Name == "NavGroup_System" then
-                sectionLabel.Visible = true
+                sectionLabel:SetAttribute("HiddenByClearDefault", false)
+                sectionLabel.Visible = not isSidebarCollapsed
             elseif sectionLabel.Name == "NavGroup_Modules" then
+                sectionLabel:SetAttribute("HiddenByClearDefault", true)
                 sectionLabel.Visible = false
             end
         end
@@ -9819,6 +10732,9 @@ function YanzHubLibrary:CreateWindow(options)
 
     if options.HidePlayerProfile == true then
         UI.ProfileCard.Visible = false
+        if ApplySidebarState then
+            ApplySidebarState(isSidebarCollapsed, false)
+        end
     end
 
     local window = {

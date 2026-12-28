@@ -1,9 +1,25 @@
 local SettingsModule = {}
 
 SettingsModule.Version = "1.0.0"
-SettingsModule.SchemaVersion = 4
+SettingsModule.SchemaVersion = 5
 SettingsModule.SETTINGS_FILE = "YanzHub_Settings.json"
 SettingsModule.SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
+
+local VALID_FLOATING_POSITIONS = {
+    ["Top Left"] = true,
+    ["Top Center"] = true,
+    ["Top Right"] = true,
+    ["Bottom Left"] = true,
+    ["Bottom Center"] = true,
+    ["Bottom Right"] = true,
+}
+
+local VALID_GIFT_POSITIONS = {
+    ["Top Left"] = true,
+    ["Top Right"] = true,
+    ["Bottom Left"] = true,
+    ["Bottom Right"] = true,
+}
 
 function SettingsModule.CreateEmpty()
     return {
@@ -201,6 +217,18 @@ function SettingsModule.Decode(raw, opts)
         if type(decoded.UI.SnowBorder) == "boolean" then
             savedUI.SnowBorder = decoded.UI.SnowBorder
         end
+        if type(decoded.UI.FloatingPillPosition) == "string" and VALID_FLOATING_POSITIONS[decoded.UI.FloatingPillPosition] then
+            savedUI.FloatingPillPosition = decoded.UI.FloatingPillPosition
+        end
+        if type(decoded.UI.GiftBoxes) == "boolean" then
+            savedUI.GiftBoxes = decoded.UI.GiftBoxes
+        end
+        if type(decoded.UI.GiftBoxCount) == "number" then
+            savedUI.GiftBoxCount = math.clamp(math.floor(decoded.UI.GiftBoxCount + 0.5), 1, 3)
+        end
+        if type(decoded.UI.GiftBoxPosition) == "string" and VALID_GIFT_POSITIONS[decoded.UI.GiftBoxPosition] then
+            savedUI.GiftBoxPosition = decoded.UI.GiftBoxPosition
+        end
     end
 
     return {
@@ -330,10 +358,14 @@ function SettingsModule.Save(deps)
             TransparentBackground = deps.transparentBgEnabled == true,
             DisableNotifications = deps.notificationsDisabled == true,
             ToggleKey = (typeof(deps.windowToggleKey) == "EnumItem") and deps.windowToggleKey.Name or "RightShift",
+            FloatingPillPosition = VALID_FLOATING_POSITIONS[deps.floatingPillPosition] and deps.floatingPillPosition or "Top Center",
             SnowBank = winterState.SnowBank == true,
             FallingSnow = winterState.FallingSnow == true,
             Snowman = winterState.Snowman == true,
             SnowBorder = winterState.SnowBorder == true,
+            GiftBoxes = winterState.GiftBoxes == true,
+            GiftBoxCount = math.clamp(math.floor((tonumber(winterState.GiftBoxCount) or 3) + 0.5), 1, 3),
+            GiftBoxPosition = VALID_GIFT_POSITIONS[winterState.GiftBoxPosition] and winterState.GiftBoxPosition or "Bottom Right",
         },
     }
 
@@ -389,6 +421,10 @@ function SettingsModule.Save(deps)
 end
 
 function SettingsModule.BuildTab(ctx)
+    local initialPillPos = (type(ctx.GetFloatingPillPosition) == "function" and ctx.GetFloatingPillPosition()) or "Top Center"
+    local initialGiftCount = (type(ctx.GetGiftBoxCount) == "function" and ctx.GetGiftBoxCount()) or 3
+    local initialGiftPos = (type(ctx.GetGiftBoxPosition) == "function" and ctx.GetGiftBoxPosition()) or "Bottom Right"
+
     return {
         Name = "Settings",
         Icon = "settings",
@@ -428,6 +464,25 @@ function SettingsModule.BuildTab(ctx)
                 keybind = true,
             },
             {
+                title = "Toggle Button Position",
+                description = "Move the minimized floating toggle button on screen",
+                selectedValue = initialPillPos,
+                selectedLabel = initialPillPos,
+                dropdown = {
+                    { label = "Top Left", value = "Top Left" },
+                    { label = "Top Center", value = "Top Center" },
+                    { label = "Top Right", value = "Top Right" },
+                    { label = "Bottom Left", value = "Bottom Left" },
+                    { label = "Bottom Center", value = "Bottom Center" },
+                    { label = "Bottom Right", value = "Bottom Right" },
+                },
+                onSelect = function(value)
+                    if type(ctx.SetFloatingPillPosition) == "function" then
+                        ctx.SetFloatingPillPosition(value)
+                    end
+                end,
+            },
+            {
                 section = "3D Snow & Snowman",
             },
             {
@@ -460,6 +515,49 @@ function SettingsModule.BuildTab(ctx)
                 toggle = true,
                 onToggle = function(enabled)
                     ctx.SetSnowBorderEnabled(enabled)
+                end,
+            },
+            {
+                title = "3D Gift Boxes",
+                description = "Toggle animated 3D gift boxes outside the GUI corners",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetGiftBoxesEnabled) == "function" then
+                        ctx.SetGiftBoxesEnabled(enabled)
+                    end
+                end,
+            },
+            {
+                title = "3D Gift Box Count",
+                description = "Adjust how many 3D gift boxes appear outside the GUI (1 - 3)",
+                slider = true,
+                min = 1,
+                max = 3,
+                increment = 1,
+                suffix = "",
+                value = initialGiftCount,
+                save = false,
+                onChange = function(val)
+                    if type(ctx.SetGiftBoxCount) == "function" then
+                        ctx.SetGiftBoxCount(val)
+                    end
+                end,
+            },
+            {
+                title = "3D Gift Box Position",
+                description = "Select which outer corner displays the 3D gift boxes",
+                selectedValue = initialGiftPos,
+                selectedLabel = initialGiftPos,
+                dropdown = {
+                    { label = "Top Left", value = "Top Left" },
+                    { label = "Top Right", value = "Top Right" },
+                    { label = "Bottom Left", value = "Bottom Left" },
+                    { label = "Bottom Right", value = "Bottom Right" },
+                },
+                onSelect = function(value)
+                    if type(ctx.SetGiftBoxPosition) == "function" then
+                        ctx.SetGiftBoxPosition(value)
+                    end
                 end,
             },
         },
