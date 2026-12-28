@@ -3,11 +3,92 @@ local CoreGui = game:GetService("CoreGui")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local RawTweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
+
+local animationsDisabled = false
+local TweenService = setmetatable({}, { __index = RawTweenService })
+function TweenService:Create(instance, tweenInfo, goal)
+    if not animationsDisabled then
+        return RawTweenService:Create(instance, tweenInfo, goal)
+    end
+
+    local completedCallbacks = {}
+    local played = false
+    local canceled = false
+    local proxy = {
+        Instance = instance,
+        TweenInfo = tweenInfo,
+        PlaybackState = Enum.PlaybackState.Begin,
+    }
+    proxy.Completed = {
+        Connect = function(_, fn)
+            if type(fn) == "function" then
+                if played and not canceled then
+                    task.defer(function()
+                        if not canceled then
+                            fn(Enum.PlaybackState.Completed)
+                        end
+                    end)
+                elseif not canceled then
+                    table.insert(completedCallbacks, fn)
+                end
+            end
+            return {
+                Connected = true,
+                Disconnect = function(conn)
+                    conn.Connected = false
+                    for idx = #completedCallbacks, 1, -1 do
+                        if completedCallbacks[idx] == fn then
+                            table.remove(completedCallbacks, idx)
+                        end
+                    end
+                end,
+            }
+        end,
+        Once = function(sig, fn)
+            return sig:Connect(fn)
+        end,
+        Wait = function()
+            return Enum.PlaybackState.Completed
+        end,
+    }
+    function proxy:Play()
+        if canceled then return end
+        played = true
+        proxy.PlaybackState = Enum.PlaybackState.Completed
+        if instance and type(goal) == "table" then
+            for prop, val in pairs(goal) do
+                pcall(function()
+                    instance[prop] = val
+                end)
+            end
+        end
+        if #completedCallbacks > 0 then
+            local list = completedCallbacks
+            completedCallbacks = {}
+            for _, fn in ipairs(list) do
+                task.defer(function()
+                    if not canceled then
+                        fn(Enum.PlaybackState.Completed)
+                    end
+                end)
+            end
+        end
+    end
+    function proxy:Cancel()
+        canceled = true
+        proxy.PlaybackState = Enum.PlaybackState.Cancelled
+        table.clear(completedCallbacks)
+    end
+    function proxy:Pause()
+        proxy.PlaybackState = Enum.PlaybackState.Paused
+    end
+    return proxy
+end
 
 local function GetViewportSize()
     local cam = workspace.CurrentCamera
@@ -750,6 +831,8 @@ if SettingsModule and type(SettingsModule.Load) == "function" then
 else
     warn("[YanzHub] Could not load settings.lua; using in-memory defaults.")
 end
+
+animationsDisabled = (type(loadedSettings.UI) == "table" and loadedSettings.UI.DisableAnimations == true)
 
 local function GetCardTransparency(isHovered)
     if not transparentBgEnabled then
@@ -1860,16 +1943,29 @@ do
         progress.Size = UDim2.new(1, 0, 0, 2)
         progress.ZIndex = 122
 
-        TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = transparentBgEnabled and 0.20 or 0.04}):Play()
-        TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0.2}):Play()
-        TweenService:Create(heading, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
-        TweenService:Create(body, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
-        TweenService:Create(progress, TweenInfo.new(3.0, Enum.EasingStyle.Linear), {
-            Size = UDim2.new(0, 0, 0, 2)
-        }):Play()
+        local targetBgAlpha = transparentBgEnabled and 0.20 or 0.04
+        if animationsDisabled then
+            toast.BackgroundTransparency = targetBgAlpha
+            stroke.Transparency = 0.2
+            heading.TextTransparency = 0
+            body.TextTransparency = 0
+            progress.Visible = false
+        else
+            TweenService:Create(toast, TWEEN_SMOOTH, {BackgroundTransparency = targetBgAlpha}):Play()
+            TweenService:Create(stroke, TWEEN_SMOOTH, {Transparency = 0.2}):Play()
+            TweenService:Create(heading, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
+            TweenService:Create(body, TWEEN_SMOOTH, {TextTransparency = 0}):Play()
+            TweenService:Create(progress, TweenInfo.new(3.0, Enum.EasingStyle.Linear), {
+                Size = UDim2.new(0, 0, 0, 2)
+            }):Play()
+        end
 
         task.delay(3.0, function()
             if not toast or not toast.Parent then return end
+            if animationsDisabled then
+                toast:Destroy()
+                return
+            end
             local fadeOut = TweenService:Create(toast, TWEEN_SMOOTH, {
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0)
@@ -1896,6 +1992,20 @@ do
             end
         end
         if not silent and SaveSettings then
+            SaveSettings()
+        end
+    end
+end
+
+local function SetAnimationsDisabled(disabled, silent)
+    animationsDisabled = (disabled == true)
+    if not silent then
+        ShowNotification(
+            animationsDisabled and "All GUI animations disabled." or "GUI animations enabled.",
+            "Settings",
+            animationsDisabled and THEME.TextSecondary or THEME.Success
+        )
+        if SaveSettings then
             SaveSettings()
         end
     end
@@ -2219,6 +2329,24 @@ function TabModules.Settings(ctx)
             },
             { section = "Interface" },
             {
+                title = "Disable Notifications",
+                description = "Mute all GUI and UI toast notifications",
+                toggle = true,
+                onToggle = function(enabled)
+                    ctx.SetNotificationsDisabled(enabled)
+                end,
+            },
+            {
+                title = "Disable GUI animations",
+                description = "Disable all GUI transitions, hover and motion animations",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetAnimationsDisabled) == "function" then
+                        ctx.SetAnimationsDisabled(enabled)
+                    end
+                end,
+            },
+            {
                 title = "Toggle Button Position",
                 description = "Move the minimized floating toggle button on screen",
                 selectedValue = initialPillPos,
@@ -2407,8 +2535,12 @@ do
 end
 UpdateAutoScaler()
 
-UI.UIScale.Scale = 0.01
-TweenService:Create(UI.UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
+if animationsDisabled then
+    UI.UIScale.Scale = targetScaleValue
+else
+    UI.UIScale.Scale = 0.01
+    TweenService:Create(UI.UIScale, TWEEN_SPRING, {Scale = targetScaleValue}):Play()
+end
 
 -- [ FLOATING MINIMIZED PILL BUTTON ]
 UI.FloatingPill = Instance.new("TextButton")
@@ -2533,6 +2665,9 @@ local function ApplyFloatingPillLayout(animated)
 end
 ApplyFloatingPillLayout(false)
 
+local isSearchOpen = false
+local CloseSearchOverlay
+
 local function ShowFloatingPillAnimated()
     pillAnimSeq = pillAnimSeq + 1
     local mySeq = pillAnimSeq
@@ -2541,6 +2676,18 @@ local function ShowFloatingPillAnimated()
 
     local anchor, targetPos, slideDy = GetFloatingPillLayout(floatingPillPosition)
     local targetBgAlpha = transparentBgEnabled and 0.22 or 0
+
+    if animationsDisabled then
+        UI.FloatingPill.AnchorPoint = anchor
+        UI.FloatingPill.Position = targetPos
+        UI.PillScale.Scale = 1
+        UI.FloatingPill.BackgroundTransparency = targetBgAlpha
+        UI.PillStroke.Transparency = 0
+        UI.PillIcon.ImageTransparency = 0
+        UI.PillText.TextTransparency = 0
+        UI.FloatingPill.Visible = true
+        return mySeq
+    end
 
     UI.FloatingPill.AnchorPoint = anchor
     UI.FloatingPill.Position = UDim2.new(
@@ -2583,7 +2730,7 @@ local function HideFloatingPillAnimated(instant)
     local mySeq = pillAnimSeq
     CancelPillTweens()
 
-    if instant or not UI.FloatingPill.Visible then
+    if instant or animationsDisabled or not UI.FloatingPill.Visible then
         UI.FloatingPill.Visible = false
         UI.PillScale.Scale = 1
         UI.FloatingPill.BackgroundTransparency = transparentBgEnabled and 0.22 or 0
@@ -2671,29 +2818,43 @@ local function ToggleGuiState()
     end
 
     if isGuiVisible then
-        HideFloatingPillAnimated(false)
+        HideFloatingPillAnimated(animationsDisabled)
         UI.MainFrame.Visible = true
-        local tw = TweenService:Create(UI.UIScale, TWEEN_SPRING, {
-            Scale = isWindowMaximized and 1 or targetScaleValue
-        })
-        activeMainScaleTween = tw
-        tw:Play()
+        local goalScale = isWindowMaximized and 1 or targetScaleValue
+        if animationsDisabled then
+            UI.UIScale.Scale = goalScale
+        else
+            local tw = TweenService:Create(UI.UIScale, TWEEN_SPRING, {
+                Scale = goalScale
+            })
+            activeMainScaleTween = tw
+            tw:Play()
+        end
         if Winter3D and Winter3D.SyncGiftVisibility then
             Winter3D.SyncGiftVisibility()
         end
     else
+        if isSearchOpen and CloseSearchOverlay then
+            CloseSearchOverlay(true)
+        end
         if Winter3D and Winter3D.SyncGiftVisibility then
             Winter3D.SyncGiftVisibility()
         end
-        local shrink = TweenService:Create(UI.UIScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.01})
-        activeMainScaleTween = shrink
-        shrink:Play()
-        shrink.Completed:Connect(function()
-            if not isGuiVisible then
-                UI.MainFrame.Visible = false
-                ShowFloatingPillAnimated()
-            end
-        end)
+        if animationsDisabled then
+            UI.UIScale.Scale = isWindowMaximized and 1 or targetScaleValue
+            UI.MainFrame.Visible = false
+            ShowFloatingPillAnimated()
+        else
+            local shrink = TweenService:Create(UI.UIScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.01})
+            activeMainScaleTween = shrink
+            shrink:Play()
+            shrink.Completed:Connect(function()
+                if not isGuiVisible then
+                    UI.MainFrame.Visible = false
+                    ShowFloatingPillAnimated()
+                end
+            end)
+        end
     end
 end
 
@@ -2729,6 +2890,13 @@ TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcesse
             if type(cap.onCaptured) == "function" then
                 cap.onCaptured(newKey)
             end
+        end
+        return
+    end
+
+    if isSearchOpen and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Escape then
+        if CloseSearchOverlay then
+            CloseSearchOverlay(false)
         end
         return
     end
@@ -3260,12 +3428,14 @@ UI.TopBarDivider.Position = UDim2.new(0, 0, 1, -1)
 UI.TopBarDivider.Size = UDim2.new(1, 0, 0, 1)
 UI.TopBarDivider.ZIndex = 6
 
+local TOPBAR_RIGHT_RESERVE = 264
+
 UI.ActiveTabHeaderLabel = Instance.new("TextLabel")
 UI.ActiveTabHeaderLabel.Name = "ActiveTabHeaderLabel"
 UI.ActiveTabHeaderLabel.Parent = UI.TopBar
 UI.ActiveTabHeaderLabel.BackgroundTransparency = 1
 UI.ActiveTabHeaderLabel.Position = UDim2.new(0, 20, 0, 0)
-UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -340, 1, 0)
+UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(20 + TOPBAR_RIGHT_RESERVE), 1, 0)
 UI.ActiveTabHeaderLabel.Font = Enum.Font.GothamBold
 UI.ActiveTabHeaderLabel.Text = "Races"
 UI.ActiveTabHeaderLabel.TextColor3 = THEME.TextPrimary
@@ -3274,54 +3444,534 @@ UI.ActiveTabHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
 UI.ActiveTabHeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
 UI.ActiveTabHeaderLabel.ZIndex = 6
 
-UI.SearchBoxFrame = Instance.new("Frame")
-UI.SearchBoxFrame.Name = "SearchBoxFrame"
-UI.SearchBoxFrame.Parent = UI.TopBar
-UI.SearchBoxFrame.BackgroundColor3 = THEME.Card
-UI.SearchBoxFrame.AnchorPoint = Vector2.new(1, 0.5)
-UI.SearchBoxFrame.Position = UDim2.new(1, -124, 0.5, 0)
-UI.SearchBoxFrame.Size = UDim2.new(0, 190, 0, 30)
-UI.SearchBoxFrame.ZIndex = 6
+local topBarSystemItems = {}
+local topBarTooltips = {}
+local SyncSearchButtonState
+
+local function CreateTopBarDivider(name, rightOffset)
+    local sep = Instance.new("Frame")
+    sep.Name = name
+    sep.Parent = UI.TopBar
+    sep.BackgroundColor3 = THEME.Border
+    sep.BorderSizePixel = 0
+    sep.AnchorPoint = Vector2.new(1, 0.5)
+    sep.Position = UDim2.new(1, -rightOffset, 0.5, 0)
+    sep.Size = UDim2.new(0, 1, 0, 16)
+    sep.ZIndex = 6
+    return sep
+end
+
+local function AttachTopBarTooltip(btn, tooltipText)
+    if type(tooltipText) ~= "string" or tooltipText == "" then
+        return nil
+    end
+    local tipFrame = Instance.new("Frame")
+    tipFrame.Name = "Tooltip"
+    tipFrame.Parent = btn
+    tipFrame.BackgroundColor3 = THEME.Void
+    tipFrame.BorderSizePixel = 0
+    tipFrame.AnchorPoint = Vector2.new(0.5, 0)
+    tipFrame.Position = UDim2.new(0.5, 0, 1, 6)
+    tipFrame.Size = UDim2.new(0, 0, 0, 20)
+    tipFrame.AutomaticSize = Enum.AutomaticSize.X
+    tipFrame.Visible = false
+    tipFrame.ZIndex = 45
+
+    local tipCorner = Instance.new("UICorner")
+    tipCorner.CornerRadius = UDim.new(0, 5)
+    tipCorner.Parent = tipFrame
+
+    local tipStroke = Instance.new("UIStroke")
+    tipStroke.Color = THEME.BorderBright
+    tipStroke.Thickness = 1
+    tipStroke.Transparency = 0.25
+    tipStroke.Parent = tipFrame
+
+    local tipPad = Instance.new("UIPadding")
+    tipPad.PaddingLeft = UDim.new(0, 7)
+    tipPad.PaddingRight = UDim.new(0, 7)
+    tipPad.Parent = tipFrame
+
+    local tipLabel = Instance.new("TextLabel")
+    tipLabel.Parent = tipFrame
+    tipLabel.BackgroundTransparency = 1
+    tipLabel.Size = UDim2.new(0, 0, 1, 0)
+    tipLabel.AutomaticSize = Enum.AutomaticSize.X
+    tipLabel.Font = Enum.Font.GothamMedium
+    tipLabel.Text = tooltipText
+    tipLabel.TextColor3 = THEME.TextPrimary
+    tipLabel.TextSize = 10
+    tipLabel.ZIndex = 46
+
+    table.insert(topBarTooltips, {
+        Frame = tipFrame,
+        Stroke = tipStroke,
+        Label = tipLabel,
+    })
+
+    return tipFrame
+end
+
+local function CreateTopBarSystemButton(name, targetName, iconName, rightOffset, tooltipText)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Parent = UI.TopBar
+    btn.BackgroundColor3 = THEME.CardHover
+    btn.BackgroundTransparency = 1
+    btn.AnchorPoint = Vector2.new(1, 0.5)
+    btn.Position = UDim2.new(1, -rightOffset, 0.5, 0)
+    btn.Size = UDim2.new(0, 28, 0, 28)
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.ZIndex = 7
+    btn:SetAttribute("Selected", false)
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = btn
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = THEME.BorderBright
+    stroke.Thickness = 1
+    stroke.Transparency = 1
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = btn
+
+    local activeBar = Instance.new("Frame")
+    activeBar.Name = "ActiveBar"
+    activeBar.Parent = btn
+    activeBar.BackgroundColor3 = THEME.Accent
+    activeBar.BorderSizePixel = 0
+    activeBar.AnchorPoint = Vector2.new(0.5, 1)
+    activeBar.Position = UDim2.new(0.5, 0, 1, -2)
+    activeBar.Size = UDim2.new(0, 0, 0, 2)
+    activeBar.ZIndex = 8
+
+    local barCorner = Instance.new("UICorner")
+    barCorner.CornerRadius = UDim.new(1, 0)
+    barCorner.Parent = activeBar
+
+    local icon = IconEngine.Create(iconName, btn, 13, THEME.TextSecondary, 8)
+    icon.AnchorPoint = Vector2.new(0.5, 0.5)
+    icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+    local tooltip = AttachTopBarTooltip(btn, tooltipText)
+
+    btn.MouseEnter:Connect(function()
+        if tooltip then tooltip.Visible = true end
+        if not btn:GetAttribute("Selected") then
+            TweenService:Create(btn, TWEEN_FAST, {
+                BackgroundTransparency = 0,
+                BackgroundColor3 = THEME.CardHover
+            }):Play()
+            TweenService:Create(stroke, TWEEN_FAST, {
+                Color = THEME.BorderBright,
+                Transparency = 0.5
+            }):Play()
+            IconEngine.SetColor(icon, THEME.TextPrimary, true)
+        end
+    end)
+
+    btn.MouseLeave:Connect(function()
+        if tooltip then tooltip.Visible = false end
+        if not btn:GetAttribute("Selected") then
+            TweenService:Create(btn, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
+            TweenService:Create(stroke, TWEEN_FAST, {Transparency = 1}):Play()
+            IconEngine.SetColor(icon, THEME.TextSecondary, true)
+        end
+    end)
+
+    btn.MouseButton1Click:Connect(function()
+        if tooltip then tooltip.Visible = false end
+    end)
+
+    local entry = {
+        Name = targetName,
+        Button = btn,
+        Icon = icon,
+        Stroke = stroke,
+        ActiveBar = activeBar,
+        Tooltip = tooltip,
+    }
+    table.insert(topBarSystemItems, entry)
+    return btn, icon, stroke, activeBar
+end
+
+-- [ TOPBAR SEARCH ICON BUTTON + CENTER EXPANDING SEARCH OVERLAY ]
+UI.SearchBtn = Instance.new("TextButton")
+UI.SearchBtn.Name = "SearchBtn"
+UI.SearchBtn.Parent = UI.TopBar
+UI.SearchBtn.BackgroundColor3 = THEME.CardHover
+UI.SearchBtn.BackgroundTransparency = 1
+UI.SearchBtn.AnchorPoint = Vector2.new(1, 0.5)
+UI.SearchBtn.Position = UDim2.new(1, -224, 0.5, 0)
+UI.SearchBtn.Size = UDim2.new(0, 28, 0, 28)
+UI.SearchBtn.Text = ""
+UI.SearchBtn.AutoButtonColor = false
+UI.SearchBtn.ZIndex = 7
+UI.SearchBtn:SetAttribute("Selected", false)
 
 do
+    local SearchBtnCorner = Instance.new("UICorner")
+    SearchBtnCorner.CornerRadius = UDim.new(0, 6)
+    SearchBtnCorner.Parent = UI.SearchBtn
+end
+
+UI.SearchBtnStroke = Instance.new("UIStroke")
+UI.SearchBtnStroke.Color = THEME.BorderBright
+UI.SearchBtnStroke.Thickness = 1
+UI.SearchBtnStroke.Transparency = 1
+UI.SearchBtnStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+UI.SearchBtnStroke.Parent = UI.SearchBtn
+
+UI.SearchBtnIcon = IconEngine.Create("search", UI.SearchBtn, 13, THEME.TextSecondary, 8)
+UI.SearchBtnIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.SearchBtnIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+UI.SearchActiveDot = Instance.new("Frame")
+UI.SearchActiveDot.Name = "SearchActiveDot"
+UI.SearchActiveDot.Parent = UI.SearchBtn
+UI.SearchActiveDot.BackgroundColor3 = THEME.Accent
+UI.SearchActiveDot.BorderSizePixel = 0
+UI.SearchActiveDot.AnchorPoint = Vector2.new(1, 0)
+UI.SearchActiveDot.Position = UDim2.new(1, -4, 0, 4)
+UI.SearchActiveDot.Size = UDim2.new(0, 5, 0, 5)
+UI.SearchActiveDot.Visible = false
+UI.SearchActiveDot.ZIndex = 9
+
+do
+    local dotCorner = Instance.new("UICorner")
+    dotCorner.CornerRadius = UDim.new(1, 0)
+    dotCorner.Parent = UI.SearchActiveDot
+end
+
+local searchBtnTooltip = AttachTopBarTooltip(UI.SearchBtn, "Search")
+
+UI.SearchOverlay = Instance.new("Frame")
+UI.SearchOverlay.Name = "SearchOverlay"
+UI.SearchOverlay.Parent = UI.MainFrame
+UI.SearchOverlay.BackgroundTransparency = 1
+UI.SearchOverlay.BorderSizePixel = 0
+UI.SearchOverlay.Size = UDim2.new(1, 0, 1, 0)
+UI.SearchOverlay.Visible = false
+UI.SearchOverlay.ZIndex = 80
+
+UI.SearchBackdrop = Instance.new("TextButton")
+UI.SearchBackdrop.Name = "SearchBackdrop"
+UI.SearchBackdrop.Parent = UI.SearchOverlay
+UI.SearchBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+UI.SearchBackdrop.BackgroundTransparency = 1
+UI.SearchBackdrop.BorderSizePixel = 0
+UI.SearchBackdrop.Size = UDim2.new(1, 0, 1, 0)
+UI.SearchBackdrop.Text = ""
+UI.SearchBackdrop.AutoButtonColor = false
+UI.SearchBackdrop.Active = true
+UI.SearchBackdrop.ZIndex = 80
+
+do
+    local backdropCorner = Instance.new("UICorner")
+    backdropCorner.CornerRadius = UDim.new(0, WINDOW_RADIUS)
+    backdropCorner.Parent = UI.SearchBackdrop
+end
+
+UI.SearchBoxFrame = Instance.new("Frame")
+UI.SearchBoxFrame.Name = "SearchBoxFrame"
+UI.SearchBoxFrame.Parent = UI.SearchOverlay
+UI.SearchBoxFrame.BackgroundColor3 = THEME.Sidebar
+UI.SearchBoxFrame.BackgroundTransparency = 0
+UI.SearchBoxFrame.BorderSizePixel = 0
+UI.SearchBoxFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.SearchBoxFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+UI.SearchBoxFrame.Size = UDim2.new(0.64, 0, 0, 48)
+UI.SearchBoxFrame.Active = true
+UI.SearchBoxFrame.ZIndex = 82
+
+do
+    local SearchSizeLimit = Instance.new("UISizeConstraint")
+    SearchSizeLimit.MinSize = Vector2.new(260, 48)
+    SearchSizeLimit.MaxSize = Vector2.new(440, 48)
+    SearchSizeLimit.Parent = UI.SearchBoxFrame
+
     local SearchCorner = Instance.new("UICorner")
-    SearchCorner.CornerRadius = UDim.new(0, 7)
+    SearchCorner.CornerRadius = UDim.new(0, 12)
     SearchCorner.Parent = UI.SearchBoxFrame
 end
 
+UI.SearchScale = Instance.new("UIScale")
+UI.SearchScale.Name = "SearchScale"
+UI.SearchScale.Scale = 1
+UI.SearchScale.Parent = UI.SearchBoxFrame
+
 UI.SearchStroke = Instance.new("UIStroke")
-UI.SearchStroke.Color = THEME.Border
-UI.SearchStroke.Thickness = 1
+UI.SearchStroke.Color = THEME.Accent
+UI.SearchStroke.Thickness = 1.2
+UI.SearchStroke.Transparency = 0.2
+UI.SearchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 UI.SearchStroke.Parent = UI.SearchBoxFrame
 
-UI.SearchIcon = IconEngine.Create("search", UI.SearchBoxFrame, 13, THEME.TextMuted, 7)
+UI.SearchIcon = IconEngine.Create("search", UI.SearchBoxFrame, 15, THEME.Accent, 83)
 UI.SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
-UI.SearchIcon.Position = UDim2.new(0, 10, 0.5, 0)
+UI.SearchIcon.Position = UDim2.new(0, 16, 0.5, 0)
 
 UI.SearchInput = Instance.new("TextBox")
 UI.SearchInput.Name = "SearchInput"
 UI.SearchInput.Parent = UI.SearchBoxFrame
 UI.SearchInput.BackgroundTransparency = 1
-UI.SearchInput.Position = UDim2.new(0, 29, 0, 0)
-UI.SearchInput.Size = UDim2.new(1, -36, 1, 0)
-UI.SearchInput.Font = Enum.Font.Gotham
-UI.SearchInput.PlaceholderText = "Search..."
+UI.SearchInput.Position = UDim2.new(0, 40, 0, 0)
+UI.SearchInput.Size = UDim2.new(1, -84, 1, 0)
+UI.SearchInput.Font = Enum.Font.GothamMedium
+UI.SearchInput.PlaceholderText = "Search features, games, emotes..."
 UI.SearchInput.PlaceholderColor3 = THEME.TextMuted
 UI.SearchInput.Text = ""
 UI.SearchInput.TextColor3 = THEME.TextPrimary
-UI.SearchInput.TextSize = 11
+UI.SearchInput.TextSize = 13
 UI.SearchInput.TextXAlignment = Enum.TextXAlignment.Left
 UI.SearchInput.ClearTextOnFocus = false
-UI.SearchInput.ZIndex = 7
+UI.SearchInput.ZIndex = 83
+
+UI.SearchClearBtn = Instance.new("TextButton")
+UI.SearchClearBtn.Name = "SearchClearBtn"
+UI.SearchClearBtn.Parent = UI.SearchBoxFrame
+UI.SearchClearBtn.BackgroundColor3 = THEME.Elevated
+UI.SearchClearBtn.BorderSizePixel = 0
+UI.SearchClearBtn.AnchorPoint = Vector2.new(1, 0.5)
+UI.SearchClearBtn.Position = UDim2.new(1, -42, 0.5, 0)
+UI.SearchClearBtn.Size = UDim2.new(0, 40, 0, 24)
+UI.SearchClearBtn.Font = Enum.Font.GothamBold
+UI.SearchClearBtn.Text = "Clear"
+UI.SearchClearBtn.TextColor3 = THEME.TextSecondary
+UI.SearchClearBtn.TextSize = 10
+UI.SearchClearBtn.AutoButtonColor = false
+UI.SearchClearBtn.Visible = false
+UI.SearchClearBtn.ZIndex = 83
+
+do
+    local clearCorner = Instance.new("UICorner")
+    clearCorner.CornerRadius = UDim.new(0, 6)
+    clearCorner.Parent = UI.SearchClearBtn
+end
+
+UI.SearchCloseBtn = Instance.new("TextButton")
+UI.SearchCloseBtn.Name = "SearchCloseBtn"
+UI.SearchCloseBtn.Parent = UI.SearchBoxFrame
+UI.SearchCloseBtn.BackgroundColor3 = THEME.CardHover
+UI.SearchCloseBtn.BackgroundTransparency = 1
+UI.SearchCloseBtn.BorderSizePixel = 0
+UI.SearchCloseBtn.AnchorPoint = Vector2.new(1, 0.5)
+UI.SearchCloseBtn.Position = UDim2.new(1, -10, 0.5, 0)
+UI.SearchCloseBtn.Size = UDim2.new(0, 26, 0, 26)
+UI.SearchCloseBtn.Text = ""
+UI.SearchCloseBtn.AutoButtonColor = false
+UI.SearchCloseBtn.ZIndex = 83
+
+do
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0, 6)
+    closeCorner.Parent = UI.SearchCloseBtn
+end
+
+UI.SearchCloseIcon = IconEngine.Create("close", UI.SearchCloseBtn, 11, THEME.TextSecondary, 84)
+UI.SearchCloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.SearchCloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+local searchAnimSeq = 0
+
+SyncSearchButtonState = function(animated)
+    local hasQuery = (UI.SearchInput and UI.SearchInput.Text ~= "")
+    if UI.SearchActiveDot then
+        UI.SearchActiveDot.Visible = hasQuery and not isSearchOpen
+        UI.SearchActiveDot.BackgroundColor3 = THEME.Accent
+    end
+    if UI.SearchClearBtn then
+        UI.SearchClearBtn.Visible = hasQuery
+    end
+    if UI.SearchInput then
+        UI.SearchInput.Size = UDim2.new(1, hasQuery and -130 or -84, 1, 0)
+    end
+    if UI.SearchBtn then
+        UI.SearchBtn:SetAttribute("Selected", isSearchOpen)
+        local active = isSearchOpen or hasQuery
+        local doAnim = (animated == true) and (not animationsDisabled)
+        local bgProps = {
+            BackgroundTransparency = isSearchOpen and (transparentBgEnabled and 0.24 or 0) or 1,
+            BackgroundColor3 = isSearchOpen and THEME.ActiveTab or THEME.CardHover,
+        }
+        local strokeProps = {
+            Color = isSearchOpen and THEME.Accent or THEME.BorderBright,
+            Transparency = isSearchOpen and 0.25 or 1,
+        }
+        if doAnim then
+            TweenService:Create(UI.SearchBtn, TWEEN_FAST, bgProps):Play()
+            TweenService:Create(UI.SearchBtnStroke, TWEEN_FAST, strokeProps):Play()
+        else
+            UI.SearchBtn.BackgroundTransparency = bgProps.BackgroundTransparency
+            UI.SearchBtn.BackgroundColor3 = bgProps.BackgroundColor3
+            UI.SearchBtnStroke.Color = strokeProps.Color
+            UI.SearchBtnStroke.Transparency = strokeProps.Transparency
+        end
+        IconEngine.SetColor(UI.SearchBtnIcon, active and THEME.Accent or THEME.TextSecondary, doAnim)
+    end
+end
+
+local function OpenSearchOverlay()
+    if isSearchOpen then
+        if UI.SearchInput and UI.SearchInput.Parent then
+            UI.SearchInput:CaptureFocus()
+        end
+        return
+    end
+    isSearchOpen = true
+    searchAnimSeq = searchAnimSeq + 1
+    if searchBtnTooltip then searchBtnTooltip.Visible = false end
+
+    UI.SearchBoxFrame.BackgroundColor3 = THEME.Sidebar
+    UI.SearchBoxFrame.BackgroundTransparency = transparentBgEnabled and 0.08 or 0
+    UI.SearchStroke.Color = THEME.Accent
+    IconEngine.SetColor(UI.SearchIcon, THEME.Accent, false)
+    UI.SearchOverlay.Visible = true
+    SyncSearchButtonState(true)
+
+    if animationsDisabled then
+        UI.SearchBackdrop.BackgroundTransparency = 0.48
+        UI.SearchScale.Scale = 1
+        UI.SearchBoxFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+    else
+        UI.SearchBackdrop.BackgroundTransparency = 1
+        UI.SearchScale.Scale = 0.80
+        UI.SearchBoxFrame.Position = UDim2.new(0.5, 0, 0.5, -14)
+        TweenService:Create(UI.SearchBackdrop, TWEEN_SMOOTH, {BackgroundTransparency = 0.48}):Play()
+        TweenService:Create(UI.SearchScale, TWEEN_SPRING, {Scale = 1}):Play()
+        TweenService:Create(UI.SearchBoxFrame, TWEEN_SMOOTH, {Position = UDim2.new(0.5, 0, 0.5, 0)}):Play()
+    end
+
+    task.defer(function()
+        if isSearchOpen and UI.SearchInput and UI.SearchInput.Parent then
+            UI.SearchInput:CaptureFocus()
+        end
+    end)
+end
+
+CloseSearchOverlay = function(instant)
+    if not isSearchOpen then return end
+    isSearchOpen = false
+    searchAnimSeq = searchAnimSeq + 1
+    local mySeq = searchAnimSeq
+
+    if UI.SearchInput and UI.SearchInput:IsFocused() then
+        UI.SearchInput:ReleaseFocus()
+    end
+    SyncSearchButtonState(not instant)
+
+    if instant or animationsDisabled then
+        UI.SearchOverlay.Visible = false
+        UI.SearchBackdrop.BackgroundTransparency = 1
+        UI.SearchScale.Scale = 1
+        UI.SearchBoxFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        return
+    end
+
+    TweenService:Create(UI.SearchScale, TWEEN_FAST, {Scale = 0.88}):Play()
+    TweenService:Create(UI.SearchBoxFrame, TWEEN_FAST, {Position = UDim2.new(0.5, 0, 0.5, -10)}):Play()
+    local fade = TweenService:Create(UI.SearchBackdrop, TWEEN_FAST, {BackgroundTransparency = 1})
+    fade:Play()
+    fade.Completed:Connect(function()
+        if mySeq == searchAnimSeq and not isSearchOpen and UI.SearchOverlay then
+            UI.SearchOverlay.Visible = false
+            UI.SearchScale.Scale = 1
+            UI.SearchBoxFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
+    end)
+end
+
+local function ToggleSearchOverlay()
+    if isSearchOpen then
+        CloseSearchOverlay(false)
+    else
+        OpenSearchOverlay()
+    end
+end
+
+UI.SearchBtn.MouseEnter:Connect(function()
+    if searchBtnTooltip and not isSearchOpen then
+        searchBtnTooltip.Visible = true
+    end
+    if not isSearchOpen then
+        TweenService:Create(UI.SearchBtn, TWEEN_FAST, {
+            BackgroundTransparency = 0,
+            BackgroundColor3 = THEME.CardHover
+        }):Play()
+        TweenService:Create(UI.SearchBtnStroke, TWEEN_FAST, {
+            Color = THEME.BorderBright,
+            Transparency = 0.5
+        }):Play()
+        IconEngine.SetColor(UI.SearchBtnIcon, THEME.TextPrimary, true)
+    end
+end)
+
+UI.SearchBtn.MouseLeave:Connect(function()
+    if searchBtnTooltip then searchBtnTooltip.Visible = false end
+    if not isSearchOpen then
+        SyncSearchButtonState(true)
+    end
+end)
+
+UI.SearchBtn.MouseButton1Click:Connect(ToggleSearchOverlay)
+UI.SearchBackdrop.MouseButton1Click:Connect(function()
+    CloseSearchOverlay(false)
+end)
+UI.SearchCloseBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.SearchCloseBtn, TWEEN_FAST, {
+        BackgroundTransparency = 0,
+        BackgroundColor3 = THEME.CardHover
+    }):Play()
+    IconEngine.SetColor(UI.SearchCloseIcon, THEME.TextPrimary, true)
+end)
+UI.SearchCloseBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.SearchCloseBtn, TWEEN_FAST, {BackgroundTransparency = 1}):Play()
+    IconEngine.SetColor(UI.SearchCloseIcon, THEME.TextSecondary, true)
+end)
+UI.SearchCloseBtn.MouseButton1Click:Connect(function()
+    CloseSearchOverlay(false)
+end)
+UI.SearchClearBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.SearchClearBtn, TWEEN_FAST, {
+        BackgroundColor3 = THEME.CardHover,
+        TextColor3 = THEME.TextPrimary
+    }):Play()
+end)
+UI.SearchClearBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.SearchClearBtn, TWEEN_FAST, {
+        BackgroundColor3 = THEME.Elevated,
+        TextColor3 = THEME.TextSecondary
+    }):Play()
+end)
+UI.SearchClearBtn.MouseButton1Click:Connect(function()
+    UI.SearchInput.Text = ""
+    SyncSearchButtonState(true)
+    if isSearchOpen and UI.SearchInput and UI.SearchInput.Parent then
+        UI.SearchInput:CaptureFocus()
+    end
+end)
 
 UI.SearchInput.Focused:Connect(function()
-    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.BorderBright}):Play()
-    IconEngine.SetColor(UI.SearchIcon, THEME.TextPrimary, true)
+    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.Accent, Transparency = 0.1}):Play()
+    IconEngine.SetColor(UI.SearchIcon, THEME.Accent, true)
 end)
-UI.SearchInput.FocusLost:Connect(function()
-    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.Border}):Play()
-    IconEngine.SetColor(UI.SearchIcon, THEME.TextMuted, true)
+UI.SearchInput.FocusLost:Connect(function(enterPressed)
+    TweenService:Create(UI.SearchStroke, TWEEN_FAST, {Color = THEME.BorderBright, Transparency = 0.25}):Play()
+    if enterPressed and isSearchOpen then
+        CloseSearchOverlay(false)
+    end
 end)
+
+UI.TopBarSearchSep = CreateTopBarDivider("TopBarSearchSep", 216)
+
+-- [ TOPBAR PERMANENT SYSTEM ICON BUTTONS ]
+UI.TopBarGamesBtn, UI.TopBarGamesIcon, UI.TopBarGamesStroke = CreateTopBarSystemButton("TopBarGamesBtn", "Supported Games", "games", 182, "Supported Games")
+UI.TopBarEmotesBtn, UI.TopBarEmotesIcon, UI.TopBarEmotesStroke = CreateTopBarSystemButton("TopBarEmotesBtn", "Emotes", "emotes", 150, "Emotes")
+UI.TopBarSettingsBtn, UI.TopBarSettingsIcon, UI.TopBarSettingsStroke = CreateTopBarSystemButton("TopBarSettingsBtn", "Settings", "settings", 118, "Settings")
+
+UI.TopBarControlSep = CreateTopBarDivider("TopBarControlSep", 110)
 
 local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     local btn = Instance.new("TextButton")
@@ -3381,9 +4031,9 @@ local function CreateWindowControl(name, iconName, rightOffset, isDanger)
     return btn, icon, stroke
 end
 
-UI.MinimizeBtn, UI.MinimizeIcon, UI.MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 82, false)
-UI.MaximizeBtn, UI.MaximizeIcon, UI.MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 48, false)
-UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "close", 14, true)
+UI.MinimizeBtn, UI.MinimizeIcon, UI.MinimizeStroke = CreateWindowControl("MinimizeBtn", "minimize", 76, false)
+UI.MaximizeBtn, UI.MaximizeIcon, UI.MaximizeStroke = CreateWindowControl("MaximizeBtn", "maximize", 44, false)
+UI.CloseBtn, UI.CloseIcon, UI.CloseStroke = CreateWindowControl("CloseBtn", "close", 12, true)
 
 UI.MinimizeBtn.MouseButton1Click:Connect(ToggleGuiState)
 UI.CloseBtn.MouseButton1Click:Connect(ToggleGuiState)
@@ -3393,17 +4043,17 @@ UpdateResponsiveTopBar = function(animated)
     local topBarW = isWindowMaximized
         and (GetViewportSize().X - 20 - sw)
         or (savedWindowSize.X.Offset - sw)
-    local searchW = math.clamp(math.floor(topBarW - 255), 110, 210)
-    if animated then
-        TweenService:Create(UI.SearchBoxFrame, TWEEN_SMOOTH, {
-            Size = UDim2.new(0, searchW, 0, 30)
-        }):Play()
+    local leftPad = (topBarW < 390) and 14 or 20
+    local targetPos = UDim2.new(0, leftPad, 0, 0)
+    local targetSize = UDim2.new(1, -(leftPad + TOPBAR_RIGHT_RESERVE), 1, 0)
+    if animated and not animationsDisabled then
         TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_SMOOTH, {
-            Size = UDim2.new(1, -(150 + searchW), 1, 0)
+            Position = targetPos,
+            Size = targetSize,
         }):Play()
     else
-        UI.SearchBoxFrame.Size = UDim2.new(0, searchW, 0, 30)
-        UI.ActiveTabHeaderLabel.Size = UDim2.new(1, -(150 + searchW), 1, 0)
+        UI.ActiveTabHeaderLabel.Position = targetPos
+        UI.ActiveTabHeaderLabel.Size = targetSize
     end
 end
 UpdateResponsiveTopBar()
@@ -3433,6 +4083,18 @@ local function animateMaximizeIcon(iconName, rotateFrom)
     maximizeIconSeq = maximizeIconSeq + 1
     local mySeq = maximizeIconSeq
     local oldIcon = UI.MaximizeIcon
+
+    if animationsDisabled then
+        if oldIcon and oldIcon.Parent then
+            oldIcon:Destroy()
+        end
+        local newIcon = IconEngine.Create(iconName, UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
+        newIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+        newIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        newIcon.Rotation = 0
+        UI.MaximizeIcon = newIcon
+        return
+    end
 
     if oldIcon and oldIcon.Parent then
         local oldScale = oldIcon:FindFirstChildWhichIsA("UIScale")
@@ -3503,7 +4165,7 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
     local topBarW = isWindowMaximized
         and (GetViewportSize().X - 20 - sw)
         or (savedWindowSize.X.Offset - sw)
-    local targetSearchW = math.clamp(math.floor(topBarW - 255), 110, 210)
+    local leftPad = (topBarW < 390) and 14 or 20
 
     local twFrame = TweenService:Create(UI.MainFrame, TWEEN_MAXIMIZE, {
         Size = goalSize,
@@ -3512,33 +4174,31 @@ UI.MaximizeBtn.MouseButton1Click:Connect(function()
     local twScale = TweenService:Create(UI.UIScale, TWEEN_MAXIMIZE, {
         Scale = goalScale,
     })
-    local twSearch = TweenService:Create(UI.SearchBoxFrame, TWEEN_MAXIMIZE, {
-        Size = UDim2.new(0, targetSearchW, 0, 30),
-    })
     local twHeader = TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_MAXIMIZE, {
-        Size = UDim2.new(1, -(150 + targetSearchW), 1, 0),
+        Position = UDim2.new(0, leftPad, 0, 0),
+        Size = UDim2.new(1, -(leftPad + TOPBAR_RIGHT_RESERVE), 1, 0),
     })
 
     table.insert(activeMaximizeTweens, twFrame)
     table.insert(activeMaximizeTweens, twScale)
-    table.insert(activeMaximizeTweens, twSearch)
     table.insert(activeMaximizeTweens, twHeader)
 
     twFrame:Play()
     twScale:Play()
-    twSearch:Play()
     twHeader:Play()
 
     animateMaximizeIcon(nextIconName, rotDir)
 
     -- Subtle button press feedback
-    local btnScale = UI.MaximizeBtn:FindFirstChildWhichIsA("UIScale")
-    if not btnScale then
-        btnScale = Instance.new("UIScale")
-        btnScale.Parent = UI.MaximizeBtn
+    if not animationsDisabled then
+        local btnScale = UI.MaximizeBtn:FindFirstChildWhichIsA("UIScale")
+        if not btnScale then
+            btnScale = Instance.new("UIScale")
+            btnScale.Parent = UI.MaximizeBtn
+        end
+        btnScale.Scale = 0.86
+        TweenService:Create(btnScale, TWEEN_SPRING, { Scale = 1 }):Play()
     end
-    btnScale.Scale = 0.86
-    TweenService:Create(btnScale, TWEEN_SPRING, { Scale = 1 }):Play()
 end)
 
 -- [ MAIN CONTENT CANVAS ]
@@ -3711,6 +4371,7 @@ SaveSettings = function()
         currentThemeName = currentThemeName,
         transparentBgEnabled = transparentBgEnabled,
         notificationsDisabled = notificationsDisabled,
+        animationsDisabled = animationsDisabled,
         windowToggleKey = windowToggleKey,
         floatingPillPosition = floatingPillPosition,
         winterState = winterState,
@@ -3750,6 +4411,12 @@ local tabContext = {
     end,
     SetNotificationsDisabled = function(disabled)
         SetNotificationsDisabled(disabled)
+    end,
+    AreAnimationsDisabled = function()
+        return animationsDisabled
+    end,
+    SetAnimationsDisabled = function(disabled)
+        SetAnimationsDisabled(disabled)
     end,
     GetFloatingPillPosition = function()
         return floatingPillPosition
@@ -3808,7 +4475,6 @@ local tabContext = {
 
 RegisteredTabs = {}
 CreateNavSectionTitle("Modules", 1)
-CreateNavSectionTitle("System", 10)
 
 local navItems = {}
 for _, tabKey in ipairs(TAB_ORDER) do
@@ -3816,8 +4482,10 @@ for _, tabKey in ipairs(TAB_ORDER) do
     if type(builder) == "function" then
         local tabConfig = builder(tabContext)
         RegisteredTabs[tabConfig.Name] = tabConfig
-        local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
-        table.insert(navItems, navItem)
+        if tabConfig.Group ~= "System" and not PERMANENT_SYSTEM_TABS[tabConfig.Name] then
+            local navItem = CreateNavItem(tabConfig.Name, tabConfig.Icon, tabConfig.Order)
+            table.insert(navItems, navItem)
+        end
     end
 end
 
@@ -3830,8 +4498,6 @@ for tabName, tabConfig in pairs(RegisteredTabs) do
         end
     end
 end
-
-local navGamesItem = CreateNavItem("Supported Games", "games", 11)
 
 local function ClearPageRows()
     for _, child in ipairs(UI.PageScroll:GetChildren()) do
@@ -5352,13 +6018,7 @@ end
 
 local function SetSidebarSelection(targetName)
     currentSidebarTarget = targetName
-    local allItems = {}
     for _, item in ipairs(navItems) do
-        table.insert(allItems, item)
-    end
-    table.insert(allItems, navGamesItem)
-
-    for _, item in ipairs(allItems) do
         local selected = (item.Name == targetName)
         item.Button:SetAttribute("Selected", selected)
         TweenService:Create(item.Button, TWEEN_FAST, {
@@ -5379,6 +6039,28 @@ local function SetSidebarSelection(targetName)
         if type(item.TintIcon) == "function" then
             item.TintIcon(selected and THEME.Accent or THEME.TextSecondary, true)
         else
+            IconEngine.SetColor(item.Icon, selected and THEME.Accent or THEME.TextSecondary, true)
+        end
+    end
+
+    if type(topBarSystemItems) == "table" then
+        for _, item in ipairs(topBarSystemItems) do
+            local selected = (item.Name == targetName)
+            item.Button:SetAttribute("Selected", selected)
+            TweenService:Create(item.Button, TWEEN_FAST, {
+                BackgroundTransparency = selected and (transparentBgEnabled and 0.24 or 0) or 1,
+                BackgroundColor3 = selected and THEME.ActiveTab or THEME.CardHover
+            }):Play()
+            TweenService:Create(item.Stroke, TWEEN_FAST, {
+                Color = selected and THEME.Accent or THEME.BorderBright,
+                Transparency = selected and 0.25 or 1
+            }):Play()
+            if item.ActiveBar then
+                TweenService:Create(item.ActiveBar, TWEEN_SMOOTH, {
+                    BackgroundColor3 = THEME.Accent,
+                    Size = selected and UDim2.new(0, 14, 0, 2) or UDim2.new(0, 0, 0, 2)
+                }):Play()
+            end
             IconEngine.SetColor(item.Icon, selected and THEME.Accent or THEME.TextSecondary, true)
         end
     end
@@ -5820,7 +6502,9 @@ local function CreateThemeAppearanceCard(definition, order)
         sc.Parent = btn
         btn.MouseEnter:Connect(function()
             if btn.Parent then
-                TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.022 }):Play()
+                if not animationsDisabled then
+                    TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.022 }):Play()
+                end
                 if not isSelected then
                     TweenService:Create(stroke, TWEEN_FAST, { Color = THEME.BorderBright }):Play()
                 end
@@ -5828,19 +6512,23 @@ local function CreateThemeAppearanceCard(definition, order)
         end)
         btn.MouseLeave:Connect(function()
             if btn.Parent then
-                TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                if animationsDisabled then
+                    sc.Scale = 1
+                else
+                    TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                end
                 if not isSelected then
                     TweenService:Create(stroke, TWEEN_FAST, { Color = THEME.Border }):Play()
                 end
             end
         end)
         btn.MouseButton1Down:Connect(function()
-            if btn.Parent then
+            if not animationsDisabled and btn.Parent then
                 TweenService:Create(sc, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.96 }):Play()
             end
         end)
         btn.MouseButton1Up:Connect(function()
-            if btn.Parent then
+            if not animationsDisabled and btn.Parent then
                 TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.022 }):Play()
             end
         end)
@@ -6087,6 +6775,10 @@ ShowPage = function(pageName)
     local tabConfig = RegisteredTabs[pageName]
     if not tabConfig then return end
 
+    if isSearchOpen and CloseSearchOverlay then
+        CloseSearchOverlay(false)
+    end
+
     activePage = pageName
     if isGamesPanelOpen and ToggleGamesPanel then
         ToggleGamesPanel(false)
@@ -6103,10 +6795,14 @@ ShowPage = function(pageName)
     RenderCurrentPage(UI.SearchInput.Text)
 
     local targetPosition = UDim2.new(0, 22, 0, 54)
-    UI.PageScroll.Position = UDim2.new(0, 22, 0, 64)
-    TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
-        Position = targetPosition
-    }):Play()
+    if animationsDisabled then
+        UI.PageScroll.Position = targetPosition
+    else
+        UI.PageScroll.Position = UDim2.new(0, 22, 0, 64)
+        TweenService:Create(UI.PageScroll, TWEEN_SMOOTH, {
+            Position = targetPosition
+        }):Play()
+    end
 
     if pageName == "Emotes" and EmotesIntegration.Load and not _G.YanzHubEmotesActive then
         EmotesIntegration.Load()
@@ -6399,7 +7095,9 @@ local function LoadGamesFromAPI(forceRefresh)
 end
 
 UI.RefreshBtn.MouseButton1Click:Connect(function()
-    TweenService:Create(UI.RefreshIcon, TWEEN_SMOOTH, {Rotation = UI.RefreshIcon.Rotation + 360}):Play()
+    if not animationsDisabled then
+        TweenService:Create(UI.RefreshIcon, TWEEN_SMOOTH, {Rotation = UI.RefreshIcon.Rotation + 360}):Play()
+    end
     LoadGamesFromAPI(true)
     ShowNotification("Refreshing supported games list...", "Directory")
 end)
@@ -6409,9 +7107,16 @@ ToggleGamesPanel = function(forceState)
     if nextState == isGamesPanelOpen then return end
     isGamesPanelOpen = nextState
 
+    if isSearchOpen and CloseSearchOverlay then
+        CloseSearchOverlay(false)
+    end
+
     if isGamesPanelOpen then
         UI.PageHeaderBlock.Visible = false
         UI.PageScroll.Visible = false
+        if EmotesIntegration.SetVisible then
+            EmotesIntegration.SetVisible(false)
+        end
         UI.GamesPanel.Visible = true
         UI.ActiveTabHeaderLabel.Text = "Supported Games"
         SetSidebarSelection("Supported Games")
@@ -6422,6 +7127,9 @@ ToggleGamesPanel = function(forceState)
     else
         UI.PageHeaderBlock.Visible = true
         UI.PageScroll.Visible = (activePage ~= "Emotes")
+        if activePage == "Emotes" and EmotesIntegration.SetVisible then
+            EmotesIntegration.SetVisible(true)
+        end
         local slideOut = TweenService:Create(UI.GamesPanel, TWEEN_SMOOTH, {
             Position = UDim2.new(1, 16, 0, HEADER_HEIGHT)
         })
@@ -6434,17 +7142,34 @@ ToggleGamesPanel = function(forceState)
     end
 end
 
-navGamesItem.Button.MouseButton1Click:Connect(function()
-    ToggleGamesPanel(true)
-end)
+if UI.TopBarGamesBtn then
+    UI.TopBarGamesBtn.MouseButton1Click:Connect(function()
+        if isGamesPanelOpen and activePage and RegisteredTabs[activePage] then
+            ShowPage(activePage)
+        else
+            ToggleGamesPanel(true)
+        end
+    end)
+end
+if UI.TopBarEmotesBtn then
+    UI.TopBarEmotesBtn.MouseButton1Click:Connect(function()
+        ShowPage("Emotes")
+    end)
+end
+if UI.TopBarSettingsBtn then
+    UI.TopBarSettingsBtn.MouseButton1Click:Connect(function()
+        ShowPage("Settings")
+    end)
+end
 
 ApplySidebarState = function(collapsed, animated)
     isSidebarCollapsed = (collapsed == true)
     local targetW = GetCurrentSidebarWidth()
-    local animTween = animated and TWEEN_SMOOTH or TweenInfo.new(0)
+    local doAnim = (animated == true) and (not animationsDisabled)
+    local animTween = doAnim and TWEEN_SMOOTH or TweenInfo.new(0)
 
     local function setOrTween(obj, props)
-        if animated then
+        if doAnim then
             TweenService:Create(obj, animTween, props):Play()
         else
             for k, v in pairs(props) do
@@ -6471,7 +7196,7 @@ ApplySidebarState = function(collapsed, animated)
         })
     end
 
-    UpdateResponsiveTopBar(animated)
+    UpdateResponsiveTopBar(doAnim)
 
     -- Header branding collapse -> icon only
     UI.BrandTitle.Visible = not isSidebarCollapsed
@@ -6486,11 +7211,7 @@ ApplySidebarState = function(collapsed, animated)
     end
 
     -- Navigation tabs -> centered icon-only when collapsed
-    local allNav = {navGamesItem}
     for _, item in ipairs(navItems) do
-        table.insert(allNav, item)
-    end
-    for _, item in ipairs(allNav) do
         if item and item.Button and item.Icon then
             item.Label.Visible = not isSidebarCollapsed
             if isSidebarCollapsed then
@@ -6510,12 +7231,12 @@ ApplySidebarState = function(collapsed, animated)
     if isSidebarCollapsed then
         UI.SidebarToggleIcon.AnchorPoint = Vector2.new(0.5, 0.5)
         setOrTween(UI.SidebarToggleIcon, {Position = UDim2.new(0.5, 0, 0.5, 0)})
-        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.Accent, animated)
+        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.Accent, doAnim)
         UI.SidebarToggleArrow.Rotation = 0
     else
         UI.SidebarToggleIcon.AnchorPoint = Vector2.new(0, 0.5)
         setOrTween(UI.SidebarToggleIcon, {Position = UDim2.new(0, 12, 0.5, 0)})
-        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.TextSecondary, animated)
+        IconEngine.SetColor(UI.SidebarToggleIcon, THEME.TextSecondary, doAnim)
         UI.SidebarToggleArrow.Rotation = 180
     end
     setOrTween(UI.SidebarToggleBtn, {
@@ -6536,7 +7257,7 @@ ApplySidebarState = function(collapsed, animated)
     end
 
     if activePage == "Emotes" and EmotesIntegration.RefreshBrowser then
-        if animated then
+        if doAnim then
             task.delay(0.26, function()
                 if activePage == "Emotes" and EmotesIntegration.RefreshBrowser then
                     EmotesIntegration.RefreshBrowser()
@@ -6549,6 +7270,9 @@ ApplySidebarState = function(collapsed, animated)
 end
 
 TrackConnection(UI.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
+    if SyncSearchButtonState then
+        SyncSearchButtonState(true)
+    end
     if isGamesPanelOpen then
         RenderGameCards(UI.SearchInput.Text)
     elseif activePage == "Emotes" and EmotesIntegration.SetFilter then
@@ -8225,15 +8949,44 @@ local function SyncWindowSurfaces(animated)
     applyProp(UI.KeybindHintLabel, {TextColor3 = THEME.TextMuted})
 
     applyProp(UI.TopBarDivider, {BackgroundColor3 = THEME.Border})
+    if UI.TopBarControlSep then
+        applyProp(UI.TopBarControlSep, {BackgroundColor3 = THEME.Border})
+    end
+    if UI.TopBarSearchSep then
+        applyProp(UI.TopBarSearchSep, {BackgroundColor3 = THEME.Border})
+    end
     applyProp(UI.ActiveTabHeaderLabel, {TextColor3 = THEME.TextPrimary})
     applyProp(UI.SearchBoxFrame, {
-        BackgroundColor3 = THEME.Card,
-        BackgroundTransparency = cardAlpha
+        BackgroundColor3 = THEME.Sidebar,
+        BackgroundTransparency = isGlass and 0.08 or 0
     })
-    applyProp(UI.SearchStroke, {Color = THEME.Border})
-    IconEngine.SetColor(UI.SearchIcon, THEME.TextMuted, animated)
+    applyProp(UI.SearchStroke, {Color = isSearchOpen and THEME.Accent or THEME.BorderBright})
+    IconEngine.SetColor(UI.SearchIcon, THEME.Accent, animated)
     UI.SearchInput.PlaceholderColor3 = THEME.TextMuted
     applyProp(UI.SearchInput, {TextColor3 = THEME.TextPrimary})
+    if UI.SearchClearBtn then
+        applyProp(UI.SearchClearBtn, {
+            BackgroundColor3 = THEME.Elevated,
+            TextColor3 = THEME.TextSecondary
+        })
+    end
+    if UI.SearchCloseIcon then
+        IconEngine.SetColor(UI.SearchCloseIcon, THEME.TextSecondary, animated)
+    end
+    if SyncSearchButtonState then
+        SyncSearchButtonState(animated)
+    end
+    if type(topBarTooltips) == "table" then
+        for _, tip in ipairs(topBarTooltips) do
+            if tip and tip.Frame and tip.Label then
+                tip.Frame.BackgroundColor3 = THEME.Void
+                tip.Label.TextColor3 = THEME.TextPrimary
+                if tip.Stroke then
+                    tip.Stroke.Color = THEME.BorderBright
+                end
+            end
+        end
+    end
 
     IconEngine.SetColor(UI.MinimizeIcon, THEME.TextSecondary, animated)
     IconEngine.SetColor(UI.MaximizeIcon, THEME.TextSecondary, animated)
@@ -8400,6 +9153,11 @@ do
     if ui.DisableNotifications == true then
         toggleStates["Settings:Disable Notifications"] = true
         SetNotificationsDisabled(true, true)
+    end
+
+    if ui.DisableAnimations == true then
+        toggleStates["Settings:Disable GUI animations"] = true
+        SetAnimationsDisabled(true, true)
     end
 end
 
@@ -9785,22 +10543,26 @@ function EmotesIntegration.BuildAdapter()
         scale.Scale = 1
         scale.Parent = btn
         btn.MouseEnter:Connect(function()
-            if btn.Parent then
+            if not animationsDisabled and btn.Parent then
                 TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
             end
         end)
         btn.MouseLeave:Connect(function()
             if btn.Parent then
-                TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                if animationsDisabled then
+                    scale.Scale = 1
+                else
+                    TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                end
             end
         end)
         btn.MouseButton1Down:Connect(function()
-            if btn.Parent then
+            if not animationsDisabled and btn.Parent then
                 TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
             end
         end)
         btn.MouseButton1Up:Connect(function()
-            if btn.Parent then
+            if not animationsDisabled and btn.Parent then
                 TweenService:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
             end
         end)
@@ -10181,23 +10943,25 @@ function EmotesIntegration.BuildAdapter()
                 metaLbl.ZIndex = 10
 
                 local cardScale = Instance.new("UIScale")
-                cardScale.Scale = 0.88
+                cardScale.Scale = animationsDisabled and 1 or 0.88
                 cardScale.Parent = card
-                local staggerDelay = math.min((i - startIdx) * 0.018, 0.18)
-                task.delay(staggerDelay, function()
-                    if card and card.Parent and cardScale and cardScale.Parent then
-                        TweenService:Create(cardScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                            Scale = 1
-                        }):Play()
-                    end
-                end)
+                if not animationsDisabled then
+                    local staggerDelay = math.min((i - startIdx) * 0.018, 0.18)
+                    task.delay(staggerDelay, function()
+                        if card and card.Parent and cardScale and cardScale.Parent then
+                            TweenService:Create(cardScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                Scale = 1
+                            }):Play()
+                        end
+                    end)
+                end
 
                 local favScale = Instance.new("UIScale")
                 favScale.Scale = 1
                 favScale.Parent = favBtn
 
                 card.MouseEnter:Connect(function()
-                    if card.Parent and cardScale.Parent then
+                    if not animationsDisabled and card.Parent and cardScale.Parent then
                         TweenService:Create(cardScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.035 }):Play()
                     end
                     if tostring(browserState.playingId) ~= idStr then
@@ -10207,14 +10971,18 @@ function EmotesIntegration.BuildAdapter()
                 end)
                 card.MouseLeave:Connect(function()
                     if card.Parent and cardScale.Parent then
-                        TweenService:Create(cardScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                        if animationsDisabled then
+                            cardScale.Scale = 1
+                        else
+                            TweenService:Create(cardScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                        end
                     end
                     local activeNow = tostring(browserState.playingId) == idStr
                     TweenService:Create(card, TWEEN_FAST, { BackgroundColor3 = activeNow and THEME.CardHover or THEME.Card }):Play()
                     TweenService:Create(cardStroke, TWEEN_FAST, { Color = activeNow and THEME.Accent or THEME.Border }):Play()
                 end)
                 card.MouseButton1Down:Connect(function()
-                    if card.Parent and cardScale.Parent then
+                    if not animationsDisabled and card.Parent and cardScale.Parent then
                         TweenService:Create(cardScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
                     end
                 end)
@@ -10245,7 +11013,7 @@ function EmotesIntegration.BuildAdapter()
                 end)
 
                 favBtn.MouseButton1Click:Connect(function()
-                    if favScale and favScale.Parent then
+                    if not animationsDisabled and favScale and favScale.Parent then
                         favScale.Scale = 1.32
                         TweenService:Create(favScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
                     end
@@ -10602,6 +11370,7 @@ function YanzHubLibrary:ResetSettings()
     SetFloatingPillPosition("Top Center", true)
     SetTransparentBackground(false, true)
     SetNotificationsDisabled(false, true)
+    SetAnimationsDisabled(false, true)
     if Winter3D then
         Winter3D.SetSnowBankEnabled(false, true)
         Winter3D.SetSnowfallEnabled(false, true)
@@ -10633,7 +11402,7 @@ end
 
 function YanzHubLibrary:GetSettingsStatus()
     return {
-        Version = 5,
+        Version = 6,
         File = Assets.SETTINGS_FILE,
         CanRead = type(Assets.readfile) == "function",
         CanWrite = type(Assets.writefile) == "function",
@@ -10641,6 +11410,7 @@ function YanzHubLibrary:GetSettingsStatus()
         Theme = currentThemeName,
         ToggleKey = windowToggleKey.Name,
         FloatingPillPosition = floatingPillPosition,
+        DisableAnimations = animationsDisabled,
     }
 end
 
@@ -10662,25 +11432,15 @@ function YanzHubLibrary:CreateWindow(options)
     local clearDefaultTabs = options.ClearDefaultTabs == true
 
     if clearDefaultTabs then
-        local retainedNavItems = {}
         for index = #navItems, 1, -1 do
             local navItem = navItems[index]
-            if PERMANENT_SYSTEM_TABS[navItem.Name] and RegisteredTabs[navItem.Name] then
-                table.insert(retainedNavItems, navItem)
-            elseif navItem.Button then
+            if navItem and navItem.Button then
                 pcall(function()
                     navItem.Button:Destroy()
                 end)
             end
             navItems[index] = nil
         end
-
-        for _, navItem in ipairs(retainedNavItems) do
-            table.insert(navItems, navItem)
-        end
-        table.sort(navItems, function(a, b)
-            return (a.Button and a.Button.LayoutOrder or 0) < (b.Button and b.Button.LayoutOrder or 0)
-        end)
 
         for tabName in pairs(RegisteredTabs) do
             if not PERMANENT_SYSTEM_TABS[tabName] then
@@ -10689,17 +11449,10 @@ function YanzHubLibrary:CreateWindow(options)
         end
 
         for _, sectionLabel in ipairs(navSectionLabels) do
-            if sectionLabel.Name == "NavGroup_System" then
-                sectionLabel:SetAttribute("HiddenByClearDefault", false)
-                sectionLabel.Visible = not isSidebarCollapsed
-            elseif sectionLabel.Name == "NavGroup_Modules" then
+            if sectionLabel.Name == "NavGroup_Modules" then
                 sectionLabel:SetAttribute("HiddenByClearDefault", true)
                 sectionLabel.Visible = false
             end
-        end
-
-        if navGamesItem and navGamesItem.Button then
-            navGamesItem.Button.Visible = true
         end
 
         ClearPageRows()
@@ -10707,17 +11460,14 @@ function YanzHubLibrary:CreateWindow(options)
         currentSidebarTarget = nil
         UI.PageTitleLabel.Text = "Welcome"
         UI.ActiveTabHeaderLabel.Text = options.Name or "My Hub"
-    elseif navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
     end
 
-    -- Supported Games, Settings and Emotes are permanent sidebar entries; caller options cannot hide them.
-    if navGamesItem and navGamesItem.Button then
-        navGamesItem.Button.Visible = true
-    end
-    for _, navItem in ipairs(navItems) do
-        if PERMANENT_SYSTEM_TABS[navItem.Name] and navItem.Button then
-            navItem.Button.Visible = true
+    -- Supported Games, Settings and Emotes are permanent TopBar system entries; caller options cannot hide them.
+    if type(topBarSystemItems) == "table" then
+        for _, sysItem in ipairs(topBarSystemItems) do
+            if sysItem and sysItem.Button then
+                sysItem.Button.Visible = true
+            end
         end
     end
 

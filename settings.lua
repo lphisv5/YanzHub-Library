@@ -1,7 +1,7 @@
 local SettingsModule = {}
 
 SettingsModule.Version = "1.0.0"
-SettingsModule.SchemaVersion = 5
+SettingsModule.SchemaVersion = 6
 SettingsModule.SETTINGS_FILE = "YanzHub_Settings.json"
 SettingsModule.SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
 
@@ -202,6 +202,9 @@ function SettingsModule.Decode(raw, opts)
         if type(decoded.UI.DisableNotifications) == "boolean" then
             savedUI.DisableNotifications = decoded.UI.DisableNotifications
         end
+        if type(decoded.UI.DisableAnimations) == "boolean" then
+            savedUI.DisableAnimations = decoded.UI.DisableAnimations
+        end
         if SettingsModule.ResolveKeyCodeByName(decoded.UI.ToggleKey) then
             savedUI.ToggleKey = decoded.UI.ToggleKey
         end
@@ -357,6 +360,7 @@ function SettingsModule.Save(deps)
             CustomThemes = savedCustomThemes,
             TransparentBackground = deps.transparentBgEnabled == true,
             DisableNotifications = deps.notificationsDisabled == true,
+            DisableAnimations = deps.animationsDisabled == true,
             ToggleKey = (typeof(deps.windowToggleKey) == "EnumItem") and deps.windowToggleKey.Name or "RightShift",
             FloatingPillPosition = VALID_FLOATING_POSITIONS[deps.floatingPillPosition] and deps.floatingPillPosition or "Top Center",
             SnowBank = winterState.SnowBank == true,
@@ -456,6 +460,16 @@ function SettingsModule.BuildTab(ctx)
                 toggle = true,
                 onToggle = function(enabled)
                     ctx.SetNotificationsDisabled(enabled)
+                end,
+            },
+            {
+                title = "Disable GUI animations",
+                description = "Disable all GUI transitions, hover and motion animations",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetAnimationsDisabled) == "function" then
+                        ctx.SetAnimationsDisabled(enabled)
+                    end
                 end,
             },
             {
