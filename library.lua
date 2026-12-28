@@ -6802,8 +6802,18 @@ Winter3D = (function()
     local SNOWFALL_INTERVAL = 1 / 30
     local GIFT_INTERVAL = 1 / 35
     local SPARKLE_INTERVAL = 0.08
-    local GIFT_VP_W = 196
-    local GIFT_VP_H = 128
+    local GIFT_CAM_POS = Vector3.new(0, 0.42, 6.2)
+    local GIFT_CAM_LOOK = Vector3.new(0, -0.18, 0.4)
+    local GIFT_CAM_FOV = 34
+    local GIFT_TAN_HALF_FOV = math.tan(math.rad(GIFT_CAM_FOV * 0.5))
+    local GIFT_CAM_FORWARD = (GIFT_CAM_LOOK - GIFT_CAM_POS).Unit
+    local GIFT_ANCHOR_Y = -0.34
+    local GIFT_VP_H = 68
+    local GIFT_VP_WIDTHS = {
+        [1] = 60,
+        [2] = 88,
+        [3] = 116,
+    }
 
     local function createLayerViewport(name, zIndex)
         local vp = Instance.new("ViewportFrame")
@@ -6842,14 +6852,14 @@ Winter3D = (function()
     snowflakesViewport.ImageTransparency = 0.14
     local snowBorderViewport = createLayerViewport("WinterSnowBorder3D", 24)
 
-    -- External 3D Gift Boxes ViewportFrame (strictly outside MainFrame)
+    -- External 3D Gift Boxes ViewportFrame (strictly outside MainFrame, flush to selected corner)
     local giftViewport = Instance.new("ViewportFrame")
     giftViewport.Name = "WinterGiftBoxes3D"
     giftViewport.Parent = YanzHubUI
     giftViewport.BackgroundTransparency = 1
     giftViewport.BorderSizePixel = 0
     giftViewport.Position = UDim2.new(0, 0, 0, 0)
-    giftViewport.Size = UDim2.new(0, GIFT_VP_W, 0, GIFT_VP_H)
+    giftViewport.Size = UDim2.new(0, GIFT_VP_WIDTHS[3], 0, GIFT_VP_H)
     giftViewport.Active = false
     giftViewport.Selectable = false
     giftViewport.ClipsDescendants = true
@@ -6862,8 +6872,8 @@ Winter3D = (function()
     do
         local giftCam = Instance.new("Camera")
         giftCam.Name = "WinterGiftBoxes3D_Camera"
-        giftCam.FieldOfView = 40
-        giftCam.CFrame = CFrame.new(0, 0.35, 13.5)
+        giftCam.FieldOfView = GIFT_CAM_FOV
+        giftCam.CFrame = CFrame.lookAt(GIFT_CAM_POS, GIFT_CAM_LOOK)
         giftCam.Parent = giftViewport
         giftViewport.CurrentCamera = giftCam
     end
@@ -7465,7 +7475,7 @@ Winter3D = (function()
         local pad = makeEllipsoid(
             model,
             "GiftSnowPad_" .. idx,
-            Vector3.new(bw * 1.48, 0.24, bd * 1.38),
+            Vector3.new(bw * 1.26, 0.20, bd * 1.20),
             Color3.fromRGB(238, 246, 255),
             Enum.Material.SmoothPlastic,
             0
@@ -7511,7 +7521,7 @@ Winter3D = (function()
             baseParts = baseParts,
             lidParts = lidParts,
             sparkle = sparkle,
-            sparkleBase = Vector3.new(bw * 0.45, bh * 0.5 + lh + 0.45, 0.42),
+            sparkleBase = Vector3.new(bw * 0.42, bh * 0.5 + lh + 0.44, 0.36),
             cfg = cfg,
         }
     end
@@ -7522,21 +7532,21 @@ Winter3D = (function()
             boxColor = Color3.fromRGB(214, 48, 62),
             lidColor = Color3.fromRGB(232, 66, 80),
             ribbonColor = Color3.fromRGB(246, 202, 74),
-            yaw = -18, phase = 0.0, bobAmp = 0.14, speed = 2.6,
+            yaw = -14, phase = 0.0, bobAmp = 0.11, speed = 2.6,
         },
         {
             w = 1.18, h = 1.02, d = 1.18, lidH = 0.24, ribW = 0.18,
             boxColor = Color3.fromRGB(56, 134, 232),
             lidColor = Color3.fromRGB(76, 154, 248),
             ribbonColor = Color3.fromRGB(244, 248, 255),
-            yaw = 20, phase = 2.1, bobAmp = 0.12, speed = 2.9,
+            yaw = 16, phase = 2.1, bobAmp = 0.10, speed = 2.9,
         },
         {
             w = 0.96, h = 0.86, d = 0.96, lidH = 0.20, ribW = 0.16,
             boxColor = Color3.fromRGB(42, 178, 122),
             lidColor = Color3.fromRGB(60, 198, 140),
             ribbonColor = Color3.fromRGB(252, 212, 86),
-            yaw = -8, phase = 4.2, bobAmp = 0.11, speed = 3.2,
+            yaw = -8, phase = 4.2, bobAmp = 0.09, speed = 3.2,
         },
     }
 
@@ -7582,31 +7592,41 @@ Winter3D = (function()
 
         local mainPos = UI.MainFrame.AbsolutePosition
         local mainSize = UI.MainFrame.AbsoluteSize
-        local vpSize = GetViewportSize()
-        local uiScale = math.clamp(UI.UIScale and UI.UIScale.Scale or 1, 0.35, 1.2)
+        local hostPos = YanzHubUI.AbsolutePosition
+        local hostSize = YanzHubUI.AbsoluteSize
+        local vpFallback = GetViewportSize()
+        local screenW = (hostSize.X > 10) and hostSize.X or vpFallback.X
+        local screenH = (hostSize.Y > 10) and hostSize.Y or vpFallback.Y
 
-        local vpW = math.floor(GIFT_VP_W * uiScale + 0.5)
+        local relMainX = mainPos.X - hostPos.X
+        local relMainY = mainPos.Y - hostPos.Y
+
+        local uiScale = math.clamp(UI.UIScale and UI.UIScale.Scale or 1, 0.25, 1.25)
+        local baseW = GIFT_VP_WIDTHS[giftBoxCount] or GIFT_VP_WIDTHS[3]
+        local vpW = math.floor(baseW * uiScale + 0.5)
         local vpH = math.floor(GIFT_VP_H * uiScale + 0.5)
-        local gap = math.max(math.floor(4 * uiScale + 0.5), 2)
-        local vPad = math.floor(6 * uiScale)
+
+        local contactOverlapX = math.floor(8 * uiScale + 0.5)
+        local topAlignY = math.floor(15 * uiScale + 0.5)
+        local bottomAlignY = math.floor(58 * uiScale + 0.5)
 
         local xPos, yPos
         if giftBoxPosition == "Top Left" then
-            xPos = mainPos.X - gap - vpW
-            yPos = mainPos.Y - vPad
+            xPos = relMainX - vpW + contactOverlapX
+            yPos = relMainY - topAlignY
         elseif giftBoxPosition == "Top Right" then
-            xPos = mainPos.X + mainSize.X + gap
-            yPos = mainPos.Y - vPad
+            xPos = relMainX + mainSize.X - contactOverlapX
+            yPos = relMainY - topAlignY
         elseif giftBoxPosition == "Bottom Left" then
-            xPos = mainPos.X - gap - vpW
-            yPos = mainPos.Y + mainSize.Y - vpH + vPad
+            xPos = relMainX - vpW + contactOverlapX
+            yPos = relMainY + mainSize.Y - bottomAlignY
         else -- "Bottom Right"
-            xPos = mainPos.X + mainSize.X + gap
-            yPos = mainPos.Y + mainSize.Y - vpH + vPad
+            xPos = relMainX + mainSize.X - contactOverlapX
+            yPos = relMainY + mainSize.Y - bottomAlignY
         end
 
-        xPos = math.clamp(math.floor(xPos + 0.5), 4, math.max(4, math.floor(vpSize.X - vpW - 4)))
-        yPos = math.clamp(math.floor(yPos + 0.5), 4, math.max(4, math.floor(vpSize.Y - vpH - 4)))
+        xPos = math.clamp(math.floor(xPos + 0.5), 2, math.max(2, math.floor(screenW - vpW - 2)))
+        yPos = math.clamp(math.floor(yPos + 0.5), 2, math.max(2, math.floor(screenH - vpH - 2)))
 
         giftViewport.Size = UDim2.new(0, vpW, 0, vpH)
         giftViewport.Position = UDim2.new(0, xPos, 0, yPos)
@@ -7615,52 +7635,56 @@ Winter3D = (function()
     TrackConnection(UI.MainFrame:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateGiftViewportLayout))
     TrackConnection(UI.MainFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateGiftViewportLayout))
     TrackConnection(UI.UIScale:GetPropertyChangedSignal("Scale"):Connect(updateGiftViewportLayout))
+    TrackConnection(YanzHubUI:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateGiftViewportLayout))
+    TrackConnection(YanzHubUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateGiftViewportLayout))
 
-    local giftSlotLayouts = {
-        [1] = {
-            {x = 0.0, y = -0.32, z = 0.4},
-        },
-        [2] = {
-            {x = -0.78, y = -0.34, z = 0.2},
-            {x =  0.76, y = -0.44, z = 0.6},
-        },
-        [3] = {
-            {x = -1.28, y = -0.38, z = 0.15},
-            {x =  0.10, y = -0.26, z = 0.55},
-            {x =  1.28, y = -0.48, z = 0.85},
-        },
+    local giftSlotDpx = {
+        [1] = {27.5},
+        [2] = {29.0, 57.5},
+        [3] = {30.5, 59.0, 85.0},
+    }
+
+    local giftSlotMeta = {
+        {z = 0.26, yOff =  0.00},
+        {z = 0.56, yOff = -0.09},
+        {z = 0.80, yOff = -0.15},
     }
 
     local function animateGiftBoxes(t)
         local isLeft = (giftBoxPosition == "Top Left" or giftBoxPosition == "Bottom Left")
         local mirror = isLeft and -1 or 1
-        local verticalBias = (giftBoxPosition == "Top Left" or giftBoxPosition == "Top Right") and 0.48 or -0.38
-        local slots = giftSlotLayouts[giftBoxCount] or giftSlotLayouts[3]
+        local count = math.clamp(giftBoxCount or 3, 1, 3)
+        local vpW = GIFT_VP_WIDTHS[count] or GIFT_VP_WIDTHS[3]
+        local dpxList = giftSlotDpx[count] or giftSlotDpx[3]
 
-        for i = 1, giftBoxCount do
+        for i = 1, count do
             local gb = giftBoxes[i]
-            local slot = slots[i]
-            if gb and slot then
+            local slotDpx = dpxList[i]
+            local slotMeta = giftSlotMeta[i]
+            if gb and slotDpx and slotMeta then
                 local cfg = gb.cfg
-                local baseX = slot.x * mirror
-                local baseY = slot.y + verticalBias
+                local targetDpx = isLeft and (vpW - slotDpx) or slotDpx
+                local baseY = GIFT_ANCHOR_Y + slotMeta.yOff
+                local camDist = (Vector3.new(0, baseY, slotMeta.z) - GIFT_CAM_POS):Dot(GIFT_CAM_FORWARD)
+                local baseX = ((-vpW + 2 * targetDpx) * camDist * GIFT_TAN_HALF_FOV) / GIFT_VP_H
+
                 local phase = t * cfg.speed + cfg.phase
                 local sinVal = math.sin(phase)
                 local hop = math.max(0, sinVal) * cfg.bobAmp
-                local tiltZ = math.sin(t * (cfg.speed * 0.62) + cfg.phase) * math.rad(7)
+                local tiltZ = math.sin(t * (cfg.speed * 0.62) + cfg.phase) * math.rad(6) * mirror
                 local tiltX = math.cos(t * (cfg.speed * 0.55) + cfg.phase) * math.rad(4)
-                local yawRad = math.rad(cfg.yaw * mirror) + math.sin(t * 1.1 + cfg.phase) * math.rad(9)
+                local yawRad = (math.rad(cfg.yaw) + math.sin(t * 1.1 + cfg.phase) * math.rad(8)) * mirror
 
-                local groundCF = CFrame.new(baseX, baseY + gb.padOffsetY, slot.z) * CFrame.Angles(0, yawRad * 0.35, 0)
+                local groundCF = CFrame.new(baseX, baseY + gb.padOffsetY, slotMeta.z) * CFrame.Angles(0, yawRad * 0.35, 0)
                 gb.pad.CFrame = groundCF
 
-                local boxCF = CFrame.new(baseX, baseY + hop, slot.z) * CFrame.Angles(tiltX, yawRad, tiltZ)
+                local boxCF = CFrame.new(baseX, baseY + hop, slotMeta.z) * CFrame.Angles(tiltX, yawRad, tiltZ)
                 for _, entry in ipairs(gb.baseParts) do
                     entry.part.CFrame = boxCF * entry.offset
                 end
 
                 local lidLift = (hop * 0.32) + math.max(0, sinVal) * 0.04
-                local lidTilt = math.sin(phase + 0.4) * math.rad(5)
+                local lidTilt = math.sin(phase + 0.4) * math.rad(5) * mirror
                 local lidCF = boxCF * CFrame.new(0, gb.lidBaseY + lidLift, 0) * CFrame.Angles(lidTilt * 0.5, 0, lidTilt)
                 for _, entry in ipairs(gb.lidParts) do
                     entry.part.CFrame = lidCF * entry.offset
@@ -8064,6 +8088,7 @@ Winter3D = (function()
         giftBoxCount = n
         syncGiftBoxModels()
         if giftBoxesEnabled then
+            updateGiftViewportLayout()
             giftAccum = GIFT_INTERVAL
             animateGiftBoxes(elapsed)
         end
@@ -10714,6 +10739,10 @@ function YanzHubLibrary:CreateWindow(options)
     if typeof(options.Size) == "UDim2" then
         savedWindowSize = options.Size
         UI.MainFrame.Size = options.Size
+        UpdateAutoScaler()
+        if Winter3D and Winter3D.UpdateGiftLayout then
+            Winter3D.UpdateGiftLayout()
+        end
     end
 
     local savedUIPrefs = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
