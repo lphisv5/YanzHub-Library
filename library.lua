@@ -1095,6 +1095,11 @@ local IconAliases = {
     sound = "volume",
     speaker = "volume",
     voice = "volume",
+    pointer = "click",
+    cursor = "click",
+    tap = "click",
+    button = "click",
+    press = "click",
 }
 
 local IconBuilders = {}
@@ -1277,6 +1282,19 @@ IconBuilders.sidebar = function(h, c, z)
     AddPart(h, {Pos = UDim2.new(0.36, 0, 0.5, 0), Size = UDim2.new(0, 1.5, 0.68, 0), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.62, 0, 0.38, 0), Size = UDim2.new(0.28, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
     AddPart(h, {Pos = UDim2.new(0.62, 0, 0.62, 0), Size = UDim2.new(0.28, 0, 0, 1.4), Color = c, Fill = true, Radius = UDim.new(1, 0), ZIndex = z + 1})
+end
+
+IconBuilders.click = function(h, c, z)
+    IconEngine.Path(h, c, z + 1, {
+        {0.375, 0.375},
+        {0.583, 0.875},
+        {0.658, 0.658},
+        {0.875, 0.583},
+    }, true, 1.4)
+    IconEngine.Path(h, c, z, { {0.583, 0.171}, {0.500, 0.250} }, false, 1.3)
+    IconEngine.Path(h, c, z, { {0.300, 0.092}, {0.333, 0.213} }, false, 1.3)
+    IconEngine.Path(h, c, z, { {0.092, 0.300}, {0.213, 0.333} }, false, 1.3)
+    IconEngine.Path(h, c, z, { {0.250, 0.500}, {0.171, 0.583} }, false, 1.3)
 end
 
 IconBuilders.home = function(h, c, z)
@@ -5751,11 +5769,14 @@ end
 
 -- [ 9. BUTTON / WINDOW TOGGLE KEYBIND RENDERER ]
 function ControlRenderers.ButtonOrKeybind(row, definition, isKeybind)
-    local btnLabelText = isKeybind and windowToggleKey.Name or (type(definition.buttonLabel) == "string" and definition.buttonLabel ~= "" and definition.buttonLabel or nil)
+    local rawBtnLabel = (not isKeybind and type(definition.buttonLabel) == "string")
+        and string.match(definition.buttonLabel, "^%s*(.-)%s*$")
+        or nil
+    local btnLabelText = isKeybind and windowToggleKey.Name or ((rawBtnLabel and rawBtnLabel ~= "") and rawBtnLabel or nil)
     local hasText = btnLabelText ~= nil
     local customIcon = (not isKeybind and type(definition.icon) == "string" and definition.icon ~= "") and definition.icon or nil
     local showIcon = (not isKeybind) and (customIcon ~= nil or not hasText)
-    local iconToRender = customIcon or "refresh"
+    local iconToRender = customIcon or "click"
     local pillWidth = isKeybind and 88
         or (hasText and showIcon and math.clamp(#btnLabelText * 7 + 42, 74, 146))
         or (hasText and math.clamp(#btnLabelText * 7 + 24, 54, 128))
