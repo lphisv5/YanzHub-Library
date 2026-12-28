@@ -3087,34 +3087,135 @@ end
 UpdateResponsiveTopBar()
 
 
-UI.MaximizeBtn.MouseButton1Click:Connect(function()
-    if UI.MaximizeIcon then
-        UI.MaximizeIcon:Destroy()
+local TWEEN_MAXIMIZE = TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+local activeMaximizeTweens = {}
+local maximizeIconSeq = 0
+
+local function cancelMaximizeTweens()
+    for _, tw in ipairs(activeMaximizeTweens) do
+        pcall(function() tw:Cancel() end)
     end
+    table.clear(activeMaximizeTweens)
+end
+
+local function computeNormalTargetScale()
+    local viewport = GetViewportSize()
+    local availableW = math.max(viewport.X - 28, 1)
+    local availableH = math.max(viewport.Y - 36, 1)
+    local refW = math.max(savedWindowSize.X.Offset, MIN_WINDOW_WIDTH)
+    local refH = math.max(savedWindowSize.Y.Offset, MIN_WINDOW_HEIGHT)
+    return math.clamp(math.min(availableW / refW, availableH / refH), 0.38, 1)
+end
+
+local function animateMaximizeIcon(iconName, rotateFrom)
+    maximizeIconSeq = maximizeIconSeq + 1
+    local mySeq = maximizeIconSeq
+    local oldIcon = UI.MaximizeIcon
+
+    if oldIcon and oldIcon.Parent then
+        local oldScale = oldIcon:FindFirstChildWhichIsA("UIScale")
+        if not oldScale then
+            oldScale = Instance.new("UIScale")
+            oldScale.Parent = oldIcon
+        end
+        TweenService:Create(oldScale, TWEEN_FAST, { Scale = 0.55 }):Play()
+        TweenService:Create(oldIcon, TWEEN_FAST, { Rotation = -rotateFrom * 0.6 }):Play()
+        task.delay(0.11, function()
+            if oldIcon and oldIcon.Parent then
+                oldIcon:Destroy()
+            end
+        end)
+    end
+
+    local newIcon = IconEngine.Create(iconName, UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
+    newIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    newIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    newIcon.Rotation = rotateFrom
+    local newScale = Instance.new("UIScale")
+    newScale.Scale = 0.6
+    newScale.Parent = newIcon
+    UI.MaximizeIcon = newIcon
+
+    task.delay(oldIcon and 0.04 or 0, function()
+        if mySeq ~= maximizeIconSeq or not newIcon.Parent then return end
+        TweenService:Create(newScale, TWEEN_SPRING, { Scale = 1 }):Play()
+        TweenService:Create(newIcon, TWEEN_SMOOTH, { Rotation = 0 }):Play()
+    end)
+end
+
+UI.MaximizeBtn.MouseButton1Click:Connect(function()
+    cancelMaximizeTweens()
+
+    local goalSize
+    local goalPos
+    local goalScale
+    local nextIconName
+    local rotDir
+
     if isWindowMaximized then
         isWindowMaximized = false
-        UI.MainFrame.Size = savedWindowSize
-        UI.MainFrame.Position = savedWindowPos
-        UpdateAutoScaler()
+        goalSize = savedWindowSize
+        goalPos = savedWindowPos
+        targetScaleValue = computeNormalTargetScale()
+        goalScale = targetScaleValue
+        nextIconName = "maximize"
+        rotDir = -18
         if UI.ResizeHandle then
             UI.ResizeHandle.Visible = true
         end
-        UI.MaximizeIcon = IconEngine.Create("maximize", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     else
         savedWindowSize = UI.MainFrame.Size
         savedWindowPos = UI.MainFrame.Position
         isWindowMaximized = true
-        UI.MainFrame.Size = UDim2.new(1, -20, 1, -20)
-        UI.MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-        UI.UIScale.Scale = 1
-        UpdateResponsiveTopBar()
+        goalSize = UDim2.new(1, -20, 1, -20)
+        goalPos = UDim2.new(0.5, 0, 0.5, 0)
+        goalScale = 1
+        nextIconName = "restore"
+        rotDir = 18
         if UI.ResizeHandle then
             UI.ResizeHandle.Visible = false
         end
-        UI.MaximizeIcon = IconEngine.Create("restore", UI.MaximizeBtn, 12, THEME.TextPrimary, 8)
     end
-    UI.MaximizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    UI.MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+    local topBarW = isWindowMaximized
+        and (GetViewportSize().X - 20 - SIDEBAR_WIDTH)
+        or (savedWindowSize.X.Offset - SIDEBAR_WIDTH)
+    local targetSearchW = math.clamp(math.floor(topBarW - 255), 110, 210)
+
+    local twFrame = TweenService:Create(UI.MainFrame, TWEEN_MAXIMIZE, {
+        Size = goalSize,
+        Position = goalPos,
+    })
+    local twScale = TweenService:Create(UI.UIScale, TWEEN_MAXIMIZE, {
+        Scale = goalScale,
+    })
+    local twSearch = TweenService:Create(UI.SearchBoxFrame, TWEEN_MAXIMIZE, {
+        Size = UDim2.new(0, targetSearchW, 0, 30),
+    })
+    local twHeader = TweenService:Create(UI.ActiveTabHeaderLabel, TWEEN_MAXIMIZE, {
+        Size = UDim2.new(1, -(150 + targetSearchW), 1, 0),
+    })
+
+    table.insert(activeMaximizeTweens, twFrame)
+    table.insert(activeMaximizeTweens, twScale)
+    table.insert(activeMaximizeTweens, twSearch)
+    table.insert(activeMaximizeTweens, twHeader)
+
+    twFrame:Play()
+    twScale:Play()
+    twSearch:Play()
+    twHeader:Play()
+
+    animateMaximizeIcon(nextIconName, rotDir)
+
+    -- Subtle button press feedback
+    local btnScale = UI.MaximizeBtn:FindFirstChildWhichIsA("UIScale")
+    if not btnScale then
+        btnScale = Instance.new("UIScale")
+        btnScale.Parent = UI.MaximizeBtn
+    end
+    btnScale.Scale = 0.86
+    TweenService:Create(btnScale, TWEEN_SPRING, { Scale = 1 }):Play()
 end)
 
 -- [ MAIN CONTENT CANVAS ]
