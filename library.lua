@@ -11316,7 +11316,7 @@ function EmotesIntegration.Load()
 end
 
 local YanzHubLibrary = {
-    Version = "2.3.0",
+    Version = "2.3.1",
     Name = "Yanz Hub UI Library",
     Flags = ConfigStore.flags,
 }
