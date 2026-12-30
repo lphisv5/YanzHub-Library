@@ -447,7 +447,7 @@ function SettingsModule.BuildTab(ctx)
 
     return {
         Name = "Settings",
-        Icon = "settings",
+        Icon = "gear",
         Group = "System",
         Order = 12,
         Items = {

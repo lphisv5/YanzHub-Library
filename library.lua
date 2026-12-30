@@ -2807,7 +2807,7 @@ function TabModules.Settings(ctx)
     local initialPillPos = (type(ctx.GetFloatingPillPosition) == "function" and ctx.GetFloatingPillPosition()) or "Top Center"
     return {
         Name = "Settings",
-        Icon = "settings",
+        Icon = "gear",
         Group = "System",
         Order = 12,
         Items = {
@@ -4484,7 +4484,7 @@ UI.TopBarSearchSep = CreateTopBarDivider("TopBarSearchSep", 216)
 -- [ TOPBAR PERMANENT SYSTEM ICON BUTTONS ]
 UI.TopBarGamesBtn, UI.TopBarGamesIcon, UI.TopBarGamesStroke = CreateTopBarSystemButton("TopBarGamesBtn", "Supported Games", "games", 182, "Supported Games")
 UI.TopBarEmotesBtn, UI.TopBarEmotesIcon, UI.TopBarEmotesStroke = CreateTopBarSystemButton("TopBarEmotesBtn", "Emotes", "emotes", 150, "Emotes")
-UI.TopBarSettingsBtn, UI.TopBarSettingsIcon, UI.TopBarSettingsStroke = CreateTopBarSystemButton("TopBarSettingsBtn", "Settings", "settings", 118, "Settings")
+UI.TopBarSettingsBtn, UI.TopBarSettingsIcon, UI.TopBarSettingsStroke = CreateTopBarSystemButton("TopBarSettingsBtn", "Settings", "gear", 118, "Settings")
 
 UI.TopBarControlSep = CreateTopBarDivider("TopBarControlSep", 110)
 
