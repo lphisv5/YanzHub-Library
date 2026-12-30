@@ -658,28 +658,38 @@ local FALLBACK_THEMES = {
  Border = Color3.fromRGB(38, 39, 41),
  BorderBright = Color3.fromRGB(74, 76, 80),
  TextPrimary = Color3.fromRGB(236, 236, 238),
- TextSecondary = Color3.fromRGB(168, 170, 174),
- TextMuted = Color3.fromRGB(114, 117, 122),
+ TextSecondary = Color3.fromRGB(148, 150, 156),
+ TextMuted = Color3.fromRGB(94, 96, 102),
  Accent = Color3.fromRGB(236, 236, 238),
- AccentInverse = Color3.fromRGB(11, 12, 12),
- Success = Color3.fromRGB(98, 204, 134),
- Danger = Color3.fromRGB(224, 96, 104),
- DangerSurface = Color3.fromRGB(48, 20, 24),
- SpecularAlpha = 0.72,
+ AccentInverse = Color3.fromRGB(13, 14, 14),
+ ActiveTab = Color3.fromRGB(26, 27, 28),
+ Success = Color3.fromRGB(74, 222, 128),
+ Danger = Color3.fromRGB(248, 113, 113),
+ DangerSurface = Color3.fromRGB(44, 18, 22),
+ SpecularAlpha = 0.84,
  IsLight = false,
+ Category = "Dark Themes",
+ Swatches = { Color3.fromRGB(13, 14, 14), Color3.fromRGB(19, 20, 20), Color3.fromRGB(13, 14, 14), Color3.fromRGB(236, 236, 238) },
  },
 }
 local ThemeBundle = preloadedSources.themes
-local THEMES = (type(ThemeBundle) == "table" and type(ThemeBundle.THEMES) == "table") and ThemeBundle.THEMES or FALLBACK_THEMES
-local THEME_ORDER = (type(ThemeBundle) == "table" and type(ThemeBundle.THEME_ORDER) == "table") and ThemeBundle.THEME_ORDER or { "Dark" }
-local THEME_ALIASES = (type(ThemeBundle) == "table" and type(ThemeBundle.THEME_ALIASES) == "table") and ThemeBundle.THEME_ALIASES or {}
+local THEMES = (type(ThemeBundle) == "table" and type(ThemeBundle.Themes or ThemeBundle.THEMES) == "table") and (ThemeBundle.Themes or ThemeBundle.THEMES) or FALLBACK_THEMES
+local THEME_ORDER = (type(ThemeBundle) == "table" and type(ThemeBundle.Order or ThemeBundle.THEME_ORDER) == "table") and (ThemeBundle.Order or ThemeBundle.THEME_ORDER) or { "Dark" }
+local THEME_ALIASES = {}
+do
+ local rawAliases = (type(ThemeBundle) == "table" and type(ThemeBundle.Aliases or ThemeBundle.THEME_ALIASES) == "table") and (ThemeBundle.Aliases or ThemeBundle.THEME_ALIASES) or {}
+ for k, v in pairs(rawAliases) do
+  THEME_ALIASES[k] = v
+  if type(k) == "string" then THEME_ALIASES[string.lower(k)] = v end
+ end
+end
 local customThemesStore = {}
 
 local function ResolveThemeName(name)
  if type(name) ~= "string" then return nil end
  if THEMES[name] then return name end
  local lower = string.lower(name)
- local aliased = THEME_ALIASES[lower]
+ local aliased = THEME_ALIASES[name] or THEME_ALIASES[lower]
  if aliased and THEMES[aliased] then return aliased end
  for k in pairs(THEMES) do
  if string.lower(k) == lower then return k end
@@ -688,8 +698,9 @@ local function ResolveThemeName(name)
 end
 
 local function BuildCustomThemePalette(bgCol, surfCol, accCol, txtCol)
- if type(ThemeBundle) == "table" and type(ThemeBundle.BuildCustomThemePalette) == "function" then
- return ThemeBundle.BuildCustomThemePalette(bgCol, surfCol, accCol, txtCol)
+ local extBuilder = type(ThemeBundle) == "table" and (ThemeBundle.BuildCustomTheme or ThemeBundle.BuildCustomThemePalette)
+ if type(extBuilder) == "function" then
+ return extBuilder(bgCol, surfCol, accCol, txtCol)
  end
  local lum = 0.299 * bgCol.R + 0.587 * bgCol.G + 0.114 * bgCol.B
  local accLum = 0.299 * accCol.R + 0.587 * accCol.G + 0.114 * accCol.B
@@ -709,11 +720,15 @@ local function BuildCustomThemePalette(bgCol, surfCol, accCol, txtCol)
  TextMuted = txtCol:Lerp(bgCol, 0.55),
  Accent = accCol,
  AccentInverse = accLum > 0.58 and Color3.fromRGB(16, 17, 20) or Color3.fromRGB(255, 255, 255),
+ ActiveTab = surfCol:Lerp(bgCol, 0.25),
  Success = Color3.fromRGB(82, 204, 134),
  Danger = Color3.fromRGB(224, 92, 102),
  DangerSurface = isLight and Color3.fromRGB(252, 232, 234) or Color3.fromRGB(48, 22, 26),
  SpecularAlpha = isLight and 0.80 or 0.72,
  IsLight = isLight,
+ IsCustom = true,
+ Category = "Custom Themes",
+ Swatches = { bgCol, surfCol, accCol, txtCol },
  }
 end
 
@@ -1005,7 +1020,7 @@ do
 
  local icon = IconEngine.Create(iconName or "bell", badge, 15, accCol, 124)
  icon.AnchorPoint = Vector2.new(0.5, 0.16)
- icon.Position = UDim2.new(0.5, 0, 0.16, 0)
+ icon.Position = UDim2.new(0.5, 0, 0.34, 0)
 
  local dot = Instance.new("Frame")
  dot.Parent = toast
@@ -2660,7 +2675,7 @@ local function EnsureEmotesIntegration()
  TWEEN_FAST = TW.FAST, TWEEN_TOGGLE = TW.TOGGLE, UI = UI, Assets = Assets,
  Notify = ShowNotification, GetCardTransparency = GetCardTransparency,
  Color3ToHex = Color3ToHex, HexToColor3 = HexToColor3,
- EmotesIntegration = EmotesIntegration, EMOTES_SYSTEM_URL = EMOTES_SYSTEM_URL,
+ EmotesIntegration = EmotesIntegration, EMOTES_SYSTEM_URL = BASE_RAW_URL .. "emotes-system.lua",
  AreAnimationsDisabled = function() return UIState.animationsDisabled end,
  })
  end
