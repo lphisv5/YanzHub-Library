@@ -1,7 +1,7 @@
 local SettingsModule = {}
 
 SettingsModule.Version = "1.0.0"
-SettingsModule.SchemaVersion = 7
+SettingsModule.SchemaVersion = 8
 SettingsModule.SETTINGS_FILE = "YanzHub_Settings.json"
 SettingsModule.SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
 
@@ -19,6 +19,13 @@ local VALID_GIFT_POSITIONS = {
     ["Top Right"] = true,
     ["Bottom Left"] = true,
     ["Bottom Right"] = true,
+}
+
+local VALID_TABS_POSITIONS = {
+    Left = true,
+    Right = true,
+    Top = true,
+    Bottom = true,
 }
 
 function SettingsModule.CreateEmpty()
@@ -244,6 +251,15 @@ function SettingsModule.Decode(raw, opts)
         if type(decoded.UI.GiftBoxPosition) == "string" and VALID_GIFT_POSITIONS[decoded.UI.GiftBoxPosition] then
             savedUI.GiftBoxPosition = decoded.UI.GiftBoxPosition
         end
+        if type(decoded.UI.TabsPosition) == "string" and VALID_TABS_POSITIONS[decoded.UI.TabsPosition] then
+            savedUI.TabsPosition = decoded.UI.TabsPosition
+        end
+        if type(decoded.UI.TabsWidth) == "number" then
+            savedUI.TabsWidth = math.clamp(math.floor(decoded.UI.TabsWidth + 0.5), 64, 260)
+        end
+        if type(decoded.UI.SidebarCollapsed) == "boolean" then
+            savedUI.SidebarCollapsed = decoded.UI.SidebarCollapsed
+        end
     end
 
     return {
@@ -386,6 +402,9 @@ function SettingsModule.Save(deps)
             GiftBoxes = winterState.GiftBoxes == true,
             GiftBoxCount = math.clamp(math.floor((tonumber(winterState.GiftBoxCount) or 3) + 0.5), 1, 3),
             GiftBoxPosition = VALID_GIFT_POSITIONS[winterState.GiftBoxPosition] and winterState.GiftBoxPosition or "Bottom Right",
+            TabsPosition = VALID_TABS_POSITIONS[deps.tabsPosition] and deps.tabsPosition or "Left",
+            TabsWidth = math.clamp(math.floor((tonumber(deps.tabsWidth) or 212) + 0.5), 64, 260),
+            SidebarCollapsed = deps.isSidebarCollapsed == true,
         },
     }
 
@@ -442,6 +461,8 @@ end
 
 function SettingsModule.BuildTab(ctx)
     local initialPillPos = (type(ctx.GetFloatingPillPosition) == "function" and ctx.GetFloatingPillPosition()) or "Top Center"
+    local initialTabsPos = (type(ctx.GetTabsPosition) == "function" and ctx.GetTabsPosition()) or "Left"
+    local initialTabsWidth = (type(ctx.GetTabsWidth) == "function" and ctx.GetTabsWidth()) or 212
     local initialGiftCount = (type(ctx.GetGiftBoxCount) == "function" and ctx.GetGiftBoxCount()) or 3
     local initialGiftPos = (type(ctx.GetGiftBoxPosition) == "function" and ctx.GetGiftBoxPosition()) or "Bottom Right"
 
@@ -477,6 +498,39 @@ function SettingsModule.BuildTab(ctx)
                 onToggle = function(enabled)
                     if type(ctx.SetAnimationsDisabled) == "function" then
                         ctx.SetAnimationsDisabled(enabled)
+                    end
+                end,
+            },
+            {
+                title = "Tabs Position",
+                description = "Move navigation tabs to Left, Right, Top or Bottom (locked order)",
+                selectedValue = initialTabsPos,
+                selectedLabel = initialTabsPos,
+                dropdown = {
+                    { label = "Left", value = "Left" },
+                    { label = "Right", value = "Right" },
+                    { label = "Top", value = "Top" },
+                    { label = "Bottom", value = "Bottom" },
+                },
+                onSelect = function(value)
+                    if type(ctx.SetTabsPosition) == "function" then
+                        ctx.SetTabsPosition(value)
+                    end
+                end,
+            },
+            {
+                title = "Adjust Tabs Width",
+                description = "Resize Left/Right tabs width down to icon-only mode (64 - 260)",
+                slider = true,
+                min = 64,
+                max = 260,
+                increment = 1,
+                suffix = "px",
+                value = initialTabsWidth,
+                save = false,
+                onChange = function(val)
+                    if type(ctx.SetTabsWidth) == "function" then
+                        ctx.SetTabsWidth(val)
                     end
                 end,
             },
