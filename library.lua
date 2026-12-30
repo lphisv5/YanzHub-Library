@@ -186,7 +186,7 @@ local RegisteredTabs
 
 local Assets = (function()
     local API_GAMES_URL = "https://yanzhub.pages.dev/api/games"
-    local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/74326a42cbd4080d4543a8c856ed746ad4be17dd/gistfile1.txt"
+    local HUB_LOGO_GIST_URL = "https://gist.githubusercontent.com/lphisv5/1570b5fded15f350fc3be812b129e138/raw/4ead633e5e42d0c629d348ccc463d2c6edeaf9aa/gistfile1.txt"
     local HUB_LOGO_FALLBACK_ASSET = "rbxassetid://81312022476964"
 
     local getcustomasset = getcustomasset or syn_getcustomasset or (ezAsset and ezAsset.getcustomasset) or (getsynasset and getsynasset)
