@@ -1,7 +1,7 @@
 local SettingsModule = {}
 
 SettingsModule.Version = "1.0.0"
-SettingsModule.SchemaVersion = 6
+SettingsModule.SchemaVersion = 7
 SettingsModule.SETTINGS_FILE = "YanzHub_Settings.json"
 SettingsModule.SETTINGS_CACHE_KEY = "__YanzHubSettingsCache"
 
@@ -205,6 +205,18 @@ function SettingsModule.Decode(raw, opts)
         if type(decoded.UI.DisableAnimations) == "boolean" then
             savedUI.DisableAnimations = decoded.UI.DisableAnimations
         end
+        if type(decoded.UI.RemoveFog) == "boolean" then
+            savedUI.RemoveFog = decoded.UI.RemoveFog
+        end
+        if type(decoded.UI.FullBright) == "boolean" then
+            savedUI.FullBright = decoded.UI.FullBright
+        end
+        if type(decoded.UI.FpsBoost) == "boolean" then
+            savedUI.FpsBoost = decoded.UI.FpsBoost
+        end
+        if type(decoded.UI.BlackScreen) == "boolean" then
+            savedUI.BlackScreen = decoded.UI.BlackScreen
+        end
         if SettingsModule.ResolveKeyCodeByName(decoded.UI.ToggleKey) then
             savedUI.ToggleKey = decoded.UI.ToggleKey
         end
@@ -361,6 +373,10 @@ function SettingsModule.Save(deps)
             TransparentBackground = deps.transparentBgEnabled == true,
             DisableNotifications = deps.notificationsDisabled == true,
             DisableAnimations = deps.animationsDisabled == true,
+            RemoveFog = deps.removeFogEnabled == true,
+            FullBright = deps.fullBrightEnabled == true,
+            FpsBoost = deps.fpsBoostEnabled == true,
+            BlackScreen = deps.blackScreenEnabled == true,
             ToggleKey = (typeof(deps.windowToggleKey) == "EnumItem") and deps.windowToggleKey.Name or "RightShift",
             FloatingPillPosition = VALID_FLOATING_POSITIONS[deps.floatingPillPosition] and deps.floatingPillPosition or "Top Center",
             SnowBank = winterState.SnowBank == true,
@@ -436,14 +452,6 @@ function SettingsModule.BuildTab(ctx)
         Order = 12,
         Items = {
             {
-                section = "THEME",
-            },
-            {
-                title = "Theme",
-                description = "Overall colour scheme applied to the entire application",
-                themeGrid = true,
-            },
-            {
                 section = "Interface",
             },
             {
@@ -493,6 +501,49 @@ function SettingsModule.BuildTab(ctx)
                 onSelect = function(value)
                     if type(ctx.SetFloatingPillPosition) == "function" then
                         ctx.SetFloatingPillPosition(value)
+                    end
+                end,
+            },
+            {
+                section = "Graphic",
+            },
+            {
+                title = "Remove Fog",
+                description = "Remove distance fog and atmospheric haze for clearer visibility",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetRemoveFogEnabled) == "function" then
+                        ctx.SetRemoveFogEnabled(enabled)
+                    end
+                end,
+            },
+            {
+                title = "Full Bright",
+                description = "Maximize world brightness and disable dark shadows",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetFullBrightEnabled) == "function" then
+                        ctx.SetFullBrightEnabled(enabled)
+                    end
+                end,
+            },
+            {
+                title = "FPS Boost",
+                description = "Reduce textures, particles, water effects and shadows for higher FPS",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetFpsBoostEnabled) == "function" then
+                        ctx.SetFpsBoostEnabled(enabled)
+                    end
+                end,
+            },
+            {
+                title = "Black Screen",
+                description = "Cover the 3D world with black and disable 3D rendering while AFK",
+                toggle = true,
+                onToggle = function(enabled)
+                    if type(ctx.SetBlackScreenEnabled) == "function" then
+                        ctx.SetBlackScreenEnabled(enabled)
                     end
                 end,
             },
@@ -573,6 +624,14 @@ function SettingsModule.BuildTab(ctx)
                         ctx.SetGiftBoxPosition(value)
                     end
                 end,
+            },
+            {
+                section = "THEME",
+            },
+            {
+                title = "Theme",
+                description = "Overall colour scheme applied to the entire application",
+                themeGrid = true,
             },
         },
     }
