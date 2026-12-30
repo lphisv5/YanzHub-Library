@@ -309,7 +309,7 @@ function EmotesIntegration.BuildAdapter()
     local existing = overlayHost:FindFirstChild("EmotesColorPicker")
     if existing then existing:Destroy() end
 
-    local color = default or Color3.new(1, 1, 1)
+    local color = (typeof(default) == "Color3") and default or Color3.new(1, 1, 1)
     local h, s, v = Color3.toHSV(color)
 
     local dim = Instance.new("TextButton")
@@ -715,7 +715,7 @@ function EmotesIntegration.BuildAdapter()
   function Widgets.AddColorPicker(container, title, default, callback)
     local row = MakeRow(container, title, nil, 46)
     local wrap = MakeWrapper(row)
-    local color = default or Color3.new(1, 1, 1)
+    local color = (typeof(default) == "Color3") and default or Color3.new(1, 1, 1)
     local swatch = Instance.new("TextButton")
     swatch.Parent = wrap
     swatch.AnchorPoint = Vector2.new(1, 0.5)
@@ -731,6 +731,7 @@ function EmotesIntegration.BuildAdapter()
     swatch.BackgroundColor3 = color
     swatch.MouseButton1Click:Connect(function()
       OpenPicker(color, function(c)
+        if typeof(c) ~= "Color3" then return end
         color = c
         swatch.BackgroundColor3 = c
         swatch.Text = Color3ToHex(c)
@@ -741,7 +742,7 @@ function EmotesIntegration.BuildAdapter()
       Button = swatch,
       Item = row,
       SetValue = function(c)
-        color = c or color
+        color = (typeof(c) == "Color3") and c or color
         swatch.BackgroundColor3 = color
         swatch.Text = Color3ToHex(color)
       end,
@@ -963,7 +964,7 @@ function EmotesIntegration.BuildAdapter()
     local row = MakeRow(container, title, nil, 62)
     local wrap = MakeWrapper(row)
     local text = tostring(defaultText or "")
-    local color = defaultColor or Color3.new(1, 1, 1)
+    local color = (typeof(defaultColor) == "Color3") and defaultColor or Color3.new(1, 1, 1)
 
     local box = Instance.new("TextBox")
     box.Parent = wrap
@@ -1019,6 +1020,7 @@ function EmotesIntegration.BuildAdapter()
     end)
     swatch.MouseButton1Click:Connect(function()
       OpenPicker(color, function(c)
+        if typeof(c) ~= "Color3" then return end
         color = c
         swatch.BackgroundColor3 = c
         fire()
@@ -1036,7 +1038,7 @@ function EmotesIntegration.BuildAdapter()
       Button = swatch,
       SetValue = function(t, c)
         text = tostring(t or "")
-        color = c or color
+        color = (typeof(c) == "Color3") and c or color
         box.Text = text
         swatch.BackgroundColor3 = color
       end,
@@ -1481,7 +1483,13 @@ function EmotesIntegration.BuildAdapter()
 
     local sys = EmotesIntegration.system
     if not sys then
-      statusLabel.Text = EmotesIntegration.loading and "Loading emotes catalog..." or "Waiting for Emotes module..."
+      if EmotesIntegration.loading then
+        statusLabel.Text = "Loading emotes catalog..."
+      elseif type(EmotesIntegration.lastError) == "string" and EmotesIntegration.lastError ~= "" then
+        statusLabel.Text = "Emotes error: " .. EmotesIntegration.lastError .. " (click Reload)"
+      else
+        statusLabel.Text = "Waiting for Emotes module..."
+      end
       pageInfo.Text = "Page 0 / 0"
       return
     end
@@ -1804,6 +1812,9 @@ function EmotesIntegration.BuildAdapter()
     if sys and sys.ReloadCatalog then
       statusLabel.Text = "Reloading emotes catalog..."
       sys.ReloadCatalog()
+    elseif EmotesIntegration.Load and not EmotesIntegration.loading then
+      statusLabel.Text = "Retrying Emotes module download..."
+      EmotesIntegration.Load()
     end
   end)
 
@@ -1948,6 +1959,8 @@ function EmotesIntegration.Load()
     return true
   end
 
+  EmotesIntegration.lastError = nil
+  EmotesIntegration.loading = true
   local adapter = EmotesIntegration.BuildAdapter()
   EmotesIntegration.SetVisible(true)
   local bridge = {
@@ -1968,11 +1981,16 @@ function EmotesIntegration.Load()
     pcall(function() getgenv().YanzHubEmotesBridge = bridge end)
   end
 
-  EmotesIntegration.loading = true
   task.spawn(function()
     local source = Assets.FetchAsync(EMOTES_SYSTEM_URL)
+    if (type(source) ~= "string" or source == "") and Assets.FetchAsync then
+      task.wait(0.2)
+      source = Assets.FetchAsync(EMOTES_SYSTEM_URL)
+    end
     if type(source) ~= "string" or source == "" then
       EmotesIntegration.loading = false
+      EmotesIntegration.lastError = "Download failed (HTTP/CDN unavailable)"
+      if EmotesIntegration.RefreshBrowser then task.defer(EmotesIntegration.RefreshBrowser) end
       ShowNotification("Could not download the Emotes system module.", "Emotes", THEME.Danger, "warning")
       return
     end
@@ -1980,6 +1998,8 @@ function EmotesIntegration.Load()
     local loadOk, chunk, parseErr = pcall(loadstring, source, "@YanzHubEmotesSystem")
     if not loadOk or not chunk then
       EmotesIntegration.loading = false
+      EmotesIntegration.lastError = "Parse error: " .. tostring(parseErr or chunk)
+      if EmotesIntegration.RefreshBrowser then task.defer(EmotesIntegration.RefreshBrowser) end
       ShowNotification("Emotes system failed to parse: " .. tostring(parseErr or chunk), "Emotes", THEME.Danger, "warning")
       return
     end
@@ -1987,10 +2007,14 @@ function EmotesIntegration.Load()
     local ok, system = pcall(chunk)
     EmotesIntegration.loading = false
     if not ok or type(system) ~= "table" then
-      ShowNotification(tostring(system), "Emotes failed to start", THEME.Danger, "warning")
+      EmotesIntegration.lastError = tostring(system or "Initialization returned nil")
+      warn("[YanzHub Emotes] " .. EmotesIntegration.lastError)
+      if EmotesIntegration.RefreshBrowser then task.defer(EmotesIntegration.RefreshBrowser) end
+      ShowNotification(EmotesIntegration.lastError, "Emotes failed to start", THEME.Danger, "warning")
       return
     end
 
+    EmotesIntegration.lastError = nil
     _G.YanzHubEmotesActive = true
     _G.EmotesGUIRunning = true
     EmotesIntegration.system = system

@@ -11,6 +11,10 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
 local BASE_RAW_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/"
+local BUILD_TAG = "20261231b"
+local function ModUrl(fileName)
+ return BASE_RAW_URL .. fileName .. "?v=" .. BUILD_TAG
+end
 
 local UIState = {
  themeName = "Dark",
@@ -108,17 +112,28 @@ local function MkStroke(p, col, th, tr)
 end
 
 local function Anim(obj, info, props, onDone)
- if not obj then return nil end
+ if not obj or type(props) ~= "table" then return nil end
  if UIState.animationsDisabled then
- for k, v in pairs(props) do
- pcall(function() obj[k] = v end)
+  for k, v in pairs(props) do
+   if v ~= nil then
+    pcall(function() obj[k] = v end)
+   end
+  end
+  if type(onDone) == "function" then task.defer(onDone) end
+  return nil
  end
- if type(onDone) == "function" then task.defer(onDone) end
- return nil
+ local ok, tw = pcall(RawTweenService.Create, RawTweenService, obj, info, props)
+ if not ok or not tw then
+  for k, v in pairs(props) do
+   if v ~= nil then
+    pcall(function() obj[k] = v end)
+   end
+  end
+  if type(onDone) == "function" then task.defer(onDone) end
+  return nil
  end
- local tw = RawTweenService:Create(obj, info, props)
  if type(onDone) == "function" then
- tw.Completed:Connect(function() onDone() end)
+  tw.Completed:Connect(function() onDone() end)
  end
  tw:Play()
  return tw
@@ -591,14 +606,23 @@ local Assets = (function()
 
  return {
   CompileModule = function(url, tag)
-   local ok, source = pcall(FetchAsync, url)
-   if ok and type(source) == "string" and source ~= "" then
-    local pok, chunk = pcall(loadstring, source, tag or "@YanzHubMod")
-    if pok and type(chunk) == "function" then
-     local rok, res = pcall(chunk)
-     if rok then return res end
-    end
+   local source = FetchAsync(url)
+   if type(source) ~= "string" or source == "" then
+    task.wait(0.15)
+    source = FetchAsync(url)
    end
+   if type(source) ~= "string" or source == "" then
+    warn("[YanzHub] Failed to download module (" .. tostring(tag or url) .. ")")
+    return nil
+   end
+   local pok, chunk, parseErr = pcall(loadstring, source, tag or "@YanzHubMod")
+   if not pok or type(chunk) ~= "function" then
+    warn("[YanzHub] Failed to parse module (" .. tostring(tag or url) .. "): " .. tostring(parseErr or chunk))
+    return nil
+   end
+   local rok, res = pcall(chunk)
+   if rok then return res end
+   warn("[YanzHub] Failed to run module (" .. tostring(tag or url) .. "): " .. tostring(res))
    return nil
   end,
   API_GAMES_URL = API_GAMES_URL,
@@ -629,10 +653,11 @@ CFG.DEF_SIZE = UDim2.new(0, CFG.DEF_W, 0, CFG.DEF_H)
 local preloadedSources = {}
 do
  local specs = {
- { key = "themes", url = BASE_RAW_URL .. "themes.lua", tag = "@YanzHubThemes" },
- { key = "settings", url = BASE_RAW_URL .. "settings.lua", tag = "@YanzHubSettings" },
- { key = "icons", url = BASE_RAW_URL .. "icons.lua", tag = "@YanzHubIcons" },
- { key = "controls", url = BASE_RAW_URL .. "controls.lua", tag = "@YanzHubControls" },
+  { key = "themes", url = ModUrl("themes.lua"), tag = "@YanzHubThemes" },
+  { key = "settings", url = ModUrl("settings.lua"), tag = "@YanzHubSettings" },
+  { key = "icons", url = ModUrl("icons.lua"), tag = "@YanzHubIcons" },
+  { key = "controls", url = ModUrl("controls.lua"), tag = "@YanzHubControls" },
+  { key = "defaultTabs", url = ModUrl("default-tabs.lua"), tag = "@YanzHubDefaultTabs" },
  }
  local pending = #specs
  for _, spec in ipairs(specs) do
@@ -664,6 +689,7 @@ local FALLBACK_THEMES = {
  AccentInverse = Color3.fromRGB(13, 14, 14),
  ActiveTab = Color3.fromRGB(26, 27, 28),
  Success = Color3.fromRGB(74, 222, 128),
+ Warning = Color3.fromRGB(251, 191, 36),
  Danger = Color3.fromRGB(248, 113, 113),
  DangerSurface = Color3.fromRGB(44, 18, 22),
  SpecularAlpha = 0.84,
@@ -722,6 +748,7 @@ local function BuildCustomThemePalette(bgCol, surfCol, accCol, txtCol)
  AccentInverse = accLum > 0.58 and Color3.fromRGB(16, 17, 20) or Color3.fromRGB(255, 255, 255),
  ActiveTab = surfCol:Lerp(bgCol, 0.25),
  Success = Color3.fromRGB(82, 204, 134),
+ Warning = Color3.fromRGB(251, 191, 36),
  Danger = Color3.fromRGB(224, 92, 102),
  DangerSurface = isLight and Color3.fromRGB(252, 232, 234) or Color3.fromRGB(48, 22, 26),
  SpecularAlpha = isLight and 0.80 or 0.72,
@@ -733,7 +760,25 @@ local function BuildCustomThemePalette(bgCol, surfCol, accCol, txtCol)
 end
 
 local THEME = {}
-for k, v in pairs(THEMES.Dark or FALLBACK_THEMES.Dark) do THEME[k] = v end
+local function EnsureThemeIntegrity(pal)
+ local fb = FALLBACK_THEMES.Dark
+ for k, defVal in pairs(fb) do
+  local v = (type(pal) == "table") and pal[k] or nil
+  if typeof(fb[k]) == "Color3" then
+   THEME[k] = (typeof(v) == "Color3") and v or defVal
+  elseif v ~= nil then
+   THEME[k] = v
+  else
+   THEME[k] = defVal
+  end
+ end
+ if type(pal) == "table" then
+  for k, v in pairs(pal) do
+   if fb[k] == nil and v ~= nil then THEME[k] = v end
+  end
+ end
+end
+EnsureThemeIntegrity(THEMES.Dark or FALLBACK_THEMES.Dark)
 
 local SettingsModule = type(preloadedSources.settings) == "table" and preloadedSources.settings or nil
 local function FallbackResolveKeyCodeByName(keyName)
@@ -979,7 +1024,7 @@ do
  ShowNotification = function(message, titleText, accentColor, iconName)
  if UIState.notificationsDisabled then return end
  toastOrderCounter = toastOrderCounter + 1
- local accCol = accentColor or THEME.Accent
+ local accCol = (typeof(accentColor) == "Color3") and accentColor or (HexToColor3 and HexToColor3(accentColor)) or (typeof(THEME.Accent) == "Color3" and THEME.Accent) or Color3.fromRGB(0, 175, 255)
 
  local toast = Instance.new("Frame")
  toast.Name = "Toast_" .. toastOrderCounter
@@ -1132,23 +1177,28 @@ end
 local GraphicEngine = nil
 local function EnsureGraphic()
  if GraphicEngine then return GraphicEngine end
- local factory = Assets.CompileModule(BASE_RAW_URL .. "graphic.lua", "@YanzHubGraphic")
+ local factory = Assets.CompileModule(ModUrl("graphic.lua"), "@YanzHubGraphic")
  if type(factory) == "function" then
- GraphicEngine = factory({
- Lighting = Lighting,
- RunService = RunService,
- THEME = THEME,
- YanzHubUI = YanzHubUI,
- TrackConnection = TrackConnection,
- Notify = ShowNotification,
- SaveSettings = function() if SaveSettings then SaveSettings() end end,
- OnStateChange = function(rf, fb, fps, bs)
-  UIState.removeFog = rf
-  UIState.fullBright = fb
-  UIState.fpsBoost = fps
-  UIState.blackScreen = bs
- end,
- })
+  local ok, mod = pcall(factory, {
+   Lighting = Lighting,
+   RunService = RunService,
+   THEME = THEME,
+   YanzHubUI = YanzHubUI,
+   TrackConnection = TrackConnection,
+   Notify = ShowNotification,
+   SaveSettings = function() if SaveSettings then SaveSettings() end end,
+   OnStateChange = function(rf, fb, fps, bs)
+    UIState.removeFog = rf
+    UIState.fullBright = fb
+    UIState.fpsBoost = fps
+    UIState.blackScreen = bs
+   end,
+  })
+  if ok and mod then
+   GraphicEngine = mod
+  elseif not ok then
+   warn("[YANZ Loader] graphic init error: " .. tostring(mod))
+  end
  end
  return GraphicEngine
 end
@@ -2467,19 +2517,24 @@ end
 
 local function EnsureWinter3D()
  if Winter3D then return Winter3D end
- local factory = Assets.CompileModule(BASE_RAW_URL .. "winter3d.lua", "@YanzHubWinter3D")
+ local factory = Assets.CompileModule(ModUrl("winter3d.lua"), "@YanzHubWinter3D")
  if type(factory) == "function" then
- Winter3D = factory({
- RunService = RunService, THEME = THEME, THEMES = THEMES,
- WINDOW_RADIUS = CFG.RADIUS, DEFAULT_WIDTH = CFG.DEF_W, DEFAULT_HEIGHT = CFG.DEF_H,
- UI = UI, YanzHubUI = YanzHubUI, Notify = ShowNotification,
- SaveSettings = function() if SaveSettings then SaveSettings() end end,
- TrackConnection = TrackConnection, GetViewportSize = GetViewportSize,
- ResolveThemeName = ResolveThemeName, ResolveGiftBoxPosition = ResolveGiftBoxPosition,
- GetCurrentThemeName = function() return UIState.themeName end,
- IsGuiVisible = function() return UIState.isGuiVisible and UI.MainFrame.Visible end,
- InitialGiftBoxCount = initialGiftBoxCount, InitialGiftBoxPosition = initialGiftBoxPosition,
- })
+  local ok, mod = pcall(factory, {
+   RunService = RunService, THEME = THEME, THEMES = THEMES,
+   WINDOW_RADIUS = CFG.RADIUS, DEFAULT_WIDTH = CFG.DEF_W, DEFAULT_HEIGHT = CFG.DEF_H,
+   UI = UI, YanzHubUI = YanzHubUI, Notify = ShowNotification,
+   SaveSettings = function() if SaveSettings then SaveSettings() end end,
+   TrackConnection = TrackConnection, GetViewportSize = GetViewportSize,
+   ResolveThemeName = ResolveThemeName, ResolveGiftBoxPosition = ResolveGiftBoxPosition,
+   GetCurrentThemeName = function() return UIState.themeName end,
+   IsGuiVisible = function() return UIState.isGuiVisible and UI.MainFrame.Visible end,
+   InitialGiftBoxCount = initialGiftBoxCount, InitialGiftBoxPosition = initialGiftBoxPosition,
+  })
+  if ok and mod then
+   Winter3D = mod
+  elseif not ok then
+   warn("[YANZ Loader] winter3d init error: " .. tostring(mod))
+  end
  end
  return Winter3D
 end
@@ -2557,18 +2612,35 @@ local function CreateSectionHeader(text, order)
 end
 
 local RenderCurrentPage
-local ControlsLib = (type(preloadedSources.controls) == "function") and preloadedSources.controls({
- TweenService = TweenService, UserInputService = UserInputService, THEME = THEME, THEMES = THEMES, THEME_ORDER = THEME_ORDER,
- WINDOW_RADIUS = CFG.RADIUS, UI = UI, UIState = UIState, ConfigStore = ConfigStore,
- dropdownStore = dropdownStore, toggleStates = toggleStates, apiToggleKeys = apiToggleKeys, customThemesStore = customThemesStore,
- SaveSettings = function() if SaveSettings then SaveSettings() end end, Notify = ShowNotification,
- GetCardTransparency = GetCardTransparency, BuildCustomThemePalette = BuildCustomThemePalette,
- Color3ToHex = Color3ToHex, HexToColor3 = HexToColor3,
- ApplyTheme = function(n, notify, skip) if ApplyTheme then ApplyTheme(n, notify, skip) end end,
- RenderCurrentPage = function(q) if RenderCurrentPage then RenderCurrentPage(q) end end,
- GetIconEngine = function() return IconEngine end, Anim = Anim,
- TWEEN_FAST = TW.FAST, TWEEN_SMOOTH = TW.SMOOTH, TWEEN_SPRING = TW.SPRING, TWEEN_TOGGLE = TW.TOGGLE,
-}) or {}
+local ControlsLib = {}
+do
+ local ctrlFactory = preloadedSources.controls
+ if type(ctrlFactory) ~= "function" then
+  ctrlFactory = Assets.CompileModule(ModUrl("controls.lua"), "@YanzHubControls")
+  preloadedSources.controls = ctrlFactory
+ end
+ if type(ctrlFactory) == "function" then
+  local ok, built = pcall(ctrlFactory, {
+   TweenService = TweenService, UserInputService = UserInputService, THEME = THEME, THEMES = THEMES, THEME_ORDER = THEME_ORDER,
+   WINDOW_RADIUS = CFG.RADIUS, UI = UI, UIState = UIState, ConfigStore = ConfigStore,
+   dropdownStore = dropdownStore, toggleStates = toggleStates, apiToggleKeys = apiToggleKeys, customThemesStore = customThemesStore,
+   SaveSettings = function() if SaveSettings then SaveSettings() end end, Notify = ShowNotification,
+   GetCardTransparency = GetCardTransparency, BuildCustomThemePalette = BuildCustomThemePalette,
+   Color3ToHex = Color3ToHex, HexToColor3 = HexToColor3,
+   ApplyTheme = function(n, notify, skip) if ApplyTheme then ApplyTheme(n, notify, skip) end end,
+   RenderCurrentPage = function(q) if RenderCurrentPage then RenderCurrentPage(q) end end,
+   GetIconEngine = function() return IconEngine end, Anim = Anim,
+   TWEEN_FAST = TW.FAST, TWEEN_SMOOTH = TW.SMOOTH, TWEEN_SPRING = TW.SPRING, TWEEN_TOGGLE = TW.TOGGLE,
+  })
+  if ok and type(built) == "table" then
+   ControlsLib = built
+  else
+   warn("[YanzHub] controls.lua init failed: " .. tostring(built))
+  end
+ else
+  warn("[YanzHub] controls.lua unavailable; controls cannot render.")
+ end
+end
 
 RenderCurrentPage = function(filterQuery)
  ClearPageRows()
@@ -2576,6 +2648,13 @@ RenderCurrentPage = function(filterQuery)
  local q = string.lower(filterQuery or "")
  local tc = RegisteredTabs[UIState.activePage]
  local defs = (tc and tc.Items) or {}
+ if #defs > 0 and type(ControlsLib.CreateFeatureRow) ~= "function" then
+  local errLbl = Instance.new("TextLabel"); errLbl.Parent = UI.PageScroll; errLbl.BackgroundTransparency = 1; errLbl.Size = UDim2.new(1, 0, 0, 64)
+  errLbl.Font = Enum.Font.GothamMedium; errLbl.TextWrapped = true
+  errLbl.Text = "Controls module unavailable — please re-execute script."
+  errLbl.TextColor3 = THEME.Warning or THEME.TextMuted; errLbl.TextSize = 12; errLbl.ZIndex = 5
+  return
+ end
  local shown = 0
  for order, def in ipairs(defs) do
  if def.section then
@@ -2645,15 +2724,16 @@ end
 -- [ LAZY MODULES FOR SUPPORTED GAMES & EMOTES ]
 local function EnsureGames()
  if GamesEngine then return GamesEngine end
- local factory = Assets.CompileModule(BASE_RAW_URL .. "games.lua", "@YanzHubGames")
+ local factory = Assets.CompileModule(ModUrl("games.lua"), "@YanzHubGames")
  if type(factory) == "function" then
- GamesEngine = factory({
+ local ok, res = pcall(factory, {
  TweenService = TweenService, HttpService = HttpService, THEME = THEME, UI = UI, UIState = UIState,
  Assets = Assets, GetCardTransparency = GetCardTransparency, GetIconEngine = function() return IconEngine end,
  Notify = ShowNotification, CloseSearchOverlay = CloseSearchOverlay, SetSidebarSelection = SetSidebarSelection,
  EmotesIntegration = EmotesIntegration, GetContentBounds = GetContentBounds, Anim = Anim,
  TWEEN_FAST = TW.FAST, TWEEN_SMOOTH = TW.SMOOTH,
  })
+ if ok and type(res) == "table" then GamesEngine = res else warn("[YanzHub] games.lua init failed: " .. tostring(res)) end
  end
  return GamesEngine
 end
@@ -2667,17 +2747,17 @@ end
 local emotesUiLoaded = false
 local function EnsureEmotesIntegration()
  if emotesUiLoaded then return EmotesIntegration end
- local factory = Assets.CompileModule(BASE_RAW_URL .. "emotes-ui.lua", "@YanzHubEmotesUI")
+ local factory = Assets.CompileModule(ModUrl("emotes-ui.lua"), "@YanzHubEmotesUI")
  if type(factory) == "function" then
- emotesUiLoaded = true
- factory({
+ local ok, err = pcall(factory, {
  TweenService = TweenService, UserInputService = UserInputService, THEME = THEME,
  TWEEN_FAST = TW.FAST, TWEEN_TOGGLE = TW.TOGGLE, UI = UI, Assets = Assets,
  Notify = ShowNotification, GetCardTransparency = GetCardTransparency,
  Color3ToHex = Color3ToHex, HexToColor3 = HexToColor3,
- EmotesIntegration = EmotesIntegration, EMOTES_SYSTEM_URL = BASE_RAW_URL .. "emotes-system.lua",
+ EmotesIntegration = EmotesIntegration, EMOTES_SYSTEM_URL = ModUrl("emotes-system.lua"),
  AreAnimationsDisabled = function() return UIState.animationsDisabled end,
  })
+ if ok then emotesUiLoaded = true else warn("[YanzHub] emotes-ui.lua init failed: " .. tostring(err)) end
  end
  return EmotesIntegration
 end
@@ -3362,7 +3442,7 @@ ApplyTheme = function(themeName, notifyUser, skipSave)
  local pal = resolved and THEMES[resolved] or nil
  if not pal then return end
  UIState.themeName = resolved
- for k, v in pairs(pal) do THEME[k] = v end
+ EnsureThemeIntegrity(pal)
  SyncWindowSurfaces(not skipSave)
  if Winter3D then Winter3D.UpdateTheme(resolved) end
  if UIState.isGamesPanelOpen and GamesEngine then
@@ -3413,7 +3493,10 @@ do
  ApplyTabsLayout(false, false, nil)
 end
 
-ShowPage("Races")
+do
+ local initialPage = RegisteredTabs["Races"] and "Races" or (navItems[1] and navItems[1].Name) or (RegisteredTabs["Settings"] and "Settings")
+ if initialPage then ShowPage(initialPage) end
+end
 
 -- [ CINEMATIC NON-BLOCKING STARTUP INTRO -> SLIDE-UP REVEAL ]
 do
@@ -3889,6 +3972,12 @@ function YanzHubLibrary:CreateWindow(options)
   }
 
   RegisteredTabs[tabName] = tabConfig
+
+  for _, sectionLabel in ipairs(navSectionLabels) do
+   if sectionLabel.Name == "NavGroup_Modules" then
+    sectionLabel:SetAttribute("HiddenByClearDefault", false)
+   end
+  end
 
   local navItem = CreateNavItem(tabName, tabConfig.Icon, tabConfig.Order)
   table.insert(navItems, navItem)
@@ -4523,8 +4612,8 @@ function YanzHubLibrary:CreateWindow(options)
     title = tostring(title),
     description = tostring(content),
     paragraph = true,
-    accentColor = controlOptions.AccentColor,
-    textColor = controlOptions.Color,
+    accentColor = (typeof(controlOptions.AccentColor) == "Color3") and controlOptions.AccentColor or HexToColor3(controlOptions.AccentColor),
+    textColor = (typeof(controlOptions.Color) == "Color3") and controlOptions.Color or HexToColor3(controlOptions.Color),
     _refs = nil,
    }
 
@@ -4537,7 +4626,7 @@ function YanzHubLibrary:CreateWindow(options)
     if refs and refs.row and refs.row.Parent then
      refs.titleLabel.Text = item.title
      refs.titleLabel.Visible = (item.title ~= "")
-     refs.titleLabel.TextColor3 = item.textColor or THEME.TextPrimary
+     refs.titleLabel.TextColor3 = (typeof(item.textColor) == "Color3") and item.textColor or THEME.TextPrimary
      refs.bodyLabel.Text = item.description
      refs.bodyLabel.Visible = (item.description ~= "")
     end
@@ -4559,7 +4648,7 @@ function YanzHubLibrary:CreateWindow(options)
     syncLiveRefs()
    end
    function control:SetColor(newColor)
-    item.textColor = newColor
+    item.textColor = (typeof(newColor) == "Color3") and newColor or HexToColor3(newColor)
     syncLiveRefs()
    end
    return control
@@ -4578,8 +4667,8 @@ function YanzHubLibrary:CreateWindow(options)
     description = tostring(desc),
     paragraph = true,
     isLabel = true,
-    accentColor = controlOptions.AccentColor,
-    textColor = controlOptions.Color,
+    accentColor = (typeof(controlOptions.AccentColor) == "Color3") and controlOptions.AccentColor or HexToColor3(controlOptions.AccentColor),
+    textColor = (typeof(controlOptions.Color) == "Color3") and controlOptions.Color or HexToColor3(controlOptions.Color),
     _refs = nil,
    }
 
@@ -4592,7 +4681,7 @@ function YanzHubLibrary:CreateWindow(options)
     if refs and refs.row and refs.row.Parent then
      refs.titleLabel.Text = item.title
      refs.titleLabel.Visible = (item.title ~= "")
-     refs.titleLabel.TextColor3 = item.textColor or THEME.TextPrimary
+     refs.titleLabel.TextColor3 = (typeof(item.textColor) == "Color3") and item.textColor or THEME.TextPrimary
      refs.bodyLabel.Text = item.description
      refs.bodyLabel.Visible = (item.description ~= "")
     end
@@ -4606,7 +4695,7 @@ function YanzHubLibrary:CreateWindow(options)
     syncLiveRefs()
    end
    function control:SetColor(newColor)
-    item.textColor = newColor
+    item.textColor = (typeof(newColor) == "Color3") and newColor or HexToColor3(newColor)
     syncLiveRefs()
    end
    return control

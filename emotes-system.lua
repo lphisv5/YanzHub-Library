@@ -1,6 +1,22 @@
 --[[ YanzHub-Library | Emotes System ]]
+local _origGetgenv = getgenv
+local function _readBridge()
+    local b = rawget(_G, "YanzHubEmotesBridge")
+    if type(b) == "table" then return b end
+    if type(_origGetgenv) == "function" then
+        local ok, env = pcall(_origGetgenv)
+        if ok and type(env) == "table" then
+            local eb = rawget(env, "YanzHubEmotesBridge")
+            if type(eb) == "table" then
+                _G.YanzHubEmotesBridge = eb
+                return eb
+            end
+        end
+    end
+    return nil
+end
 local getgenv = function() return _G end
-local BRIDGE = rawget(_G, "YanzHubEmotesBridge")
+local BRIDGE = _readBridge()
 if type(BRIDGE) ~= "table" then
     warn("YanzHub | Emotes system bridge is missing")
     return nil
@@ -910,15 +926,24 @@ function ApplyUIVisibility()
 end
 
 function SaveConfig()
-    if not isfolder("7yd7") then makefolder("7yd7") end
-    writefile(ConfigPath, HttpService:JSONEncode(Config))
+    pcall(function()
+        if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("7yd7") then
+            makefolder("7yd7")
+        end
+        if type(writefile) == "function" then
+            writefile(ConfigPath, HttpService:JSONEncode(Config))
+        end
+    end)
 end
 
 function LoadConfig()
-    if isfile(ConfigPath) then
-        local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(ConfigPath)) end)
-        if success and type(decoded) == "table" then
-            for k, v in pairs(decoded) do Config[k] = v end
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local okFile, exists = pcall(isfile, ConfigPath)
+        if okFile and exists then
+            local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(ConfigPath)) end)
+            if success and type(decoded) == "table" then
+                for k, v in pairs(decoded) do Config[k] = v end
+            end
         end
     end
     getgenv().autoReloadEnabled = Config.AutoReloadEnabled or false
@@ -1476,17 +1501,19 @@ local saveDebounce = 1
 local pendingSave = false
 
 function SaveThemesImplementation(themes)
-    if not isfolder("7yd7") then makefolder("7yd7") end
-    local toSave = { Themes = {}, Order = {}, Selected = themes.Selected or AnimationSystem.currentThemeName }
-    
-    toSave.Order = themes.Order or {}
-    
-    for name, data in pairs(themes) do
-        if name ~= "Default" and name ~= "Order" and name ~= "Selected" then
-            toSave.Themes[name] = data
+    pcall(function()
+        if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("7yd7") then makefolder("7yd7") end
+        local toSave = { Themes = {}, Order = {}, Selected = themes.Selected or AnimationSystem.currentThemeName }
+        toSave.Order = themes.Order or {}
+        for name, data in pairs(themes) do
+            if name ~= "Default" and name ~= "Order" and name ~= "Selected" then
+                toSave.Themes[name] = data
+            end
         end
-    end
-    writefile(ThemeConfigPath, HttpService:JSONEncode(toSave))
+        if type(writefile) == "function" then
+            writefile(ThemeConfigPath, HttpService:JSONEncode(toSave))
+        end
+    end)
 end
 
 function SaveThemes(themes)
@@ -1536,7 +1563,7 @@ function LoadThemes()
     
     local loaded = { Default = defaultTheme, Order = {"Default"} }
     
-    if isfile(ThemeConfigPath) then
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(ThemeConfigPath) then
         local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(ThemeConfigPath)) end)
         if success and type(decoded) == "table" then
             local themesTable = decoded.Themes or decoded 
@@ -1579,14 +1606,18 @@ end
 
 State.pendingCustomAnimSave = false
 State.SaveCustomAnimationsImplementation = function(animData)
-    if not isfolder("7yd7") then makefolder("7yd7") end
-    local toSave = { Sets = {}, Order = animData.Order or {"Default"}, Selected = animData.Selected or "Default" }
-    for name, data in pairs(animData.Sets) do
-        if name ~= "Default" then
-            toSave.Sets[name] = data
+    pcall(function()
+        if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("7yd7") then makefolder("7yd7") end
+        local toSave = { Sets = {}, Order = animData.Order or {"Default"}, Selected = animData.Selected or "Default" }
+        for name, data in pairs(animData.Sets) do
+            if name ~= "Default" then
+                toSave.Sets[name] = data
+            end
         end
-    end
-    writefile(State.CustomAnimationPath, HttpService:JSONEncode(toSave))
+        if type(writefile) == "function" then
+            writefile(State.CustomAnimationPath, HttpService:JSONEncode(toSave))
+        end
+    end)
 end
 
 State.SaveCustomAnimations = function(animData)
@@ -1617,7 +1648,7 @@ State.LoadCustomAnimations = function()
     }
     local loaded = { Sets = { Default = defaultAnim }, Order = {"Default"}, Selected = "Default" }
     
-    if isfile(State.CustomAnimationPath) then
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(State.CustomAnimationPath) then
         local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(State.CustomAnimationPath)) end)
         if success and type(decoded) == "table" then
             local setsTable = decoded.Sets or {}
@@ -1644,22 +1675,25 @@ State.LoadCustomAnimations = function()
 end
 
 State.SaveEmotePages = function(pageData)
-    if not isfolder("7yd7") then makefolder("7yd7") end
-    local toSave = { 
-        Sets = {}, 
-        Order = pageData.Order or {"Default"}, 
-        Selected = pageData.Selected or "Default" 
-    }
-    for name, data in pairs(pageData.Sets) do
-        if name ~= "Default" then
-            toSave.Sets[name] = data
+    pcall(function()
+        if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("7yd7") then makefolder("7yd7") end
+        local toSave = { 
+            Sets = {}, 
+            Order = pageData.Order or {"Default"}, 
+            Selected = pageData.Selected or "Default" 
+        }
+        for name, data in pairs(pageData.Sets) do
+            if name ~= "Default" then
+                toSave.Sets[name] = data
+            end
         end
-    end
-    writefile(State.EmotePagePath, HttpService:JSONEncode(toSave))
-    
-    if pageData.Sets["Default"] then
-        writefile(State.favoriteFileName, HttpService:JSONEncode(pageData.Sets["Default"]))
-    end
+        if type(writefile) == "function" then
+            writefile(State.EmotePagePath, HttpService:JSONEncode(toSave))
+            if pageData.Sets["Default"] then
+                writefile(State.favoriteFileName, HttpService:JSONEncode(pageData.Sets["Default"]))
+            end
+        end
+    end)
 end
 
 function SwitchEmotePage(pageName)
@@ -1692,7 +1726,7 @@ end
 State.LoadEmotePages = function()
     local defaultFavorites = {}
     
-    if isfile(State.favoriteFileName) then
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(State.favoriteFileName) then
         local ok, decoded = pcall(function() return HttpService:JSONDecode(readfile(State.favoriteFileName)) end)
         if ok and type(decoded) == "table" then
             defaultFavorites = decoded
@@ -1701,7 +1735,7 @@ State.LoadEmotePages = function()
 
     local loaded = { Sets = { Default = defaultFavorites }, Order = {"Default"}, Selected = "Default" }
     
-    if isfile(State.EmotePagePath) then
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(State.EmotePagePath) then
         local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(State.EmotePagePath)) end)
         if success and type(decoded) == "table" then
             local setsTable = decoded.Sets or {}
@@ -3626,15 +3660,15 @@ local player = Players.LocalPlayer
 if not player then
     player = Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
 end
-local character = player.Character or player.CharacterAdded:Wait()
-local humanoid = character:WaitForChild("Humanoid")
+local character = player.Character
+local humanoid = character and character:FindFirstChildOfClass("Humanoid") or nil
 
 getgenv().OwnedAuthenticEmotes = getgenv().OwnedAuthenticEmotes or {}
 function gatherAuthenticEmotes(char)
     if not char then return end
-    local hum = char:WaitForChild("Humanoid", 5)
+    local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
     if not hum then return end
-    local desc = hum:WaitForChild("HumanoidDescription", 5)
+    local desc = hum:FindFirstChildOfClass("HumanoidDescription") or hum:WaitForChild("HumanoidDescription", 5)
     if not desc then return end
     local allEmotes = desc:GetEmotes()
     local owned = {}
@@ -3656,8 +3690,14 @@ function gatherAuthenticEmotes(char)
     end
 end
 
-task.spawn(function() gatherAuthenticEmotes(character) end)
-player.CharacterAdded:Connect(gatherAuthenticEmotes)
+if character then
+    task.spawn(function() gatherAuthenticEmotes(character) end)
+end
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    humanoid = newChar and (newChar:FindFirstChildOfClass("Humanoid") or newChar:WaitForChild("Humanoid", 5)) or nil
+    gatherAuthenticEmotes(newChar)
+end)
 
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -3707,7 +3747,9 @@ function ErrorMessage(text, duration)
 end
 
 function stopEmotes()
-    for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+    local hum = humanoid or (player.Character and player.Character:FindFirstChildOfClass("Humanoid"))
+    if not hum then return end
+    for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
         track:Stop()
     end
 end

@@ -70,18 +70,25 @@ function ControlRenderers.Paragraph(row, definition)
   row.AutomaticSize = Enum.AutomaticSize.Y
   row.Size = UDim2.new(1, 0, 0, 0)
 
+  local resolvedAccentCol = (typeof(definition.accentColor) == "Color3") and definition.accentColor
+    or (HexToColor3 and HexToColor3(definition.accentColor))
+    or nil
+  local resolvedTextCol = (typeof(definition.textColor) == "Color3") and definition.textColor
+    or (HexToColor3 and HexToColor3(definition.textColor))
+    or nil
+
   local pad = Instance.new("UIPadding")
   pad.PaddingTop = UDim.new(0, 12)
   pad.PaddingBottom = UDim.new(0, 12)
-  pad.PaddingLeft = UDim.new(0, definition.accentColor and 20 or 16)
+  pad.PaddingLeft = UDim.new(0, resolvedAccentCol and 20 or 16)
   pad.PaddingRight = UDim.new(0, 16)
   pad.Parent = row
 
-  if definition.accentColor then
+  if resolvedAccentCol then
     local accentBar = Instance.new("Frame")
     accentBar.Name = "AccentBar"
     accentBar.Parent = row
-    accentBar.BackgroundColor3 = definition.accentColor
+    accentBar.BackgroundColor3 = resolvedAccentCol
     accentBar.BorderSizePixel = 0
     accentBar.Position = UDim2.new(0, -12, 0, 2)
     accentBar.Size = UDim2.new(0, 3, 1, -4)
@@ -111,8 +118,8 @@ function ControlRenderers.Paragraph(row, definition)
   titleLbl.Size = UDim2.new(1, 0, 0, 0)
   titleLbl.AutomaticSize = Enum.AutomaticSize.Y
   titleLbl.Font = Enum.Font.GothamBold
-  titleLbl.Text = definition.title or ""
-  titleLbl.TextColor3 = definition.textColor or THEME.TextPrimary
+  titleLbl.Text = tostring(definition.title or "")
+  titleLbl.TextColor3 = resolvedTextCol or THEME.TextPrimary
   titleLbl.TextSize = definition.isLabel and 12 or 13
   titleLbl.TextXAlignment = Enum.TextXAlignment.Left
   titleLbl.TextWrapped = true
@@ -670,7 +677,9 @@ end
 
 -- [ 5. COLOR PICKER RENDERER ]
 function ControlRenderers.ColorPicker(row, definition, rowHeight)
-  local curColor = definition.value or Color3.fromRGB(255, 255, 255)
+  local curColor = (typeof(definition.value) == "Color3") and definition.value
+    or (HexToColor3 and HexToColor3(definition.value))
+    or Color3.fromRGB(255, 255, 255)
   local h, s, v = Color3.toHSV(curColor)
   local isOpen = false
   local DRAWER_HEIGHT = 178
@@ -1064,7 +1073,7 @@ function ControlRenderers.Segmented(row, definition)
 
     local swatch = Instance.new("Frame")
     swatch.Parent = optBtn
-    swatch.BackgroundColor3 = opt.swatch or THEME.Accent
+    swatch.BackgroundColor3 = (typeof(opt.swatch) == "Color3") and opt.swatch or THEME.Accent
     swatch.AnchorPoint = Vector2.new(0, 0.5)
     swatch.Position = UDim2.new(0, 10, 0.5, 0)
     swatch.Size = UDim2.new(0, 10, 0, 10)
@@ -1455,7 +1464,7 @@ local function CreateFeatureRow(definition, order)
   title.Position = UDim2.new(0, 16, 0, centerTitle and 0 or 12)
   title.Size = UDim2.new(1, -rightReserve, 0, centerTitle and rowHeight or 20)
   title.Font = Enum.Font.GothamMedium
-  title.Text = definition.title
+  title.Text = tostring(definition.title or "")
   title.TextColor3 = THEME.TextPrimary
   title.TextSize = 13
   title.TextXAlignment = Enum.TextXAlignment.Left
@@ -2097,12 +2106,13 @@ local function CreateThemeAppearanceCard(definition, order)
       sws.Transparency = 0.45
       sws.Parent = swBar
 
-      local swatches = pal.Swatches or { pal.Canvas, pal.Elevated, pal.Accent, pal.TextPrimary }
+      local swatches = pal.Swatches or { pal.Canvas or THEME.Canvas, pal.Elevated or THEME.Elevated, pal.Accent or THEME.Accent, pal.TextPrimary or THEME.TextPrimary }
       for si = 1, 4 do
         local seg = Instance.new("Frame")
         seg.Parent = swBar
         seg.BorderSizePixel = 0
-        seg.BackgroundColor3 = swatches[si] or pal.Card
+        local swCol = swatches[si] or pal.Card or THEME.Card
+        seg.BackgroundColor3 = (typeof(swCol) == "Color3") and swCol or THEME.Card
         seg.Position = UDim2.new((si - 1) * 0.25, 0, 0, 0)
         seg.Size = UDim2.new(0.255, 0, 1, 0)
         seg.ZIndex = 8
