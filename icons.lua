@@ -186,7 +186,6 @@ local IconAliases = {
 
 local IconBuilders = {}
 
--- Vector helpers (coordinates are 0-1 inside the square icon holder)
 function IconEngine.Path(h, c, z, points, closed, thickness)
   local t = thickness or 1.5
   local count = closed and #points or (#points - 1)
@@ -303,7 +302,6 @@ IconBuilders.search = function(h, c, z)
 end
 
 IconBuilders.refresh = function(h, c, z)
-  -- Open circular arc (clockwise, gap at top-right) + arrowhead
   local cx, cy, r = 0.5, 0.5, 0.34
   local startDeg, endDeg, steps = -40, 250, 14
   local pts = {}
@@ -313,7 +311,6 @@ IconBuilders.refresh = function(h, c, z)
   end
   IconEngine.Path(h, c, z, pts, false, 1.5)
 
-  -- Arrowhead at the arc's end, pointing along the clockwise tangent
   local a = math.rad(endDeg)
   local tx, ty = cx + r * math.cos(a), cy + r * math.sin(a)
   local dx, dy = -math.sin(a), math.cos(a)
@@ -829,8 +826,6 @@ IconBuilders.palette = function(h, c, z)
   IconEngine.Ring(h, c, z, 0.62, 0.7, 0.16)
 end
 
-
--- Compact helpers for extra vector icons
 local P, D, R = IconEngine.Path, IconEngine.Dot, IconEngine.Ring
 local function S(h, c, z, x1, y1, x2, y2, t)
   P(h, c, z, {{x1, y1}, {x2, y2}}, false, t or 1.5)
@@ -847,8 +842,6 @@ local function B(h, c, z, x, y, w, ht, rot, fill, stroke, rx, pill)
     ZIndex = z,
   })
 end
-
--- [ EXTRA ICONS (355) ]
 
 IconBuilders.arrow_up = function(h, c, z) S(h,c,z,0.5,0.86,0.5,0.16) P(h,c,z,{{0.24,0.42},{0.5,0.14},{0.76,0.42}}) end
 IconBuilders.arrow_down = function(h, c, z) S(h,c,z,0.5,0.14,0.5,0.84) P(h,c,z,{{0.24,0.58},{0.5,0.86},{0.76,0.58}}) end
