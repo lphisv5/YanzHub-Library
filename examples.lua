@@ -4,7 +4,6 @@
     file: library.lua
 ]]
 
--- Load the library.
 local LibraryUrl = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua"
 local LibrarySource = game:HttpGet(LibraryUrl)
 local Library = assert(loadstring(LibrarySource), "Unable to compile YanzHub Library")()
@@ -20,10 +19,8 @@ local Window = Library:CreateWindow({
     Subtitle = "Complete UI component showcase",
     Theme = "Black", -- "Black" or "White"
     Keybind = Enum.KeyCode.RightShift,
-    -- Size = UDim2.fromOffset(780, 540),
 })
 
--- Optional: register cleanup logic for resources created by this example.
 local ExampleConnections = {}
 
 Window:OnUnload(function()
@@ -513,7 +510,6 @@ LifecycleTab:CreateButton({
     end,
 })
 
--- Select the first example page after all tabs have been registered.
 Window:SelectTab("Overview")
 
 print("[YanzHub Example] Loaded successfully.")
