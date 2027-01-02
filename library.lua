@@ -11,7 +11,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
 local BASE_RAW_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/"
-local BUILD_TAG = "20270102c"
+local BUILD_TAG = "20270102d"
 local function ModUrl(fileName)
  return BASE_RAW_URL .. fileName .. "?v=" .. BUILD_TAG
 end
@@ -2664,6 +2664,9 @@ RenderCurrentPage = function(filterQuery)
   if ControlsLib.CreateThemeAppearanceCard then ControlsLib.CreateThemeAppearanceCard(def, order) end
   shown = shown + 1
  end
+ elseif def.iconGrid then
+  if ControlsLib.CreateIconGridCard then ControlsLib.CreateIconGridCard(def, order, filterQuery) end
+  shown = shown + 1
  elseif def.divider then
  if q == "" and ControlsLib.CreateFeatureRow then ControlsLib.CreateFeatureRow(def, order) end
  else
@@ -4033,6 +4036,18 @@ function YanzHubLibrary:CreateWindow(options)
     end,
    }
 
+   table.insert(tabConfig.Items, item)
+   refreshApiTab(tabName)
+   return item
+  end
+
+  function tab:CreateIconGrid(controlOptions)
+   controlOptions = type(controlOptions) == "table" and controlOptions or {}
+   local item = {
+    iconGrid = true,
+    icons = type(controlOptions.Icons) == "table" and controlOptions.Icons or nil,
+    onClick = controlOptions.OnClick or controlOptions.Callback or controlOptions.callback,
+   }
    table.insert(tabConfig.Items, item)
    refreshApiTab(tabName)
    return item

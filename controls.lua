@@ -2179,6 +2179,235 @@ local function CreateThemeAppearanceCard(definition, order)
   end
 end
 
+local function CreateIconGridCard(definition, order, filterQuery)
+  local iconEngine = GetIconEngine()
+  local sourceIcons = (type(definition.icons) == "table" and definition.icons) or iconEngine.GetNames()
+  local q = string.lower(tostring(filterQuery or ""))
+
+  local matches = {}
+  for _, name in ipairs(sourceIcons) do
+    local s = tostring(name)
+    if q == "" or string.find(string.lower(s), q, 1, true) then
+      table.insert(matches, s)
+    end
+  end
+
+  local wrap = Instance.new("Frame")
+  wrap.Name = "Row_IconGrid"
+  wrap.LayoutOrder = order
+  wrap.Parent = UI.PageScroll
+  wrap.BackgroundTransparency = 1
+  wrap.BorderSizePixel = 0
+  wrap.Size = UDim2.new(1, 0, 0, 0)
+  wrap.AutomaticSize = Enum.AutomaticSize.Y
+  wrap.ZIndex = 5
+
+  local wrapLayout = Instance.new("UIListLayout")
+  wrapLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  wrapLayout.Padding = UDim.new(0, 10)
+  wrapLayout.Parent = wrap
+
+  local meta = Instance.new("TextLabel")
+  meta.LayoutOrder = 1
+  meta.Parent = wrap
+  meta.BackgroundTransparency = 1
+  meta.Size = UDim2.new(1, 0, 0, 18)
+  meta.Font = Enum.Font.Gotham
+  meta.Text = (q ~= "")
+    and string.format('Found %d icon(s) matching "%s" • Click card to copy', #matches, filterQuery)
+    or string.format("%d icons (icons.lua) • Click any card to copy", #matches)
+  meta.TextColor3 = THEME.TextSecondary
+  meta.TextSize = 11
+  meta.TextXAlignment = Enum.TextXAlignment.Left
+  meta.TextTruncate = Enum.TextTruncate.AtEnd
+  meta.ZIndex = 6
+
+  if #matches == 0 then
+    local empty = Instance.new("TextLabel")
+    empty.LayoutOrder = 2
+    empty.Parent = wrap
+    empty.BackgroundTransparency = 1
+    empty.Size = UDim2.new(1, 0, 0, 64)
+    empty.Font = Enum.Font.GothamMedium
+    empty.Text = 'No icons matching "' .. tostring(filterQuery or "") .. '"'
+    empty.TextColor3 = THEME.TextMuted
+    empty.TextSize = 12
+    empty.ZIndex = 6
+    return
+  end
+
+  local grid = Instance.new("Frame")
+  grid.Name = "IconGridContainer"
+  grid.LayoutOrder = 2
+  grid.Parent = wrap
+  grid.BackgroundTransparency = 1
+  grid.Size = UDim2.new(1, 0, 0, 0)
+  grid.AutomaticSize = Enum.AutomaticSize.Y
+  grid.ZIndex = 5
+
+  local gridLayout = Instance.new("UIGridLayout")
+  gridLayout.CellSize = UDim2.new(0.188, 0, 0, 84)
+  gridLayout.CellPadding = UDim2.new(0.015, 0, 0, 10)
+  gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+  gridLayout.Parent = grid
+
+  local function syncGridCols()
+    if not grid.Parent then return end
+    local w = grid.AbsoluteSize.X
+    if w <= 0 then return end
+    if w >= 620 then
+      gridLayout.CellSize = UDim2.new(0.155, 0, 0, 84)
+      gridLayout.CellPadding = UDim2.new(0.014, 0, 0, 10)
+    elseif w >= 440 then
+      gridLayout.CellSize = UDim2.new(0.188, 0, 0, 84)
+      gridLayout.CellPadding = UDim2.new(0.015, 0, 0, 10)
+    elseif w >= 310 then
+      gridLayout.CellSize = UDim2.new(0.235, 0, 0, 82)
+      gridLayout.CellPadding = UDim2.new(0.02, 0, 0, 8)
+    else
+      gridLayout.CellSize = UDim2.new(0.316, 0, 0, 78)
+      gridLayout.CellPadding = UDim2.new(0.026, 0, 0, 8)
+    end
+  end
+  grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncGridCols)
+  task.defer(syncGridCols)
+
+  local function makeTile(idx, iconName)
+    local tile = Instance.new("TextButton")
+    tile.Name = "IconTile_" .. iconName
+    tile.LayoutOrder = idx
+    tile.Parent = grid
+    tile.BackgroundColor3 = THEME.Card
+    tile.BackgroundTransparency = GetCardTransparency(false)
+    tile.BorderSizePixel = 0
+    tile.AutoButtonColor = false
+    tile.Text = ""
+    tile.ZIndex = 6
+
+    local tc = Instance.new("UICorner")
+    tc.CornerRadius = UDim.new(0, 10)
+    tc.Parent = tile
+
+    local ts = Instance.new("UIStroke")
+    ts.Color = THEME.Border
+    ts.Thickness = 1
+    ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    ts.Parent = tile
+
+    local sc = Instance.new("UIScale")
+    sc.Scale = 1
+    sc.Parent = tile
+
+    local glyph = iconEngine.Create(iconName, tile, 24, THEME.TextPrimary, 7)
+    if glyph then
+      glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+      glyph.Position = UDim2.new(0.5, 0, 0.37, 0)
+    end
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = tile
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 6, 0.62, 0)
+    lbl.Size = UDim2.new(1, -12, 0, 22)
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.Text = iconName
+    lbl.TextColor3 = THEME.TextSecondary
+    lbl.TextSize = 11
+    lbl.TextXAlignment = Enum.TextXAlignment.Center
+    lbl.TextTruncate = Enum.TextTruncate.AtEnd
+    lbl.ZIndex = 7
+
+    local copySeq = 0
+    local isCopied = false
+    local hovered = false
+
+    tile.MouseEnter:Connect(function()
+      hovered = true
+      if not tile.Parent then return end
+      if not UIState.animationsDisabled then
+        Anim(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.03 })
+      end
+      Anim(tile, TWEEN_FAST, { BackgroundColor3 = THEME.CardHover, BackgroundTransparency = GetCardTransparency(true) })
+      if not isCopied then
+        Anim(ts, TWEEN_FAST, { Color = THEME.Accent })
+        Anim(lbl, TWEEN_FAST, { TextColor3 = THEME.TextPrimary })
+        if glyph then iconEngine.SetColor(glyph, THEME.Accent, true) end
+      end
+    end)
+
+    tile.MouseLeave:Connect(function()
+      hovered = false
+      if not tile.Parent then return end
+      if UIState.animationsDisabled then
+        sc.Scale = 1
+      else
+        Anim(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+      end
+      Anim(tile, TWEEN_FAST, { BackgroundColor3 = THEME.Card, BackgroundTransparency = GetCardTransparency(false) })
+      if not isCopied then
+        Anim(ts, TWEEN_FAST, { Color = THEME.Border })
+        Anim(lbl, TWEEN_FAST, { TextColor3 = THEME.TextSecondary })
+        if glyph then iconEngine.SetColor(glyph, THEME.TextPrimary, true) end
+      end
+    end)
+
+    tile.MouseButton1Down:Connect(function()
+      if not UIState.animationsDisabled and tile.Parent then
+        Anim(sc, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.95 })
+      end
+    end)
+
+    tile.MouseButton1Up:Connect(function()
+      if not UIState.animationsDisabled and tile.Parent then
+        Anim(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = hovered and 1.03 or 1 })
+      end
+    end)
+
+    tile.MouseButton1Click:Connect(function()
+      if type(definition.onClick) == "function" then
+        task.spawn(definition.onClick, iconName)
+      end
+      copySeq = copySeq + 1
+      local mySeq = copySeq
+      isCopied = true
+      lbl.Text = "Copied!"
+      lbl.TextColor3 = THEME.Success
+      Anim(ts, TWEEN_FAST, { Color = THEME.Success })
+      if glyph then iconEngine.SetColor(glyph, THEME.Success, true) end
+      task.delay(0.9, function()
+        if mySeq == copySeq and tile.Parent then
+          isCopied = false
+          lbl.Text = iconName
+          Anim(ts, TWEEN_FAST, { Color = hovered and THEME.Accent or THEME.Border })
+          Anim(lbl, TWEEN_FAST, { TextColor3 = hovered and THEME.TextPrimary or THEME.TextSecondary })
+          if glyph then iconEngine.SetColor(glyph, hovered and THEME.Accent or THEME.TextPrimary, true) end
+        end
+      end)
+    end)
+  end
+
+  local initialCount = math.min(#matches, 48)
+  for i = 1, initialCount do
+    makeTile(i, matches[i])
+  end
+
+  if #matches > initialCount then
+    task.spawn(function()
+      local idx = initialCount + 1
+      while idx <= #matches do
+        task.wait()
+        if not wrap.Parent or not grid.Parent then return end
+        local batchEnd = math.min(idx + 35, #matches)
+        for i = idx, batchEnd do
+          makeTile(i, matches[i])
+        end
+        idx = batchEnd + 1
+      end
+    end)
+  end
+end
+
 local function ShowModalDialog(options)
   options = type(options) == "table" and options or {}
 
@@ -2355,6 +2584,7 @@ end
   ControlRenderers = ControlRenderers,
   CreateFeatureRow = CreateFeatureRow,
   CreateThemeAppearanceCard = CreateThemeAppearanceCard,
+  CreateIconGridCard = CreateIconGridCard,
   OpenCustomThemeModal = OpenCustomThemeModal,
   ShowModalDialog = ShowModalDialog,
  }
