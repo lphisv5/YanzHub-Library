@@ -11,7 +11,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
 local BASE_RAW_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/"
-local BUILD_TAG = "20261231b"
+local BUILD_TAG = "20270102a"
 local function ModUrl(fileName)
  return BASE_RAW_URL .. fileName .. "?v=" .. BUILD_TAG
 end
@@ -3770,7 +3770,7 @@ function YanzHubLibrary:CreateWindow(options)
   return apiWindow
  end
 
- local clearDefaultTabs = options.ClearDefaultTabs == true
+ local clearDefaultTabs = options.ClearDefaultTabs ~= false
 
  if clearDefaultTabs then
   for index = #navItems, 1, -1 do
@@ -3850,8 +3850,10 @@ function YanzHubLibrary:CreateWindow(options)
   end
  end
 
- if options.HidePlayerProfile == true then
-  UIState.hidePlayerProfile = true
+ if options.HidePlayerProfile ~= nil then
+  UIState.hidePlayerProfile = (options.HidePlayerProfile == true)
+ end
+ if clearDefaultTabs or options.HidePlayerProfile ~= nil then
   ApplyTabsLayout(false, false, nil)
  end
 

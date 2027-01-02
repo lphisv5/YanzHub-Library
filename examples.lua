@@ -20,9 +20,6 @@ local Window = Library:CreateWindow({
     Subtitle = "Complete UI component showcase",
     Theme = "Black", -- "Black" or "White"
     Keybind = Enum.KeyCode.RightShift,
-    ClearDefaultTabs = true,
-    ShowSupportedGames = false,
-    HidePlayerProfile = false,
     -- Size = UDim2.fromOffset(780, 540),
 })
 

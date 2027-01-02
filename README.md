@@ -188,8 +188,8 @@ The current `CreateWindow(options)` implementation recognizes these options:
 | `Size` | UDim2 | Initial window size. |
 | `Keybind` | Enum.KeyCode | Initial window toggle key when no saved key is present. |
 | `Theme` | string | Initial theme: `"Black"` or `"White"`, when no saved theme is present. |
-| `HidePlayerProfile` | boolean | Hides the profile card when set to `true`. |
-| `ClearDefaultTabs` | boolean | Removes default module tabs while retaining the permanent Supported Games, Settings, and Emotes entries. |
+| `HidePlayerProfile` | boolean | Defaults to `false`. Set to `true` to hide the player profile card in vertical sidebar layouts. |
+| `ClearDefaultTabs` | boolean | Defaults to `true` (automatically removes default module tabs while retaining permanent Supported Games, Settings, and Emotes entries). Set to `false` to keep the built-in default tabs. |
 
 The library maintains one active API window per execution. Calling `CreateWindow()` again returns the existing window.
 
