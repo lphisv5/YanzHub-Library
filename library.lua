@@ -11,7 +11,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
 local BASE_RAW_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/"
-local BUILD_TAG = "20270102d"
+local BUILD_TAG = "20270102e"
 local function ModUrl(fileName)
  return BASE_RAW_URL .. fileName .. "?v=" .. BUILD_TAG
 end
@@ -30,6 +30,7 @@ local UIState = {
  keybindLabel = nil,
  windowToggleKey = Enum.KeyCode.RightShift,
  floatingPillPosition = "Top Center",
+ notificationPosition = "Bottom Right",
  isGuiVisible = true,
  isSearchOpen = false,
  activePage = "Races",
@@ -957,6 +958,7 @@ end
 -- [ REFINED TOAST NOTIFICATION SYSTEM + SILENT BELL SHAKE VFX ]
 local ShowNotification
 local SetNotificationsDisabled
+local SetNotificationPosition
 do
  local ToastContainer = Instance.new("Frame")
  ToastContainer.Name = "ToastContainer"
@@ -973,6 +975,29 @@ do
  ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
  ToastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
  ToastLayout.Padding = UDim.new(0, 8)
+
+ local NOTIF_LAYOUTS = {
+  ["Top Left"] = { ax = 0, ay = 0, px = 0, ox = 18, py = 0, top = true, va = Enum.VerticalAlignment.Top, ha = Enum.HorizontalAlignment.Left },
+  ["Top Right"] = { ax = 1, ay = 0, px = 1, ox = -18, py = 0, top = true, va = Enum.VerticalAlignment.Top, ha = Enum.HorizontalAlignment.Right },
+  ["Top Center"] = { ax = 0.5, ay = 0, px = 0.5, ox = 0, py = 0, top = true, va = Enum.VerticalAlignment.Top, ha = Enum.HorizontalAlignment.Center },
+  ["Bottom Center"] = { ax = 0.5, ay = 1, px = 0.5, ox = 0, py = 1, oy = -18, va = Enum.VerticalAlignment.Bottom, ha = Enum.HorizontalAlignment.Center },
+  ["Bottom Left"] = { ax = 0, ay = 1, px = 0, ox = 18, py = 1, oy = -18, va = Enum.VerticalAlignment.Bottom, ha = Enum.HorizontalAlignment.Left },
+  ["Bottom Right"] = { ax = 1, ay = 1, px = 1, ox = -18, py = 1, oy = -18, va = Enum.VerticalAlignment.Bottom, ha = Enum.HorizontalAlignment.Right },
+ }
+ local function ApplyNotificationLayout()
+  local cfg = NOTIF_LAYOUTS[UIState.notificationPosition] or NOTIF_LAYOUTS["Bottom Right"]
+  local oy = cfg.oy or 18
+  if cfg.top then
+   local topInset = 0
+   pcall(function() local i = GuiService:GetGuiInset(); if typeof(i) == "Vector2" then topInset = i.Y end end)
+   oy = math.max(topInset + 10, 18)
+  end
+  ToastContainer.AnchorPoint = Vector2.new(cfg.ax, cfg.ay)
+  ToastContainer.Position = UDim2.new(cfg.px, cfg.ox, cfg.py, oy)
+  ToastLayout.VerticalAlignment = cfg.va
+  ToastLayout.HorizontalAlignment = cfg.ha
+ end
+ ApplyNotificationLayout()
 
  local toastOrderCounter = 0
 
@@ -1159,6 +1184,15 @@ do
  end
  if not silent and SaveSettings then SaveSettings() end
  end
+
+ SetNotificationPosition = function(posName, silent)
+  UIState.notificationPosition = NOTIF_LAYOUTS[posName] and posName or "Bottom Right"
+  ApplyNotificationLayout()
+  if not silent then
+   ShowNotification("Notification position set to " .. UIState.notificationPosition .. ".", "Settings", THEME.Success, "bell")
+   if SaveSettings then SaveSettings() end
+  end
+ end
 end
 
 local function SetAnimationsDisabled(disabled, silent)
@@ -1322,6 +1356,7 @@ local initialGiftBoxCount, initialGiftBoxPosition = 3, "Bottom Right"
 do
  local p = type(loadedSettings.UI) == "table" and loadedSettings.UI or {}
  UIState.floatingPillPosition = ResolveFloatingPillPosition(p.FloatingPillPosition)
+ SetNotificationPosition(p.NotificationPosition, true)
  initialGiftBoxCount = math.clamp(math.floor((tonumber(p.GiftBoxCount) or 3) + 0.5), 1, 3)
  initialGiftBoxPosition = ResolveGiftBoxPosition(p.GiftBoxPosition)
  UIState.tabsPosition = ResolveTabsPosition(p.TabsPosition)
@@ -2462,7 +2497,7 @@ for k, v in pairs(type(loadedSettings.Colors) == "table" and loadedSettings.Colo
 
 local navItems = {}
 local GamesEngine = nil
-local ShowPage, ApplyTheme, SetTransparentBackground, ApplyTabsLayout, SetTabsPosition, SetTabsWidth, ToggleGamesPanel, SaveSettings
+local ShowPage, ApplyTheme, SetTransparentBackground, ApplyTabsLayout, SetTabsPosition, SetTabsWidth, ToggleGamesPanel
 
 local function GetContentBounds()
  local pos = UIState.tabsPosition
@@ -2510,6 +2545,7 @@ SaveSettings = function()
  transparentBgEnabled = UIState.transparentBg, notificationsDisabled = UIState.notificationsDisabled, animationsDisabled = UIState.animationsDisabled,
  removeFogEnabled = UIState.removeFog, fullBrightEnabled = UIState.fullBright, fpsBoostEnabled = UIState.fpsBoost, blackScreenEnabled = UIState.blackScreen,
  windowToggleKey = UIState.windowToggleKey, floatingPillPosition = UIState.floatingPillPosition,
+ notificationPosition = UIState.notificationPosition,
  tabsPosition = UIState.tabsPosition, tabsWidth = UIState.tabsWidth, isSidebarCollapsed = UIState.isSidebarCollapsed,
  winterState = winterState,
  })
@@ -2561,6 +2597,8 @@ local tabContext = {
  SetTabsWidth = function(w) if SetTabsWidth then SetTabsWidth(w, false) end end,
  GetFloatingPillPosition = function() return UIState.floatingPillPosition end,
  SetFloatingPillPosition = function(p) SetFloatingPillPosition(p, false) end,
+ GetNotificationPosition = function() return UIState.notificationPosition end,
+ SetNotificationPosition = function(p) SetNotificationPosition(p, false) end,
  SetSnowBankEnabled = function(e) if e or Winter3D then local w = EnsureWinter3D(); if w then w.SetSnowBankEnabled(e) end end end,
  SetSnowfallEnabled = function(e) if e or Winter3D then local w = EnsureWinter3D(); if w then w.SetSnowfallEnabled(e) end end end,
  SetSnowmanEnabled = function(e) if e or Winter3D then local w = EnsureWinter3D(); if w then w.SetSnowmanEnabled(e) end end end,
@@ -3469,6 +3507,7 @@ do
  if k then UIState.windowToggleKey = k; if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = k.Name end end
  end
  if type(ui.FloatingPillPosition) == "string" then SetFloatingPillPosition(ui.FloatingPillPosition, true) end
+ if type(ui.NotificationPosition) == "string" then SetNotificationPosition(ui.NotificationPosition, true) end
  local savedTheme = ResolveThemeName(ui.Theme)
  if savedTheme then ApplyTheme(savedTheme, false, true) end
  if ui.TransparentBackground == true then toggleStates["Settings:Transparent Background"] = true; SetTransparentBackground(true, true) end
@@ -3691,6 +3730,7 @@ function YanzHubLibrary:ResetSettings()
  UIState.windowToggleKey = Enum.KeyCode.RightShift
  if UI.KeybindHintLabel then UI.KeybindHintLabel.Text = UIState.windowToggleKey.Name end
  SetFloatingPillPosition("Top Center", true)
+ SetNotificationPosition("Bottom Right", true)
  UIState.tabsPosition = "Left"
  UIState.tabsWidth = 212
  UIState.expandedTabsWidth = 212
@@ -3718,6 +3758,9 @@ function YanzHubLibrary:ResetSettings()
    if item.title == "Toggle Button Position" then
     item.selectedValue = "Top Center"
     item.selectedLabel = "Top Center"
+   elseif item.title == "Notification Position" then
+    item.selectedValue = "Bottom Right"
+    item.selectedLabel = "Bottom Right"
    elseif item.title == "Tabs Position" then
     item.selectedValue = "Left"
     item.selectedLabel = "Left"
@@ -3747,6 +3790,7 @@ function YanzHubLibrary:GetSettingsStatus()
   Theme = UIState.themeName,
   ToggleKey = UIState.windowToggleKey.Name,
   FloatingPillPosition = UIState.floatingPillPosition,
+  NotificationPosition = UIState.notificationPosition,
   TabsPosition = UIState.tabsPosition,
   TabsWidth = UIState.tabsWidth,
   SidebarCollapsed = UIState.isSidebarCollapsed,

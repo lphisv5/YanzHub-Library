@@ -242,6 +242,9 @@ function SettingsModule.Decode(raw, opts)
         if type(decoded.UI.FloatingPillPosition) == "string" and VALID_FLOATING_POSITIONS[decoded.UI.FloatingPillPosition] then
             savedUI.FloatingPillPosition = decoded.UI.FloatingPillPosition
         end
+        if type(decoded.UI.NotificationPosition) == "string" and VALID_FLOATING_POSITIONS[decoded.UI.NotificationPosition] then
+            savedUI.NotificationPosition = decoded.UI.NotificationPosition
+        end
         if type(decoded.UI.GiftBoxes) == "boolean" then
             savedUI.GiftBoxes = decoded.UI.GiftBoxes
         end
@@ -395,6 +398,7 @@ function SettingsModule.Save(deps)
             BlackScreen = deps.blackScreenEnabled == true,
             ToggleKey = (typeof(deps.windowToggleKey) == "EnumItem") and deps.windowToggleKey.Name or "RightShift",
             FloatingPillPosition = VALID_FLOATING_POSITIONS[deps.floatingPillPosition] and deps.floatingPillPosition or "Top Center",
+            NotificationPosition = VALID_FLOATING_POSITIONS[deps.notificationPosition] and deps.notificationPosition or "Bottom Right",
             SnowBank = winterState.SnowBank == true,
             FallingSnow = winterState.FallingSnow == true,
             Snowman = winterState.Snowman == true,
@@ -461,6 +465,7 @@ end
 
 function SettingsModule.BuildTab(ctx)
     local initialPillPos = (type(ctx.GetFloatingPillPosition) == "function" and ctx.GetFloatingPillPosition()) or "Top Center"
+    local initialNotifPos = (type(ctx.GetNotificationPosition) == "function" and ctx.GetNotificationPosition()) or "Bottom Right"
     local initialTabsPos = (type(ctx.GetTabsPosition) == "function" and ctx.GetTabsPosition()) or "Left"
     local initialTabsWidth = (type(ctx.GetTabsWidth) == "function" and ctx.GetTabsWidth()) or 212
     local initialGiftCount = (type(ctx.GetGiftBoxCount) == "function" and ctx.GetGiftBoxCount()) or 3
@@ -489,6 +494,25 @@ function SettingsModule.BuildTab(ctx)
                 toggle = true,
                 onToggle = function(enabled)
                     ctx.SetNotificationsDisabled(enabled)
+                end,
+            },
+            {
+                title = "Notification Position",
+                description = "Choose where toast notifications appear on screen",
+                selectedValue = initialNotifPos,
+                selectedLabel = initialNotifPos,
+                dropdown = {
+                    { label = "Top Left", value = "Top Left" },
+                    { label = "Top Right", value = "Top Right" },
+                    { label = "Top Center", value = "Top Center" },
+                    { label = "Bottom Center", value = "Bottom Center" },
+                    { label = "Bottom Left", value = "Bottom Left" },
+                    { label = "Bottom Right", value = "Bottom Right" },
+                },
+                onSelect = function(value)
+                    if type(ctx.SetNotificationPosition) == "function" then
+                        ctx.SetNotificationPosition(value)
+                    end
                 end,
             },
             {
