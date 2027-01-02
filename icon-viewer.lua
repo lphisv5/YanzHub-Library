@@ -1,8 +1,3 @@
---[[
-	YanzHub UI Library - Dynamic Icon Viewer
-	Auto-syncs all icons directly from icons.lua via Library:GetIcons()
-]]
-
 local Library = assert(
 	loadstring(game:HttpGet("https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/library.lua")),
 	"Failed to load YanzHub Library"
@@ -11,7 +6,7 @@ local Library = assert(
 assert(type(Library.GetIcons) == "function", "Library:GetIcons() is not available")
 local AllIcons = Library:GetIcons()
 
-local function copyToClipboard(text)
+local function copyText(text)
 	local fn = setclipboard
 		or toclipboard
 		or set_clipboard
@@ -62,23 +57,18 @@ local function buildPageOptions(list)
 end
 
 local function copyIcon(iconName)
-	if copyToClipboard(iconName) then
+	if copyText(iconName) then
 		Window:Notify('Copied "' .. iconName .. '" to clipboard.', "Icon Copied", nil, iconName)
 	else
 		Window:Notify('Icon: "' .. iconName .. '" (clipboard unsupported)', "Icons", nil, iconName)
 	end
 end
 
-Tab:CreateSection("Controls")
-
-local Summary = Tab:CreateParagraph({
-	Title = "icons.lua Auto Viewer",
-	Content = "Loading icons...",
-})
-
 local SearchBox
 local PageDropdown
 local baseCount = 0
+local sectionItem
+local setPage
 
 local function rebuildRows()
 	for i = #Tab.Items, baseCount + 1, -1 do
@@ -87,10 +77,10 @@ local function rebuildRows()
 
 	local total = #state.filtered
 	if total == 0 then
-		Summary:SetDescription(string.format('No match for "%s" • Total: %d icons (icons.lua)', state.query, #AllIcons))
+		sectionItem.section = string.format('No match "%s" (%d)', state.query, #AllIcons)
 		Tab.Items[#Tab.Items + 1] = {
 			title = "No matching icons found",
-			description = "Click to reset search filter",
+			description = "Click to reset filter",
 			buttonLabel = "Reset",
 			icon = "refresh",
 			onClick = function()
@@ -109,11 +99,9 @@ local function rebuildRows()
 
 	local s = (state.page - 1) * PER_PAGE + 1
 	local e = math.min(state.page * PER_PAGE, total)
-	local filterLabel = (state.query ~= "") and (' • Filter: "' .. state.query .. '"') or ""
-	Summary:SetDescription(string.format(
-		"Showing %d-%d of %d%s • Page %d/%d (icons.lua: %d)",
-		s, e, total, filterLabel, state.page, state.totalPages, #AllIcons
-	))
+	sectionItem.section = (state.query ~= "")
+		and string.format('"%s" • %d-%d / %d', state.query, s, e, total)
+		or string.format('Icons • %d-%d / %d (P%d/%d)', s, e, total, state.page, state.totalPages)
 
 	for i = s, e do
 		local iconName = state.filtered[i]
@@ -128,9 +116,32 @@ local function rebuildRows()
 			end,
 		}
 	end
+
+	if state.totalPages > 1 then
+		Tab.Items[#Tab.Items + 1] = {
+			title = "Previous Page",
+			description = "",
+			buttonLabel = "Prev",
+			icon = "chevron_left",
+			compact = true,
+			onClick = function()
+				setPage(state.page > 1 and (state.page - 1) or state.totalPages)
+			end,
+		}
+		Tab.Items[#Tab.Items + 1] = {
+			title = "Next Page",
+			description = "",
+			buttonLabel = "Next",
+			icon = "chevron_right",
+			compact = true,
+			onClick = function()
+				setPage(state.page < state.totalPages and (state.page + 1) or 1)
+			end,
+		}
+	end
 end
 
-local function setPage(targetPage)
+setPage = function(targetPage)
 	state.page = math.clamp(math.floor(tonumber(targetPage) or 1), 1, state.totalPages)
 	rebuildRows()
 	PageDropdown:SetValue(state.page, true)
@@ -138,8 +149,7 @@ end
 
 SearchBox = Tab:CreateInput({
 	Name = "Search Icons",
-	Description = "Type icon name and press Enter (empty = all)",
-	Placeholder = "e.g. sword, arrow, autofarm",
+	Placeholder = "Filter name + Enter (empty = all)",
 	Save = false,
 	Callback = function(text)
 		local q = string.lower((tostring(text or ""):gsub("^%s*(.-)%s*$", "%1")))
@@ -171,7 +181,6 @@ state.totalPages = initPages
 
 PageDropdown = Tab:CreateDropdown({
 	Name = "Page",
-	Description = "Select icon page",
 	Options = initOpts,
 	Default = 1,
 	Callback = function(val)
@@ -185,28 +194,9 @@ PageDropdown = Tab:CreateDropdown({
 	end,
 })
 
-Tab:CreateButton({
-	Name = "Previous Page",
-	ButtonText = "Prev",
-	Icon = "chevron_left",
-	Compact = true,
-	Callback = function()
-		setPage(state.page > 1 and (state.page - 1) or state.totalPages)
-	end,
-})
-
-Tab:CreateButton({
-	Name = "Next Page",
-	ButtonText = "Next",
-	Icon = "chevron_right",
-	Compact = true,
-	Callback = function()
-		setPage(state.page < state.totalPages and (state.page + 1) or 1)
-	end,
-})
-
 Tab:CreateSection("Icons")
 baseCount = #Tab.Items
+sectionItem = Tab.Items[baseCount]
 
 local startPage = math.clamp(math.floor(tonumber(PageDropdown:GetValue()) or 1), 1, state.totalPages)
 state.ready = true

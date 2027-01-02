@@ -11,7 +11,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
 local BASE_RAW_URL = "https://raw.githubusercontent.com/lphisv5/YanzHub-Library/main/"
-local BUILD_TAG = "20270102b"
+local BUILD_TAG = "20270102c"
 local function ModUrl(fileName)
  return BASE_RAW_URL .. fileName .. "?v=" .. BUILD_TAG
 end
